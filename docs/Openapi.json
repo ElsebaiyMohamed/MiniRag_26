@@ -25,6 +25,25 @@
         }
       }
     },
+    "/version": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Read Version",
+        "operationId": "read_version_version_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/data/upload/{project_id}": {
       "post": {
         "tags": [
@@ -63,35 +82,6 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The generated stored filename already exists for this project.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "signal": {
-                      "type": "string",
-                      "const": "asset already exists"
-                    }
-                  },
-                  "required": [
-                    "signal"
-                  ]
-                }
-              }
-            }
-          },
           "400": {
             "description": "The upload type or size is not supported.",
             "content": {
@@ -114,21 +104,18 @@
               }
             }
           },
+          "409": {
+            "description": "The generated stored filename already exists for this project."
+          },
           "500": {
-            "description": "The uploaded file could not be stored.",
+            "description": "The uploaded file could not be stored."
+          },
+          "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "signal": {
-                      "type": "string",
-                      "const": "file upload failed"
-                    }
-                  },
-                  "required": [
-                    "signal"
-                  ]
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -339,25 +326,6 @@
           }
         }
       }
-    },
-    "/version": {
-      "get": {
-        "tags": [
-          "v1"
-        ],
-        "summary": "Read Version",
-        "operationId": "read_version_version_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -366,7 +334,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File"
           }
         },

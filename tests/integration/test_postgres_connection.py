@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 async def test_postgres_connection():
     database_url = os.getenv("PGVECTOR_TEST_DATABASE_URL")
 
-    assert database_url, (
-        "PGVECTOR_TEST_DATABASE_URL is not configured. "
-        "Set it before running PostgreSQL integration tests."
-    )
+    if not database_url:
+        pytest.skip(
+            "Set PGVECTOR_TEST_DATABASE_URL to run PostgreSQL integration tests"
+        )
 
     engine = create_async_engine(database_url)
 

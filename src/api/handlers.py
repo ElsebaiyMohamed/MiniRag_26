@@ -1,0 +1,78 @@
+import logging
+from dataclasses import dataclass
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from application.errors import (
+    AssetAlreadyExists,
+    DomainError,
+    FileStorageError,
+    IngestFileError,
+    ProjectNotFound,
+    UnsupportedUploadType,
+    UploadTooLarge,
+)
+from models.enums import ResponseSignal
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ErrorResponse:
+    status_code: int
+    signal: ResponseSignal
+
+
+DOMAIN_ERROR_RESPONSES = {
+    IngestFileError: ErrorResponse(
+        500, ResponseSignal.FILE_UPLOAD_FAILED
+    ),
+    UnsupportedUploadType: ErrorResponse(
+        400, ResponseSignal.FILE_TYPE_NOT_SUPPORTED
+    ),
+    UploadTooLarge: ErrorResponse(
+        400, ResponseSignal.FILE_SIZE_EXCEEDED
+    ),
+    AssetAlreadyExists: ErrorResponse(
+        409, ResponseSignal.ASSET_ALREADY_EXISTS
+    ),
+    FileStorageError: ErrorResponse(
+        500, ResponseSignal.FILE_UPLOAD_FAILED
+    ),
+    ProjectNotFound: ErrorResponse(
+        404, ResponseSignal.PROJECT_NOT_FOUND
+    ),
+}
+
+
+def install_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(DomainError)
+    async def handle_domain_error(
+        request: Request,
+        error: DomainError,
+    ) -> JSONResponse:
+        response = DOMAIN_ERROR_RESPONSES.get(type(error))
+        if response is None:
+            logger.error("Unmapped domain error: %s", type(error).__name__)
+            return JSONResponse(
+                status_code=500,
+                content={"detail": "Internal application error"},
+            )
+
+        if isinstance(error, FileStorageError):
+            cause = error.__cause__ or error
+            logger.error(
+                "File storage operation failed: %s",
+                cause,
+                exc_info=(type(cause), cause, cause.__traceback__),
+            )
+
+        content = {"signal": response.signal.value}
+        if isinstance(error, ProjectNotFound) and error.include_project_id:
+            content["project_id"] = error.project_id
+
+        return JSONResponse(
+            status_code=response.status_code,
+            content=content,
+        )

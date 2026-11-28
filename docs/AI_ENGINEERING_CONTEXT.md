@@ -11,84 +11,83 @@ Python, uv, FastAPI, Uvicorn, Pydantic v2, Pydantic Settings, SQLAlchemy async, 
 
 ## Current code layout
 
-- `src/main.py`: FastAPI app and lifespan initialization of long-lived clients.
-- `src/application/`: application-level ports, errors, and use cases.
-- `src/application/ports.py`: framework-independent protocols and data-transfer dataclasses used by the current use cases.
-- `src/application/use_cases/`: `IngestFile`, `ProcessAsset`, `IndexProject`, `SearchProject` and `AnswerQuestion`.
-- `src/infrastructure/adapters/`: local file storage and asset-path resolution, SQLAlchemy repositories, document and 
-  query embedding adapters, `TemplateRAGPromptBuilder`, `LLMAnswerGenerator`, and pgvector adapter.
-- `src/routes/`: base, data, and NLP HTTP routers.
-- `src/controllers/`: existing controller workflows, including `NLPController`.
+- `src/main.py`: FastAPI application and lifespan; installs domain exception handlers and routers.
+- `src/bootstrap/container.py`: composition root; creates long-lived infrastructure resources, adapters, repositories, and application use cases once per lifespan, and owns shutdown cleanup.
+- `src/api/deps.py`: FastAPI `Depends` providers for the application container and each use case.
+- `src/api/handlers.py`: centralized mapping from application domain errors to HTTP status codes and `ResponseSignal` values.
+- `src/api/responses.py`: mapping from framework-independent use-case results to the existing JSON response contracts.
+- `src/application/`: framework-independent ports, errors, DTOs, and use cases.
+- `src/application/use_cases/`: `IngestFile`, `ProcessAsset`, `ProcessProject`, `IndexProject`, `SearchProject`, and `AnswerQuestion`.
+- `src/infrastructure/adapters/`: local file storage and path resolution, SQLAlchemy repositories, document/query embedding adapters, prompt/generation adapters, and pgvector adapter.
+- `src/routes/`: base, data, and NLP HTTP routers. Routes do not read `request.app` or construct adapters/repositories.
+- `src/controllers/`: legacy controller classes; `NLPController` still contains collection-inspection helpers not exposed through the current HTTP routes.
 - `src/ingestion/loaders/`: DocumentLoader, LoaderRegistry, TXT/PDF/Markdown loaders.
 - `src/ingestion/chunkers/`: Chunker protocol, default newline chunker, factory.
 - `src/models/`: data models, Pydantic schemas, enums, SQLAlchemy schemas and Alembic.
 - `src/stores/llm/`: LLMInterface, LLMProviderFactory, Cohere/OpenAI providers, prompt parser and EN/AR templates.
-- `src/stores/vectordb/`: VectorDBInterface, VectorDBProviderFactory, PgVector adapter.
+- `src/stores/vectordb/`: VectorDBInterface, VectorDBProviderFactory, pgvector provider.
 - `src/helpers/config.py`: settings.
 - `src/utils/metrics.py`: Prometheus integration.
-- `tests/`: pytest suite and fixture corpus.
+- `tests/`: application and adapter unit tests, dependency-override API tests, lifespan tests, integration tests, and fixture corpus.
 - `docs/`: Development, API, Configuration, Deployment, Monitoring, Troubleshooting, provider guide and changelog.
 
-## Current architecture and migration boundary
+## Current architecture
 
-The repository is in a **hybrid architecture** state. The application layer exists and is already used by selected workflows; it is not merely planned. At the same time, the migration is incomplete. Do not describe the whole API as use-case-driven or assume that all controllers have been removed.
+The application uses a ports-and-adapters architecture. The FastAPI layer is now thin and dependency-injected. `main.py` starts the application through its lifespan and stores the composed `Container` in `app.state.container`. `bootstrap/container.py` owns construction and cleanup. Routers receive use cases through `api/deps.py`, return mapped results through `api/responses.py`, and do not access `request.app`. `api/handlers.py` centrally maps domain exceptions. Do not reintroduce route-level infrastructure construction or app-attribute lookups.
 
 ### Implemented application use cases
 
-- **`IngestFile`** (`src/application/use_cases/ingest_file.py`): validates the uploaded file's MIME type and size, ensures the project exists through a port, stores the file, and creates its asset record. The upload route constructs the use case with the loader registry, local file storage, and SQLAlchemy repositories.
-- **`ProcessAsset`** (`src/application/use_cases/process_asset.py`): resolves the stored file, loads and chunks it, and delegates chunk persistence/status update to an asset-processing repository. Synchronous loading and chunking run through `asyncio.to_thread`. The process route still owns project/file prechecks, reset orchestration, iteration, and response/metrics handling.
-- **`IndexProject`** (`src/application/use_cases/index_project.py`): retrieves project assets and chunk pages, generates embedding batches, inserts vectors, and maintains per-asset indexing status. The index-push route still performs project/file prechecks, constructs adapters/use case, and maps outcomes to existing HTTP signals.
-- **`SearchProject`** (`src/application/use_cases/search_project.py`): embeds a search query through the `QueryEmbedder` port and retrieves relevant project chunks through the `ProjectSearchVectorStore` port. Returns framework-independent search outcomes, retrieved chunks, and embedding telemetry. The search route constructs the adapters, performs the project existence check, and maps outcomes to the existing HTTP response contract.
+- **`IngestFile`** (`src/application/use_cases/ingest_file.py`): validates MIME type and size, ensures the project exists, stores the upload, and creates the asset record through ports.
+- **`ProcessProject`** (`src/application/use_cases/process_project.py`): validates project existence, selects uploaded assets or all assets during reset, coordinates chunk reset and processing concurrency, invokes `ProcessAsset`, and aggregates per-file outcomes and metrics data.
+- **`ProcessAsset`** (`src/application/use_cases/process_asset.py`): resolves the stored file, loads and chunks it, and delegates atomic chunk persistence/status update to the processing repository. Synchronous loading and chunking run through `asyncio.to_thread`.
+- **`IndexProject`** (`src/application/use_cases/index_project.py`): validates project existence, retrieves assets and chunk pages, generates embedding batches, inserts vectors, and maintains per-asset indexing status.
+- **`SearchProject`** (`src/application/use_cases/search_project.py`): validates project existence, embeds a search query through `QueryEmbedder`, and retrieves relevant project chunks through `ProjectSearchVectorStore`.
+- **`AnswerQuestion`** (`src/application/use_cases/answer_question.py`): reuses `SearchProject`, delegates localized prompt construction to `RAGPromptBuilder`, and delegates generation to `AnswerGenerator`.
 
-### Infrastructure adapters
+All use cases remain independent of FastAPI, SQLAlchemy, and provider-specific models. `AnswerQuestion` preserves the untrusted retrieved-document boundary through `TemplateRAGPromptBuilder`.
+
+### Infrastructure adapters and repository responsibilities
 
 `src/infrastructure/adapters/` currently provides:
 
-- `LocalFileStorage`
-- `LocalAssetFileResolver`
-- SQLAlchemy project, asset, processing, indexing, and chunk repositories
-- `LLMEmbedder` for document embedding during indexing
-- `LLMQueryEmbedder` for query embedding during semantic search
-- `PgVectorStoreAdapter` for vector insertion, deletion, and search
+- `LocalFileStorage` and `LocalAssetFileResolver`.
+- `SqlAlchemyProjectRepository` for project creation/existence.
+- `SqlAlchemyAssetRepository` for asset creation, project-asset retrieval, and asset status updates across ingestion, processing, and indexing.
+- `SqlAlchemyAssetProcessingRepository` for transactional chunk insertion and asset processing-state updates.
+- `SqlAlchemyChunkRepository` for paginated chunk reads and project-level chunk deletion.
+- `LLMEmbedder` for document embedding during indexing and `LLMQueryEmbedder` for query embedding during search.
+- `PgVectorStoreAdapter` for vector insertion, deletion, and search.
+- `TemplateRAGPromptBuilder` and `LLMAnswerGenerator` for RAG prompt and generation ports.
+
+The former `AssetIndexRepository` / `SqlAlchemyAssetIndexRepository` duplication was removed. Asset retrieval and status updates belong to `AssetRepository`; chunk reads/deletion belong to `ChunkRepository`; chunk persistence and processing status are atomic through `AssetProcessingRepository`.
 
 `PgVectorStoreAdapter` implements both the `VectorStore` port used by `IndexProject` and the `ProjectSearchVectorStore` port used by `SearchProject`.
 
 `LLMQueryEmbedder` explicitly calls the embedding client with `DocumentTypeEnum.QUERY`. Do not change the document embedding behavior of `LLMEmbedder` when modifying query embedding.
 
-- `TemplateRAGPromptBuilder` for localized prompt construction and untrusted retrieved-document wrapping.
+### Remaining controller boundary
 
-- `LLMAnswerGenerator` for adapting the configured generation client and mapping provider results into application-level generation results and telemetry.
-
-Do not assume that application-level protocols for vector collection information exist. Semantic search already has dedicated application ports and a use case.
-
-### Workflows that remain controller-based
-
-`NLPController` continues to handle vector collection information.
-
-Semantic search and RAG answer generation have been extracted into the `SearchProject` and `AnswerQuestion` application use cases, respectively.
-
-The answer route composes the use case with the search, prompt-building, and generation dependencies. It remains responsible for HTTP response mapping and optional debug output.
-
-Do not assume that collection information has also been migrated into application use cases.
+`NLPController` retains vector collection information helpers. There is no current collection-info HTTP endpoint. Do not migrate unrelated controller behavior without an issue requiring it. The current data and NLP routes use application use cases rather than the legacy controllers.
 
 ### Composition and dependency wiring
 
-`src/main.py` initializes settings, the async database session factory, loader registry, chunker factory, LLM/embedding clients, and vector-store client in the FastAPI lifespan. Routes currently obtain long-lived clients through `request.app` and construct selected repositories/adapters/use cases inline.
+`build_container()` in `src/bootstrap/container.py` creates settings, the async database engine/session factory, loader registry, chunker factory, processing semaphore, configured LLM clients, pgvector client, repositories, adapters, and use cases. The vector client is connected before the container is exposed to the app. If construction fails, already-created resources are cleaned up. `Container.close()` disconnects the vector client, closes generation and embedding SDK clients when they expose `aclose()` or `close()`, and disposes the database engine. It attempts every cleanup even when one resource fails.
 
-A centralized composition root (for example, `src/bootstrap/container.py`), dependency-provider layer, and centralized domain-error mapping are **not implemented**. Do not import or design against those paths as if they exist. These are tracked as future architecture work (see issues #65 and #66); inspect their current acceptance criteria and dependencies before changing this boundary.
+`src/main.py` exposes the container through `app.state.container` for the duration of the FastAPI lifespan and clears it during shutdown. `src/api/deps.py` exposes individual use cases through `Depends`. Tests should override those dependency providers with fakes; do not attach ad-hoc client attributes to a test app.
+
+Domain errors currently include `UnsupportedUploadType`, `UploadTooLarge`, `FileStorageError`, `AssetAlreadyExists`, and `ProjectNotFound`. Each concrete domain error has exactly one entry in `DOMAIN_ERROR_RESPONSES`. Keep response signal strings stable; `EMBEDDING_GENERATION_ERROR` is now a `ResponseSignal` enum member.
 
 LLM generation and embedding backends are configured independently. Provider-specific SDK behavior belongs in provider implementations/adapters. pgvector is the only current vector-store implementation.
 
-Document loading uses a shared registry. The current default registry supports TXT, PDF, and Markdown; verify the actual registry before adding or changing formats. Chunking uses a strategy protocol/factory; the built-in default is newline-based. The development guide states its overlap argument is currently accepted but not applied; verify before relying on that statement in future work.
-
-RAG prompt construction wraps retrieved document content as untrusted data. Preserve this security boundary.
+Document loading uses a shared registry. The current default registry supports TXT, PDF, and Markdown. Chunking uses a strategy protocol/factory; the built-in default is newline-based. The overlap argument is accepted but not applied by the current default chunker.
 
 ## Tests and CI
 
 Test coverage includes:
-- application use-case unit tests for ingest, process, and index;
+- application use-case unit tests for ingestion, per-asset/project processing, indexing, search, and answer generation;
 - infrastructure-adapter unit/integration tests;
-- API workflow and lifespan tests;
+- API route tests using `app.dependency_overrides`;
+- FastAPI lifespan/container lifecycle tests;
 - loader, chunker, provider, metrics, template, and version tests;
 - pgvector integration tests.
 
@@ -112,20 +111,18 @@ Set `PGVECTOR_TEST_DATABASE_URL` to run the real pgvector integration test local
 
 ## Important project conventions
 
-- Routes handle HTTP concerns and map application/controller outcomes to JSON responses with a `signal`.
+- Routes parse HTTP input, invoke injected use cases, record route-level metrics where needed, and map use-case outcomes to JSON with a `signal`.
+- Do not use `request.app` for dependency lookup; use the providers in `src/api/deps.py`.
+- Do not construct repositories or infrastructure adapters inside route functions; wire them in `src/bootstrap/container.py`.
 - Signal strings are public API contract; changing one is potentially breaking.
 - Async store and data-model I/O must be awaited.
 - Follow surrounding style; CI currently lints tests, not all application source.
 - Use conventional commits: `type(scope): short summary`; documented types include feat, fix, refactor, docs, chore.
 - User-visible changes belong in `docs/Changelog.md` under Unreleased.
 - New settings must be added to Settings, both environment examples, configuration docs, and changelog.
-- New endpoints require request/response schemas, response signal handling, route/controller integration, API docs, and OpenAPI artifact update as appropriate.
+- New endpoints require request/response schemas, response signal handling, API docs, and OpenAPI artifact update as appropriate.
 - Database model changes require an Alembic migration; inspect generated migrations manually.
 
 ## Roadmap context
 
-The application-layer and composition-root work is tracked in GitHub issues, including #65 (application use cases/ports) and #66 (thin routers/composition root). Implemented application use cases include ingestion, asset processing, project indexing, and semantic search.
-
-The architecture migration is not complete. Answer generation and vector collection information remain controller-based. Centralized composition wiring, dependency providers, centralized error mapping, and remaining router migration are still subject to the live issue acceptance criteria.
-
-Before implementing additional architectural changes, inspect the current GitHub issue acceptance criteria and dependencies. Do not treat the presence of `SearchProject` as evidence that the entire NLP controller migration or composition-root work is complete.
+Issue #66's composition-root and thin-router work is implemented in this branch. The remaining release milestone work is tracked independently. Vector collection inspection remains controller-based and is not part of the current exposed API flow.

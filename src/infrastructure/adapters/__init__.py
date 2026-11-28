@@ -1,26 +1,26 @@
+from .asset_file_resolver import LocalAssetFileResolver
 from .embedding_adapter import LLMEmbedder, LLMQueryEmbedder
 from .file_storage import LocalFileStorage
 from .generation_adapter import LLMAnswerGenerator
 from .rag_prompt_adapter import TemplateRAGPromptBuilder
 from .repositories import (
-    SqlAlchemyAssetRepository,
-    SqlAlchemyProjectRepository,
     SqlAlchemyAssetProcessingRepository,
-    SqlAlchemyAssetIndexRepository,
+    SqlAlchemyAssetRepository,
     SqlAlchemyChunkRepository,
+    SqlAlchemyProjectRepository,
 )
 from .vector_store_adapter import PgVectorStoreAdapter
 
 __all__ = [
+    "LocalAssetFileResolver",
     "LocalFileStorage",
-    "SqlAlchemyAssetRepository",
     "SqlAlchemyProjectRepository",
+    "SqlAlchemyAssetRepository",
     "SqlAlchemyAssetProcessingRepository",
-    "SqlAlchemyAssetIndexRepository",
     "SqlAlchemyChunkRepository",
     "LLMEmbedder",
     "LLMQueryEmbedder",
     "PgVectorStoreAdapter",
     "TemplateRAGPromptBuilder",
-    "LLMAnswerGenerator"
+    "LLMAnswerGenerator",
 ]

@@ -11,6 +11,11 @@ from application.use_cases.search_project import (
 )
 
 
+class FakeProjectRepository:
+    async def exists(self, project_id):
+        return True
+
+
 class FakeQueryEmbedder:
     def __init__(self, result):
         self.result = result
@@ -60,6 +65,7 @@ def build_use_case(embedding_result, search_result=None):
     vector_store = FakeProjectSearchVectorStore(search_result)
 
     use_case = SearchProject(
+        project_repository=FakeProjectRepository(),
         query_embedder=embedder,
         vector_store=vector_store,
     )
@@ -206,3 +212,34 @@ def test_search_project_missing_collection_returns_search_error():
     assert result.telemetry.content == []
 
     assert len(vector_store.calls) == 1
+
+def test_search_project_rejects_missing_project_before_embedding():
+    import pytest
+
+    from application.errors import ProjectNotFound
+
+    class MissingProjectRepository:
+        async def exists(self, project_id):
+            return False
+
+    embedding_result = QueryEmbeddingResult(
+        vector=[0.1, 0.2, 0.3],
+        telemetry=make_telemetry(content=[0.1, 0.2, 0.3]),
+    )
+    embedder = FakeQueryEmbedder(embedding_result)
+    vector_store = FakeProjectSearchVectorStore([])
+    use_case = SearchProject(
+        project_repository=MissingProjectRepository(),
+        query_embedder=embedder,
+        vector_store=vector_store,
+    )
+
+    with pytest.raises(ProjectNotFound):
+        asyncio.run(
+            use_case.execute(
+                SearchProjectCommand(project_id=999, text="query")
+            )
+        )
+
+    assert embedder.calls == []
+    assert vector_store.calls == []

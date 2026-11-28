@@ -1,0 +1,266 @@
+import asyncio
+import inspect
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import sessionmaker
+
+from application.use_cases.answer_question import AnswerQuestion
+from application.use_cases.index_project import IndexProject
+from application.use_cases.ingest_file import IngestFile
+from application.use_cases.process_asset import ProcessAsset
+from application.use_cases.process_project import ProcessProject
+from application.use_cases.search_project import SearchProject
+from helpers import Settings, get_settings
+from infrastructure.adapters import (
+    LLMAnswerGenerator,
+    LLMEmbedder,
+    LLMQueryEmbedder,
+    LocalAssetFileResolver,
+    LocalFileStorage,
+    PgVectorStoreAdapter,
+    SqlAlchemyAssetProcessingRepository,
+    SqlAlchemyAssetRepository,
+    SqlAlchemyChunkRepository,
+    SqlAlchemyProjectRepository,
+    TemplateRAGPromptBuilder,
+)
+from ingestion.chunkers import create_default_chunker_factory
+from ingestion.loaders import create_default_loader_registry
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(slots=True)
+class Container:
+    """Long-lived infrastructure resources and application use cases."""
+
+    settings: Settings
+    db_engine: object
+    db_session_factory: object
+    generation_client: object
+    embedding_client: object
+    vectordb_client: object
+    loader_registry: object
+    chunker_factory: object
+    processing_semaphore: asyncio.Semaphore
+    ingest_file: IngestFile
+    process_project: ProcessProject
+    index_project: IndexProject
+    search_project: SearchProject
+    answer_question: AnswerQuestion
+
+    async def close(self) -> None:
+        errors = []
+
+        resources = [
+            (self.vectordb_client, "disconnect"),
+            (self.generation_client, None),
+            (self.embedding_client, None),
+            (self.db_engine, "dispose"),
+        ]
+        closed_clients = set()
+
+        for resource, method_name in resources:
+            if resource is None:
+                continue
+            if method_name is None:
+                if id(resource) in closed_clients:
+                    continue
+                closed_clients.add(id(resource))
+                try:
+                    await _close_client(resource)
+                except Exception as exc:
+                    logger.exception(
+                        "Failed to close %s",
+                        type(resource).__name__,
+                    )
+                    errors.append(exc)
+                continue
+
+            try:
+                await getattr(resource, method_name)()
+            except Exception as exc:
+                logger.exception(
+                    "Failed to close %s",
+                    type(resource).__name__,
+                )
+                errors.append(exc)
+
+        if errors:
+            raise errors[0]
+
+
+async def _close_client(client: object) -> None:
+    """Close an async provider client without assuming one SDK's API."""
+    close_method = getattr(client, "aclose", None) or getattr(
+        client, "close", None
+    )
+    if close_method is None:
+        return
+
+    result = close_method()
+    if inspect.isawaitable(result):
+        await result
+
+
+async def build_container(settings: Settings | None = None) -> Container:
+    """Construct and connect every long-lived dependency exactly once."""
+    # Provider packages load optional SDKs; defer them until application startup.
+    from stores.llm import LLMProviderFactory
+    from stores.llm.templates import TemplateParser
+    from stores.vectordb import VectorDBProviderFactory
+
+    settings = settings or get_settings()
+    postgres_url = (
+        "postgresql+asyncpg://"
+        f"{settings.POSTGRES_USERNAME}:{settings.POSTGRES_PASSWORD}@"
+        f"{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/"
+        f"{settings.POSTGRES_MAIN_DATABASE}"
+    )
+    db_engine = create_async_engine(postgres_url)
+    generation_client = None
+    embedding_client = None
+    vectordb_client = None
+
+    try:
+        db_session_factory = sessionmaker(
+            bind=db_engine,
+            class_=AsyncSession,
+            expire_on_commit=False,
+        )
+        loader_registry = create_default_loader_registry()
+        chunker_factory = create_default_chunker_factory()
+        processing_semaphore = asyncio.Semaphore(
+            settings.PROCESSING_MAX_CONCURRENCY
+        )
+
+        llm_factory = LLMProviderFactory(settings)
+        generation_client = llm_factory.create(
+            provider=settings.GENERATION_BACKEND
+        )
+        generation_client.set_generation_model(
+            model_id=settings.GENERATION_MODEL_ID
+        )
+        embedding_client = llm_factory.create(
+            provider=settings.EMBEDDING_BACKEND
+        )
+        embedding_client.set_embedding_model(
+            model_id=settings.EMBEDDING_MODEL_ID,
+            embedding_size=settings.EMBEDDING_MODEL_SIZE,
+        )
+
+        vectordb_factory = VectorDBProviderFactory(
+            settings,
+            db_client=db_session_factory,
+        )
+        vectordb_client = vectordb_factory.create(
+            provider=settings.VECTORDB_BACKEND
+        )
+        await vectordb_client.connect()
+
+        project_repository = SqlAlchemyProjectRepository(
+            db_session_factory
+        )
+        asset_repository = SqlAlchemyAssetRepository(db_session_factory)
+        chunk_repository = SqlAlchemyChunkRepository(db_session_factory)
+        processing_repository = SqlAlchemyAssetProcessingRepository(
+            db_session_factory
+        )
+        vector_store = PgVectorStoreAdapter(vectordb_client)
+        embedder = LLMEmbedder(embedding_client)
+        query_embedder = LLMQueryEmbedder(embedding_client)
+        search_project = SearchProject(
+            project_repository=project_repository,
+            query_embedder=query_embedder,
+            vector_store=vector_store,
+        )
+        template_parser = TemplateParser(
+            language=settings.PRIMARY_LANG,
+            default_language=settings.DEFAULT_LANG,
+        )
+
+        ingest_file = IngestFile(
+            loader_registry=loader_registry,
+            file_storage=LocalFileStorage(Path(__file__).resolve().parents[1]),
+            project_repository=project_repository,
+            asset_repository=asset_repository,
+            allowed_mime_types=set(settings.FILE_ALLOWED_EXTENTIONS),
+            max_size_bytes=settings.FILE_MAX_SIZE_IN_MB * 1024 * 1024,
+            chunk_size=settings.FILE_DEAFAULT_CHUNK_SIZE,
+        )
+        process_asset = ProcessAsset(
+            file_resolver=LocalAssetFileResolver(
+                Path(__file__).resolve().parents[1]
+            ),
+            loader_registry=loader_registry,
+            chunker_factory=chunker_factory,
+            processing_repository=processing_repository,
+        )
+        process_project = ProcessProject(
+            project_repository=project_repository,
+            asset_repository=asset_repository,
+            chunk_repository=chunk_repository,
+            process_asset=process_asset,
+            loader_registry=loader_registry,
+            processing_semaphore=processing_semaphore,
+        )
+        index_project = IndexProject(
+            project_repository=project_repository,
+            asset_repository=asset_repository,
+            chunk_repository=chunk_repository,
+            embedder=embedder,
+            vector_store=vector_store,
+        )
+        answer_question = AnswerQuestion(
+            search_project=search_project,
+            prompt_builder=TemplateRAGPromptBuilder(template_parser),
+            answer_generator=LLMAnswerGenerator(generation_client),
+        )
+
+        return Container(
+            settings=settings,
+            db_engine=db_engine,
+            db_session_factory=db_session_factory,
+            generation_client=generation_client,
+            embedding_client=embedding_client,
+            vectordb_client=vectordb_client,
+            loader_registry=loader_registry,
+            chunker_factory=chunker_factory,
+            processing_semaphore=processing_semaphore,
+            ingest_file=ingest_file,
+            process_project=process_project,
+            index_project=index_project,
+            search_project=search_project,
+            answer_question=answer_question,
+        )
+    except BaseException:
+        if vectordb_client is not None:
+            try:
+                await vectordb_client.disconnect()
+            except Exception:
+                logger.exception(
+                    "Failed to disconnect vector client during startup rollback"
+                )
+
+        closed_clients = set()
+        for client in (embedding_client, generation_client):
+            if client is None or id(client) in closed_clients:
+                continue
+            closed_clients.add(id(client))
+            try:
+                await _close_client(client)
+            except Exception:
+                logger.exception(
+                    "Failed to close LLM client during startup rollback"
+                )
+
+        try:
+            await db_engine.dispose()
+        except Exception:
+            logger.exception(
+                "Failed to dispose database engine during startup rollback"
+            )
+        raise

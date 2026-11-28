@@ -95,3 +95,20 @@ async def test_create_reraises_unrelated_integrity_error(
         await repository.create(build_asset())
 
     assert exc_info.value is integrity_error
+
+
+@pytest.mark.asyncio
+async def test_project_repository_exists(monkeypatch):
+    async def fake_get_project(project_id):
+        return object() if project_id == 10 else None
+
+    monkeypatch.setattr(
+        repositories,
+        "ProjectDataModel",
+        lambda db_client: SimpleNamespace(get_project=fake_get_project),
+    )
+
+    repository = repositories.SqlAlchemyProjectRepository(object())
+
+    assert await repository.exists(10) is True
+    assert await repository.exists(11) is False

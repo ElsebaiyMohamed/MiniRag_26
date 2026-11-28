@@ -1,10 +1,12 @@
 
 from dataclasses import dataclass
 
+from application.errors import ProjectNotFound
 from models.enums.AssetTypeEnums import AssetStatus, AssetType
 
 from application.ports import (
-    AssetIndexRepository,
+    AssetRepository,
+    ProjectRepository,
     ChunkRepository,
     Embedder,
     VectorStore,
@@ -30,11 +32,13 @@ class IndexProject:
 
     def __init__(
         self,
-        asset_repository: AssetIndexRepository,
+        project_repository: ProjectRepository,
+        asset_repository: AssetRepository,
         chunk_repository: ChunkRepository,
         embedder: Embedder,
         vector_store: VectorStore,
     ):
+        self.project_repository = project_repository
         self.asset_repository = asset_repository
         self.chunk_repository = chunk_repository
         self.embedder = embedder
@@ -44,6 +48,9 @@ class IndexProject:
         self,
         command: IndexProjectCommand,
     ) -> IndexProjectResult:
+        if not await self.project_repository.exists(command.project_id):
+            raise ProjectNotFound(command.project_id)
+
         assets = await self.asset_repository.get_project_assets(
             project_id=command.project_id,
             asset_type=AssetType.FILE.value,

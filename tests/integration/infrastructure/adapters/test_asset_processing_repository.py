@@ -1,6 +1,7 @@
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from application.ports import NewChunk
 from infrastructure.adapters.repositories import (
@@ -145,9 +146,8 @@ async def test_persist_rolls_back_status_when_chunk_insertion_fails(
         )
     ]
 
-    result = await repository.persist(asset_id, chunks)
-
-    assert result == 0
+    with pytest.raises(IntegrityError):
+        await repository.persist(asset_id, chunks)
 
     async with pgvector_session_factory() as session:
         persisted_asset = await session.get(Asset, asset_id)

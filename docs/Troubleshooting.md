@@ -6,7 +6,7 @@ Each entry lists the symptom, the cause, and the fix. Start with the logs:
 docker compose logs -f fastapi      # Docker (run from docker/)
 ```
 
-For local development, read the `uvicorn` terminal output. Application errors are logged under the `uvicorn` and `uvicorn.error` loggers.
+For local development, read the `uvicorn` terminal output. Application errors are logged under the `uvicorn` and `uvicorn.error` loggers. Application resources are created by the lifespan composition root (`src/bootstrap/container.py`); startup failures are raised before the container is exposed to requests, and partially created database/vector resources are cleaned up.
 
 Use `GET /` to confirm the API is up and see the loaded app name and version. To check indexing, inspect the response from `POST /api/v1/nlp/index/push/{project_id}`; use `POST /api/v1/nlp/index/search/{project_id}` to verify that indexed content can be retrieved.
 
@@ -64,6 +64,12 @@ Copy-Item `
 ### API fails at startup with `ValidationError: Field required`
 
 **Fix:** run `uvicorn` from `src/`, and compare `src/.env.app` against `src/.env.example.app` and the required variables in [Configuration](Configuration.md). A provider API key is required only when that provider is selected.
+
+### API fails while building the application container
+
+**Cause:** settings validation, database engine creation, provider initialization, or vector-store connection failed during the FastAPI lifespan.
+
+**Fix:** inspect the first startup exception and verify the required variables in `src/.env.app`. If the failure occurs during the vector-store connection, verify PostgreSQL connectivity and `VECTORDB_BACKEND=PGVECTOR`. The composition root closes resources created before a failed startup; fix the underlying configuration or service issue before restarting.
 
 ### API fails at startup right after the vector database step
 

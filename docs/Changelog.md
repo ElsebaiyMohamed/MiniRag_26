@@ -8,9 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Removed
 
+- Remove obsolete `AssetIndexRepository` / `SqlAlchemyAssetIndexRepository` duplication and the previous API workflow tests that depended on mutating app attributes or patching route-level adapter construction (`#66`).
+
 - Remove the `GET /api/v1/nlp/index/info/{project_id}` endpoint and its API documentation (`#65`).
 
+
 ### Added
+
+- Add `ProcessProject` to own project-level processing selection, reset behavior, concurrency, and per-file result aggregation (`#66`).
+- Add the FastAPI composition root in `bootstrap/container.py`, dependency providers in `api/deps.py`, centralized domain-error handlers in `api/handlers.py`, and use-case response mapping in `api/responses.py` (`#66`).
+- Add project-existence checks to indexing and search use cases and map `EMBEDDING_GENERATION_ERROR` through `ResponseSignal` (`#66`).
+- Replace route-coupled workflow tests with router tests using FastAPI dependency overrides, plus process-project and lifespan regression coverage (`#66`).
 
 - Add the application-layer `AnswerQuestion` use case to coordinate RAG answering by reusing `SearchProject` (`#106`).
 - Add `RAGPromptBuilder` and `AnswerGenerator` ports with application-level prompt, message, and generation-result DTOs (`#106`).
@@ -35,7 +43,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add unit tests for `IndexProject` covering pagination, successful indexing, partial insertion failures, embedding failures, empty projects, assets requiring chunking, collection creation failures, and reset/reindex behavior.
 - Add indexing adapter tests covering repository mapping, embedding result mapping, and pgvector collection creation, asset-vector deletion, and insertion operations.
 
+
 ### Changed
+
+- Wire repositories, adapters, provider clients, loader/chunker factories, and use cases once per application lifespan; close provider clients, disconnect the vector client, and dispose the database engine during shutdown (`#66`).
+- Reduce data and NLP routes to request parsing, use-case invocation, metrics recording, and response mapping; remove all `request.app` lookups (`#66`).
+- Consolidate asset creation, project-asset retrieval, and status updates in `SqlAlchemyAssetRepository`; make `SqlAlchemyChunkRepository` own project chunk deletion (`#66`).
+- Allow asset-processing database failures to propagate from the repository so the application workflow can log and account for failed files instead of silently converting every persistence error to zero; remove redundant explicit commits from chunk-model transaction scopes used by processing reset (`#66`).
+- Update README, API, OpenAPI, development, troubleshooting, provider, and engineering-context documentation for the composition root and dependency-injected routes (`#66`).
 
 - Integrate `AnswerQuestion` into the answer route, moving RAG orchestration out of `NLPController` while preserving the existing answer endpoint response contract, response signals, telemetry, and debug behavior (`#106`).
 - Update README, development, and engineering-context documentation to describe the application-layer RAG answering workflow (`#106`).

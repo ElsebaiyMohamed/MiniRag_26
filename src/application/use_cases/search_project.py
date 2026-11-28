@@ -1,8 +1,9 @@
-
 from dataclasses import dataclass, replace
 
+from application.errors import ProjectNotFound
 from application.ports import (
     EmbeddingTelemetry,
+    ProjectRepository,
     ProjectSearchVectorStore,
     QueryEmbedder,
     RetrievedChunk,
@@ -28,9 +29,11 @@ class SearchProject:
 
     def __init__(
         self,
+        project_repository: ProjectRepository,
         query_embedder: QueryEmbedder,
         vector_store: ProjectSearchVectorStore,
     ):
+        self.project_repository = project_repository
         self.query_embedder = query_embedder
         self.vector_store = vector_store
 
@@ -38,6 +41,9 @@ class SearchProject:
         self,
         command: SearchProjectCommand,
     ) -> SearchProjectResult:
+        if not await self.project_repository.exists(command.project_id):
+            raise ProjectNotFound(command.project_id, include_project_id=True)
+
         embedding_result = await self.query_embedder.embed_query(
             command.text
         )
@@ -59,7 +65,6 @@ class SearchProject:
 
         # Do not expose the raw query embedding through API telemetry.
         safe_telemetry = replace(telemetry, content=[])
-
 
         if documents is None:
             return SearchProjectResult(

@@ -95,13 +95,15 @@ flowchart LR
 
 ### Code structure
 
-The application uses a ports-and-adapters architecture for document ingestion, asset processing, project indexing, semantic search, and RAG question answering. NLP routes delegate indexing, semantic search, and RAG answering to application use cases.
+The application uses a ports-and-adapters architecture for document ingestion, project-level asset processing, indexing, semantic search, and RAG question answering. `main.py` owns the FastAPI lifespan and delegates resource construction to `bootstrap/container.py`. The container creates the database session factory, provider clients, loader registry, chunker factory, infrastructure adapters, and application use cases once per application lifespan.
 
-The HTTP layer exposes the base, data, and NLP routes. The data routes delegate uploads to `IngestFile` and asset processing to `ProcessAsset`. The NLP routes delegate indexing to `IndexProject`, semantic search to `SearchProject`, and RAG answering to `AnswerQuestion`.
+The HTTP layer exposes the base, data, and NLP routes. Routes obtain use cases through `api/deps.py`, invoke them, and map their outcomes through `api/responses.py`. They do not access `request.app` or construct repositories/adapters. Domain exceptions are translated centrally by `api/handlers.py` into the established HTTP status and `ResponseSignal` contract.
 
-Each use case coordinates its workflow through application-level ports and remains independent of FastAPI and infrastructure implementations. Infrastructure adapters connect these ports to the configured embedding and generation clients, pgvector, and other infrastructure services.
+The data routes delegate uploads to `IngestFile` and project-level processing to `ProcessProject`, which coordinates per-asset `ProcessAsset` operations, reset behavior, and processing concurrency. The NLP routes delegate indexing to `IndexProject`, semantic search to `SearchProject`, and RAG answering to `AnswerQuestion`.
 
-For RAG answering, `AnswerQuestion` reuses `SearchProject` for query embedding and document retrieval. It then delegates localized prompt construction to `TemplateRAGPromptBuilder` and LLM invocation to `LLMAnswerGenerator`. The answer route remains responsible for project existence checks, dependency construction, and mapping use-case outcomes to the existing HTTP response contract.
+Each use case coordinates its workflow through application-level ports and remains independent of FastAPI and infrastructure implementations. Infrastructure adapters connect these ports to the configured embedding and generation clients, pgvector, SQLAlchemy repositories, and local file storage. `SqlAlchemyAssetRepository` provides the shared project-asset persistence contract for ingestion, processing, and indexing; `SqlAlchemyChunkRepository` provides paginated reads and project-level chunk deletion.
+
+For RAG answering, `AnswerQuestion` reuses `SearchProject` for project validation, query embedding, and document retrieval. It then delegates localized prompt construction to `TemplateRAGPromptBuilder` and LLM invocation to `LLMAnswerGenerator`.
 
 A legacy vector-collection inspection helper remains in `NLPController`, but it is not exposed through an HTTP endpoint. The existing SQLAlchemy models and PostgreSQL database remain the persistence foundation for projects, assets, chunks, and vector data.
 
@@ -119,12 +121,13 @@ flowchart TB
 
     subgraph application["Application layer"]
         ingest["IngestFile<br/>Upload orchestration"]
+        process_project["ProcessProject<br/>Project orchestration"]
         process["ProcessAsset<br/>Per-asset processing"]
         index_project["IndexProject<br/>Paginated project indexing"]
         search_project["SearchProject<br/>Query embedding and retrieval"]
         answer_question["AnswerQuestion<br/>RAG question-answering orchestration"]
 
-        ports["Application ports and DTOs<br/>FileStorage, ProjectRepository,<br/>AssetRepository, LoaderResolver,<br/>AssetFileResolver, ChunkerResolver,<br/>AssetProcessingRepository, NewChunk,<br/>AssetIndexRepository, ChunkRepository,<br/>Embedder, VectorStore,<br/>QueryEmbedder, ProjectSearchVectorStore,<br/>QueryEmbeddingResult, EmbeddingTelemetry,<br/>RetrievedChunk,<br/>RAGPromptBuilder, AnswerGenerator,<br/>PromptBundle, ChatMessage,<br/>GenerationResult, GenerationTelemetry"]
+        ports["Application ports and DTOs<br/>FileStorage, ProjectRepository,<br/>AssetRepository, ProjectAsset, LoaderResolver,<br/>AssetFileResolver, ChunkerResolver,<br/>AssetProcessingRepository, NewChunk,<br/>ChunkRepository, Embedder, VectorStore,<br/>QueryEmbedder, ProjectSearchVectorStore,<br/>QueryEmbeddingResult, EmbeddingTelemetry,<br/>RetrievedChunk, RAGPromptBuilder,<br/>AnswerGenerator, PromptBundle, ChatMessage,<br/>GenerationResult, GenerationTelemetry"]
     end
 
     subgraph infrastructure["Infrastructure adapters"]
@@ -133,7 +136,6 @@ flowchart TB
         project_repo["SqlAlchemyProjectRepository"]
         asset_repo["SqlAlchemyAssetRepository"]
         processing_repo["SqlAlchemyAssetProcessingRepository"]
-        asset_index_repo["SqlAlchemyAssetIndexRepository"]
         chunk_repo["SqlAlchemyChunkRepository"]
         embedding_adapter["LLMEmbedder"]
         query_embedding_adapter["LLMQueryEmbedder"]
@@ -171,9 +173,20 @@ flowchart TB
         models --> db
     end
 
+    %% HTTP dependency and response integration
+    main --> container["bootstrap/container.py<br/>Composition root"]
+    main --> handlers["api/handlers.py<br/>Domain-error mapping"]
+    container --> deps["api/deps.py<br/>Use-case providers"]
+    deps --> ingest
+    deps --> process_project
+    deps --> index_project
+    deps --> search_project
+    deps --> answer_question
+
     %% HTTP route orchestration
     data --> ingest
-    data --> process
+    data --> process_project
+    process_project --> process
 
     nlp --> index_project
     nlp --> search_project
@@ -181,6 +194,7 @@ flowchart TB
 
     %% Application dependencies
     ingest --> ports
+    process_project --> ports
     process --> ports
     index_project --> ports
     search_project --> ports
@@ -195,7 +209,6 @@ flowchart TB
     project_repo -.-> ports
     asset_repo -.-> ports
     processing_repo -.-> ports
-    asset_index_repo -.-> ports
     chunk_repo -.-> ports
     embedding_adapter -.-> ports
     query_embedding_adapter -.-> ports
@@ -209,7 +222,6 @@ flowchart TB
     project_repo --> models
     asset_repo --> models
     processing_repo --> models
-    asset_index_repo --> models
     chunk_repo --> models
 
     %% Provider integrations
@@ -219,15 +231,14 @@ flowchart TB
     generation_adapter --> llm_interface
     prompt_adapter --> prompt_templates
 
-    %% Remaining controller workflow
-    nlp_controller --> vector_interface
-    nlp_controller --> models
+    %% Remaining legacy controller helper
+    nlp_controller["NLPController<br/>Legacy collection inspection helper"] --> vector_interface
 
-    %% Application startup
-    main -.-> registry
-    main -.-> llm_interface
-    main -.-> embedding
-    main -.-> vector_interface
+    %% Composition root owns long-lived resources
+    container -.-> registry
+    container -.-> llm_interface
+    container -.-> embedding
+    container -.-> vector_interface
 
 ```
 
@@ -237,7 +248,7 @@ File upload and document processing are separate application operations.
 
 During upload, the FastAPI data route delegates to `IngestFile`. The use case resolves the appropriate loader through the shared `LoaderRegistry`, validates the MIME type and configured size limit, ensures the project exists, stores the uploaded file through the storage port, and creates its asset record through the asset repository.
 
-After upload, the process endpoint delegates each selected asset to the `ProcessAsset` use case. The use case resolves the stored file path through `LocalAssetFileResolver`, selects the appropriate loader through the shared `LoaderRegistry`, and generates chunks using the configured `ChunkerFactory`.
+After upload, the process endpoint delegates project selection, reset behavior, concurrency control, and per-file result aggregation to `ProcessProject`. It delegates each selected asset to the `ProcessAsset` use case. The use case resolves the stored file path through `LocalAssetFileResolver`, selects the appropriate loader through the shared `LoaderRegistry`, and generates chunks using the configured `ChunkerFactory`.
 
 Document loading and chunking run in a worker thread so synchronous operations do not block the asynchronous request flow. The use case converts the generated chunks into application-level data objects and delegates persistence to `SqlAlchemyAssetProcessingRepository`.
 
@@ -249,12 +260,14 @@ The NLP indexing and question-answering workflows remain separate from this inge
 sequenceDiagram
     autonumber
     actor C as Client
-    participant API as FastAPI
+    participant API as FastAPI route
+    participant PP as ProcessProject
     participant IU as IngestFile
     participant LR as LoaderRegistry
     participant PR as ProjectRepository
     participant FS as LocalFileStorage
     participant AR as AssetRepository
+    participant CR as ChunkRepository
     participant DB as PostgreSQL
     participant PU as ProcessAsset
     participant FR as LocalAssetFileResolver
@@ -288,10 +301,17 @@ sequenceDiagram
     API -->> C: Upload success + file_id
 
     C ->> API: POST /data/process/{project_id}
-    API ->> API: Select assets to process
+    API ->> PP: ProcessProject.execute(command)
+    PP ->> PR: exists(project_id)
+    PP ->> AR: get_project_assets(project_id, file)
+
+    opt do_reset
+        PP ->> AR: set_status(UPLOADED) for project assets
+        PP ->> CR: delete_project(project_id)
+    end
 
     loop Each selected asset
-        API ->> PU: ProcessAsset.execute(command)
+        PP ->> PU: ProcessAsset.execute(command)
 
         PU ->> FR: Resolve asset file path
         FR -->> PU: File path
@@ -318,9 +338,10 @@ sequenceDiagram
         DB -->> RR: Commit or rollback
         RR -->> PU: Persisted chunk count
 
-        PU -->> API: ProcessAssetResult
+        PU -->> PP: ProcessAssetResult
     end
 
+    PP -->> API: ProcessProjectResult + per-file timings
     API -->> C: Existing processing response and counts
 ```
 
@@ -453,13 +474,16 @@ flowchart TB
 
 ```text
 src/
-├── main.py          # App creation and startup/shutdown
+├── main.py          # FastAPI app and lifespan
+├── api/             # Dependency providers, exception handlers, response mapping
+├── bootstrap/       # Composition root and resource lifecycle
 ├── application/     # Application use cases and ports
 │   ├── errors.py
 │   ├── ports.py
 │   └── use_cases/
 │       ├── ingest_file.py
 │       ├── process_asset.py
+│       ├── process_project.py
 │       ├── index_project.py
 │       ├── search_project.py
 │       └── answer_question.py

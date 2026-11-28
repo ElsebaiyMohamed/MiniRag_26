@@ -20,3 +20,4 @@ class ResponseSignal(Enum):
     VECTORDB_SEARCH_SUCCESS = 'vectordb search success'
     RAG_ANSWER_SUCCESS = 'rag answer success'
     RAG_ANSWER_ERROR = 'rag answer error'
+    EMBEDDING_GENERATION_ERROR = 'EMBEDDING_GENERATION_ERROR'

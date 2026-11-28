@@ -5,13 +5,13 @@ import pytest
 
 from application.ports import (
     EmbeddingResult,
-    IndexableAsset,
     IndexableChunk,
+    ProjectAsset,
     VectorInsertResult,
 )
 from infrastructure.adapters.embedding_adapter import LLMEmbedder
 from infrastructure.adapters.repositories import (
-    SqlAlchemyAssetIndexRepository,
+    SqlAlchemyAssetRepository,
     SqlAlchemyChunkRepository,
 )
 from infrastructure.adapters.vector_store_adapter import (
@@ -21,7 +21,7 @@ from models.enums import DocumentTypeEnum
 
 
 @pytest.mark.asyncio
-async def test_asset_index_repository_maps_assets(monkeypatch):
+async def test_asset_repository_maps_project_assets(monkeypatch):
     assets = [
         SimpleNamespace(
             asset_id=10,
@@ -45,12 +45,12 @@ async def test_asset_index_repository_maps_assets(monkeypatch):
         ),
     )
 
-    repository = SqlAlchemyAssetIndexRepository(object())
+    repository = SqlAlchemyAssetRepository(object())
 
     result = await repository.get_project_assets(5, "file")
 
     assert result == [
-        IndexableAsset(
+        ProjectAsset(
             asset_id=10,
             asset_name="document.txt",
             asset_status=1,
@@ -59,7 +59,7 @@ async def test_asset_index_repository_maps_assets(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_asset_index_repository_updates_status(monkeypatch):
+async def test_asset_repository_updates_status(monkeypatch):
     calls = []
 
     async def fake_set_asset_status(asset_id, status):
@@ -72,7 +72,7 @@ async def test_asset_index_repository_updates_status(monkeypatch):
         ),
     )
 
-    repository = SqlAlchemyAssetIndexRepository(object())
+    repository = SqlAlchemyAssetRepository(object())
 
     await repository.set_status(10, 2)
 
@@ -273,3 +273,24 @@ async def test_pgvector_adapter_maps_insert_counts():
             "asset_ids": [10, 10],
         }
     ]
+
+
+@pytest.mark.asyncio
+async def test_chunk_repository_deletes_project_chunks(monkeypatch):
+    calls = []
+
+    async def fake_delete_chunks_by_project_id(project_id):
+        calls.append(project_id)
+        return 7
+
+    monkeypatch.setattr(
+        "infrastructure.adapters.repositories.ChunkDataModel",
+        lambda db_client: SimpleNamespace(
+            delete_chunks_by_project_id=fake_delete_chunks_by_project_id,
+        ),
+    )
+
+    repository = SqlAlchemyChunkRepository(object())
+
+    assert await repository.delete_project(15) == 7
+    assert calls == [15]
