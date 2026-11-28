@@ -14,8 +14,9 @@ Python, uv, FastAPI, Uvicorn, Pydantic v2, Pydantic Settings, SQLAlchemy async, 
 - `src/main.py`: FastAPI app and lifespan initialization of long-lived clients.
 - `src/application/`: application-level ports, errors, and use cases.
 - `src/application/ports.py`: framework-independent protocols and data-transfer dataclasses used by the current use cases.
-- `src/application/use_cases/`: `IngestFile`, `ProcessAsset`, `IndexProject`, and `SearchProject`.
-- `src/infrastructure/adapters/`: local file storage and asset-path resolution, SQLAlchemy repositories, document and query embedding adapters, and pgvector adapter.
+- `src/application/use_cases/`: `IngestFile`, `ProcessAsset`, `IndexProject`, `SearchProject` and `AnswerQuestion`.
+- `src/infrastructure/adapters/`: local file storage and asset-path resolution, SQLAlchemy repositories, document and 
+  query embedding adapters, `TemplateRAGPromptBuilder`, `LLMAnswerGenerator`, and pgvector adapter.
 - `src/routes/`: base, data, and NLP HTTP routers.
 - `src/controllers/`: existing controller workflows, including `NLPController`.
 - `src/ingestion/loaders/`: DocumentLoader, LoaderRegistry, TXT/PDF/Markdown loaders.
@@ -54,22 +55,21 @@ The repository is in a **hybrid architecture** state. The application layer exis
 
 `LLMQueryEmbedder` explicitly calls the embedding client with `DocumentTypeEnum.QUERY`. Do not change the document embedding behavior of `LLMEmbedder` when modifying query embedding.
 
-Do not assume that application-level protocols for answer generation or vector collection information exist. Semantic search already has dedicated application ports and a use case.
+- `TemplateRAGPromptBuilder` for localized prompt construction and untrusted retrieved-document wrapping.
+
+- `LLMAnswerGenerator` for adapting the configured generation client and mapping provider results into application-level generation results and telemetry.
+
+Do not assume that application-level protocols for vector collection information exist. Semantic search already has dedicated application ports and a use case.
 
 ### Workflows that remain controller-based
 
-`NLPController` continues to handle:
+`NLPController` continues to handle vector collection information.
 
-- vector collection information;
-- RAG answer generation.
+Semantic search and RAG answer generation have been extracted into the `SearchProject` and `AnswerQuestion` application use cases, respectively.
 
-Semantic vector search has been extracted into the `SearchProject` application use case. Project indexing is handled by `IndexProject`.
+The answer route composes the use case with the search, prompt-building, and generation dependencies. It remains responsible for HTTP response mapping and optional debug output.
 
-The search and answer routes are separate workflows:
-- Search uses `SearchProject`, `LLMQueryEmbedder`, and `PgVectorStoreAdapter`.
-- Answer generation remains controller-based and uses the configured embedding, vector database, and generation clients.
-
-Do not assume that answer generation or collection information has also been migrated into application use cases.
+Do not assume that collection information has also been migrated into application use cases.
 
 ### Composition and dependency wiring
 

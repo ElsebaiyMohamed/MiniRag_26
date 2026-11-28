@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add the application-layer `AnswerQuestion` use case to coordinate RAG answering by reusing `SearchProject` (`#106`).
+- Add `RAGPromptBuilder` and `AnswerGenerator` ports with application-level prompt, message, and generation-result DTOs (`#106`).
+- Add `TemplateRAGPromptBuilder` for localized prompt construction while preserving the untrusted retrieved-document security boundary (`#106`).
+- Add `LLMAnswerGenerator` to adapt the configured generation client and map provider results into application-level generation telemetry (`#106`).
+- Add unit tests for `AnswerQuestion` using fake search, prompt-builder, and generation dependencies, plus adapter tests (`#106`).
 - Add the application-layer `SearchProject` use case with `QueryEmbedder` and `ProjectSearchVectorStore` ports for semantic query embedding and project vector retrieval (`#102`).
 - Add `LLMQueryEmbedder` to adapt query embedding results and telemetry using `DocumentTypeEnum.QUERY` (`#102`).
 - Extend `PgVectorStoreAdapter` to implement project vector search and map provider documents into application-level `RetrievedChunk` objects (`#102`).
@@ -29,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Integrate `AnswerQuestion` into the answer route, moving RAG orchestration out of `NLPController` while preserving the existing answer endpoint response contract, response signals, telemetry, and debug behavior (`#106`).
+- Update README, development, and engineering-context documentation to describe the application-layer RAG answering workflow (`#106`).
 - Integrate `SearchProject` into the semantic search route while preserving the existing endpoint path, request schema, response structure, and response signals (`#102`).
 - Update architecture documentation and agent context to reflect the semantic search migration and the remaining controller-based NLP workflows (`#102`).
 - Synchronized API, OpenAPI, configuration, Docker, loader, migration, and troubleshooting documentation with the current implementation.
