@@ -238,47 +238,6 @@
         }
       }
     },
-    "/api/v1/nlp/index/info/{project_id}": {
-      "get": {
-        "tags": [
-          "v1",
-          "nlp"
-        ],
-        "summary": "Get Project Info",
-        "operationId": "get_project_info_api_v1_nlp_index_info__project_id__get",
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Project Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/nlp/index/search/{project_id}": {
       "post": {
         "tags": [

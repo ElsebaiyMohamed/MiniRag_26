@@ -48,8 +48,6 @@ the exact string values rather than relying on message wording.
 | `NO_FILES_TO_BE_INDEXED`              | `project chunked files already indexed`                                 |
 | `INSERT_INTO_VECTORDB_ERROR`          | `failed to insert into vector database`                                 |
 | `INSERT_INTO_VECTOR_DATABASE_SUCCESS` | `file indexed successfully`                                             |
-| `VECTORDB_COLLECTION_INFO_RETRIEVED`  | `collection information retrieved successfully`                         |
-| `VECTORDB_COLLECTION_INFO_NOT_FOUND`  | `the collection not found`                                              |
 | `VECTORDB_SEARCH_ERROR`               | `vectordb search error`                                                 |
 | `VECTORDB_SEARCH_SUCCESS`             | `vectordb search success`                                               |
 | `RAG_ANSWER_SUCCESS`                  | `rag answer success`                                                    |
@@ -88,7 +86,6 @@ Normal processing handles only `UPLOADED` assets; normal indexing handles only `
 | `POST` | `/api/v1/data/upload/{project_id}`      | Upload a file                                  |
 | `POST` | `/api/v1/data/process/{project_id}`     | Chunk the project's files                      |
 | `POST` | `/api/v1/nlp/index/push/{project_id}` | Paginated project indexing: embed chunks and store vectors |
-| `GET`  | `/api/v1/nlp/index/info/{project_id}`   | Vector collection information                  |
 | `POST` | `/api/v1/nlp/index/search/{project_id}` | Semantic search                                |
 | `POST` | `/api/v1/nlp/index/answer/{project_id}` | RAG answer                                     |
 
@@ -276,43 +273,6 @@ If any page for an asset fails embedding or insertion, that asset is counted as 
 | `404` | `project not found` | The project does not exist |
 | `404` | `project is empty` | No file assets exist in the project |
 | `400` | `failed to insert into vector database` | Collection creation failed or no asset was indexed successfully during the attempt |
-
----
-
-## `GET /api/v1/nlp/index/info/{project_id}`
-
-Returns information about the project's vector collection. Useful to confirm that indexing worked.
-
-```bash
-curl http://localhost:8000/api/v1/nlp/index/info/1
-```
-
-**200** (pgvector backend)
-
-```json
-{
-  "signal": "collection information retrieved successfully",
-  "collection_info": {
-    "table_info": {
-      "schemaname": "public",
-      "tablename": "pgvector_collection_1",
-      "tableowner": "postgres",
-      "tablespace": null,
-      "hasindexes": false
-    },
-    "record_count": 148
-  }
-}
-```
-
-The shape of `collection_info` depends on the vector store. 
-
-**Errors**
-
-| Status | `signal`                   | Cause                                                          |
-|--------|----------------------------|----------------------------------------------------------------|
-| `400`  | `project not found`        | The project does not exist                                     |
-| `400`  | `the collection not found` | The vector collection does not exist or could not be retrieved |
 
 ---
 
