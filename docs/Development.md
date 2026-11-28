@@ -13,7 +13,8 @@ src/
 │   └── use_cases/
 │       ├── ingest_file.py
 │       ├── process_asset.py
-│       └── index_project.py
+│       ├── index_project.py
+│       └── search_project.py
 ├── infrastructure/    # Implementations of application ports
 │   └── adapters/
 │       ├── asset_file_resolver.py
@@ -46,10 +47,10 @@ docs/                   # This documentation
 Routes handle HTTP concerns and delegate application operations to the appropriate component.
 
 - **Routes** validate HTTP input, invoke the relevant use case or controller, and build the JSON response with a `signal`.
-- **Application layer** contains use cases and port definitions. `IngestFile` coordinates upload validation, project existence, file storage, and asset creation. `ProcessAsset` coordinates per-asset document loading, chunking, and persistence. `IndexProject` coordinates project indexing by retrieving chunks in pages, generating embedding batches, inserting vectors, and maintaining per-asset indexing status. These use cases depend on application-level ports rather than FastAPI or SQLAlchemy.
-- **Infrastructure adapters** implement application ports. `LocalFileStorage` handles uploaded file storage, `LocalAssetFileResolver` resolves stored asset paths, and SQLAlchemy repositories handle database persistence. `LLMEmbedder` adapts the configured embedding client, while `PgVectorStoreAdapter` adapts the pgvector provider.
+- **Application layer** contains use cases and port definitions. `IngestFile` coordinates upload validation, project existence, file storage, and asset creation. `ProcessAsset` coordinates per-asset document loading, chunking, and persistence. `IndexProject` coordinates project indexing by retrieving chunks in pages, generating embedding batches, inserting vectors, and maintaining per-asset indexing status. `SearchProject` coordinates semantic search by embedding a query and retrieving relevant project chunks. These use cases depend on application-level ports rather than FastAPI or SQLAlchemy.
+- **Infrastructure adapters** implement application ports. `LocalFileStorage` handles uploaded file storage, `LocalAssetFileResolver` resolves stored asset paths, and SQLAlchemy repositories handle database persistence. `LLMEmbedder` adapts document embedding for indexing, while `LLMQueryEmbedder` adapts query embedding using `DocumentTypeEnum.QUERY`. `PgVectorStoreAdapter` implements both vector insertion and project search ports.
 - **Document ingestion** provides the shared `LoaderRegistry` and configured `ChunkerFactory`. The registry resolves the appropriate loader, and the factory provides the configured chunking strategy.
-- **Controllers** retain the existing controller-based workflows. `NLPController` handles vector collection information, semantic search, and RAG answer generation. Project indexing is handled separately by the `IndexProject` use case.
+- **Controllers** retain the remaining controller-based workflows. `NLPController` handles vector collection information and RAG answer generation. Semantic search is handled separately by the `SearchProject` use case, and project indexing is handled by `IndexProject`.
 - **Clients** (`app.generation_client`, `app.embedding_client`, `app.vectordb_client`, `app.db_client`, and `app.loader_registry`) are initialized during application startup and accessed through `request.app`.
 
 - The architecture diagrams are in the README.
@@ -115,7 +116,7 @@ Open http://localhost:8000/docs to try every endpoint from the browser.
 
 1. Add request and response models in `src/models/schemas/` and export them in `__init__.py`.
 2. Add any new outcome strings to `ResponseSignal` in `src/models/enums/ResponseEnums.py`.
-3. Put the logic in a controller, and keep the route thin.
+3. Put application business workflows in an application use case with required ports and infrastructure adapters. Use an existing controller when the workflow remains controller-based. Keep the route responsible for HTTP concerns and response mapping.
 4. Add the route to the matching router in `src/routes/`. A new router file must also be included in `main.py`.
 5. Update [API reference](Api.md) and regenerate `docs/Openapi.json` (the command is at the bottom of that file).
 
@@ -135,6 +136,12 @@ Application use cases must not depend on FastAPI or SQLAlchemy. Infrastructure a
 For asset processing, `ProcessAsset` resolves the stored file path, selects a document loader and chunker, and delegates persistence to the asset processing repository. Synchronous document loading and chunking run in a worker thread. The repository handles chunk insertion and the asset status update within one database transaction.
 
 For project indexing, `IndexProject` retrieves chunks through `ChunkRepository` in pages, sends each page to `Embedder`, and inserts the resulting vectors through `VectorStore`. `AssetIndexRepository` provides project asset retrieval and indexing status updates. The infrastructure implementations are `SqlAlchemyAssetIndexRepository`, `SqlAlchemyChunkRepository`, `LLMEmbedder`, and `PgVectorStoreAdapter`.
+
+For semantic search, `SearchProject` uses `QueryEmbedder` to generate a query embedding and `ProjectSearchVectorStore` to retrieve project documents. `LLMQueryEmbedder` maps the embedding provider result into `QueryEmbeddingResult` and `EmbeddingTelemetry`, while `PgVectorStoreAdapter` maps provider results into `RetrievedChunk` objects.
+
+Query embedding must use `DocumentTypeEnum.QUERY`, not the document embedding mode used by `LLMEmbedder` during indexing. Keep query embedding and document embedding behavior separate.
+
+The use case returns framework-independent outcomes and does not import FastAPI, SQLAlchemy, or provider-specific models. The route maps these outcomes to the existing HTTP status codes, response signals, and JSON structure. An empty result list is a successful search response; a missing collection or vector-store failure is a search error.
 
 The indexing use case is independent of FastAPI and SQLAlchemy. The current route uses a page size of 10 and the configured pgvector backend. If any page fails for an asset, the use case removes that asset's vectors from the collection and leaves its status as `CHUNKED`; other assets can continue to be indexed.
 

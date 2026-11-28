@@ -28,8 +28,10 @@ Verify stale assumptions. Never recreate completed work without checking.
 ## Architecture constraints
 
 - Follow the existing route/controller/application/infrastructure boundaries.
-- The application layer currently contains use cases for file ingestion (`IngestFile`), asset processing (`ProcessAsset`), and project indexing (`IndexProject`), with contracts in `src/application/ports.py`.
-- Infrastructure adapters implement the ports. Existing workflows are only partially migrated: routes still perform some orchestration and access clients through `request.app`; search, answer generation, and collection-info workflows remain controller-based.
+- The application layer contains use cases for file ingestion (`IngestFile`), asset processing (`ProcessAsset`), project indexing (`IndexProject`), and semantic search (`SearchProject`). Their contracts are defined in `src/application/ports.py`.
+- Infrastructure adapters implement application ports. `LLMEmbedder` handles document embeddings for indexing; `LLMQueryEmbedder` handles query embeddings using `DocumentTypeEnum.QUERY`. `PgVectorStoreAdapter` implements both the indexing and project-search vector-store ports.
+- Semantic search is application-use-case driven through `SearchProject`. `NLPController` remains responsible for vector collection information and RAG answer generation. Do not assume those controller workflows have been migrated.
+- Routes still perform some orchestration, construct adapters/use cases, access long-lived clients through `request.app`, and map outcomes to HTTP responses. Do not assume a centralized composition root or dependency-provider layer exists.
 - `src/main.py` initializes long-lived clients in the FastAPI lifespan. A centralized composition root and dependency-provider layer are not implemented yet. Do not assume `src/bootstrap/container.py` or `src/api/deps.py` exists.
 - Do not force unrelated controller workflows into use cases unless the active issue requires it. Follow the migration scope and dependencies in the relevant GitHub issues.
 - Provider SDK details stay in `src/stores/` and provider adapters; depend on interfaces outside adapters.
