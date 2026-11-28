@@ -5,12 +5,10 @@ from dataclasses import asdict
 from fastapi import APIRouter, status, Request
 from fastapi.responses import JSONResponse
 
-from controllers import NLPController
-from models import ProjectDataModel, AssetDataModel
-from models.enums import ResponseSignal, AssetType
-from models.schemas import PushRequest, SearchRequest
-
-
+from application.use_cases.answer_question import (
+    AnswerQuestion,
+    AnswerQuestionCommand,
+)
 from application.use_cases.index_project import (
     IndexProject,
     IndexProjectCommand,
@@ -19,13 +17,19 @@ from application.use_cases.search_project import (
     SearchProject,
     SearchProjectCommand,
 )
+from controllers import NLPController
 from infrastructure.adapters import (
     SqlAlchemyAssetIndexRepository,
     SqlAlchemyChunkRepository,
     LLMEmbedder,
     LLMQueryEmbedder,
     PgVectorStoreAdapter,
+    TemplateRAGPromptBuilder,
+    LLMAnswerGenerator,
 )
+from models import ProjectDataModel, AssetDataModel
+from models.enums import ResponseSignal, AssetType
+from models.schemas import PushRequest, SearchRequest
 
 log_it = logging.getLogger("uvicorn.error")
 
@@ -252,60 +256,100 @@ async def index_search(
 
 
 @nlp_router.post("/index/answer/{project_id}")
-async def index_answer(request: Request, project_id: int, search_request: SearchRequest):
-    project_model = await ProjectDataModel.create_instance(db_client=request.app.db_client)
-    project = await project_model.get_project(project_id=project_id)
+async def index_answer(
+    request: Request,
+    project_id: int,
+    search_request: SearchRequest,
+):
+    project_model = await ProjectDataModel.create_instance(
+        db_client=request.app.db_client
+    )
+    project = await project_model.get_project(
+        project_id=project_id
+    )
 
     if project is None:
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
-            content={"project_id": project_id,
-                     "signal": ResponseSignal.PROJECT_NOT_FOUND.value},
+            content={
+                "project_id": project_id,
+                "signal": ResponseSignal.PROJECT_NOT_FOUND.value,
+            },
         )
 
-    nlp_controller = NLPController(
-        vectordb_client=request.app.vectordb_client,
-        generation_client=request.app.generation_client,
-        embedding_client=request.app.embedding_client,
-        template_parser=request.app.template_parser,
+    search_project = SearchProject(
+        query_embedder=LLMQueryEmbedder(
+            request.app.embedding_client
+        ),
+        vector_store=PgVectorStoreAdapter(
+            request.app.vectordb_client
+        ),
     )
 
-    generation_result, embed_result, full_prompt, chat_history, error_msg = await nlp_controller.answer_rag_question(
-        project=project, query=search_request.text, limit=search_request.limit
+    answer_question = AnswerQuestion(
+        search_project=search_project,
+        prompt_builder=TemplateRAGPromptBuilder(
+            request.app.template_parser
+        ),
+        answer_generator=LLMAnswerGenerator(
+            request.app.generation_client
+        ),
     )
 
-    if embed_result and not embed_result.success:
+    result = await answer_question.execute(
+        AnswerQuestionCommand(
+            project_id=project.project_id,
+            text=search_request.text,
+            limit=search_request.limit,
+        )
+    )
+
+    embedding_telemetry = asdict(result.embedding_telemetry)
+
+    if result.outcome == "embedding_error":
         return JSONResponse(
             status_code=status.HTTP_502_BAD_GATEWAY,
             content={
                 "signal": "EMBEDDING_GENERATION_ERROR",
-                "error": embed_result.error_message,
-                "telemetry": embed_result.dict(),
+                "error": result.error,
+                "telemetry": embedding_telemetry,
             },
         )
 
-    if generation_result:
+    if result.outcome == "success":
+        generation_metrics = asdict(
+            result.generation_telemetry
+        )
+
         response_content = {
             "signal": ResponseSignal.RAG_ANSWER_SUCCESS.value,
-            "answer": generation_result.content,
-            # Extract the text string from LLMResult
+            "answer": result.answer,
             "telemetry": {
-                "generation_metrics": generation_result.model_dump(exclude={"content"}),
-                "embedding_metrics": embed_result.model_dump() if embed_result else None,
+                "generation_metrics": generation_metrics,
+                "embedding_metrics": embedding_telemetry,
             },
         }
 
         if search_request.debug:
-            response_content["full_prompt"] = full_prompt
-            response_content["chat_history"] = chat_history
+            response_content["full_prompt"] = result.full_prompt
+            response_content["chat_history"] = [
+                asdict(message)
+                for message in result.chat_history
+            ]
 
-        return JSONResponse(status_code=status.HTTP_200_OK, content=response_content)
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content=response_content,
+        )
 
     return JSONResponse(
         status_code=status.HTTP_502_BAD_GATEWAY,
         content={
             "signal": ResponseSignal.RAG_ANSWER_ERROR.value,
-            "error": error_msg or "Failed to generate RAG answer",
-            "telemetry": embed_result.dict() if embed_result else None,
+            "error": (
+                result.error
+                or "Failed to generate RAG answer"
+            ),
+            "telemetry": embedding_telemetry,
         },
     )

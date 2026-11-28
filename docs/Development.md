@@ -14,11 +14,14 @@ src/
 │       ├── ingest_file.py
 │       ├── process_asset.py
 │       ├── index_project.py
-│       └── search_project.py
+│       ├── search_project.py
+│       └── answer_question.py
 ├── infrastructure/    # Implementations of application ports
 │   └── adapters/
 │       ├── asset_file_resolver.py
 │       ├── embedding_adapter.py
+│       ├── generation_adapter.py
+│       ├── rag_prompt_adapter.py
 │       ├── file_storage.py
 │       ├── repositories.py
 │       └── vector_store_adapter.py
@@ -47,10 +50,10 @@ docs/                   # This documentation
 Routes handle HTTP concerns and delegate application operations to the appropriate component.
 
 - **Routes** validate HTTP input, invoke the relevant use case or controller, and build the JSON response with a `signal`.
-- **Application layer** contains use cases and port definitions. `IngestFile` coordinates upload validation, project existence, file storage, and asset creation. `ProcessAsset` coordinates per-asset document loading, chunking, and persistence. `IndexProject` coordinates project indexing by retrieving chunks in pages, generating embedding batches, inserting vectors, and maintaining per-asset indexing status. `SearchProject` coordinates semantic search by embedding a query and retrieving relevant project chunks. These use cases depend on application-level ports rather than FastAPI or SQLAlchemy.
-- **Infrastructure adapters** implement application ports. `LocalFileStorage` handles uploaded file storage, `LocalAssetFileResolver` resolves stored asset paths, and SQLAlchemy repositories handle database persistence. `LLMEmbedder` adapts document embedding for indexing, while `LLMQueryEmbedder` adapts query embedding using `DocumentTypeEnum.QUERY`. `PgVectorStoreAdapter` implements both vector insertion and project search ports.
+- **Application layer** contains use cases and port definitions. `IngestFile` coordinates upload validation, project existence, file storage, and asset creation. `ProcessAsset` coordinates per-asset document loading, chunking, and persistence. `IndexProject` coordinates project indexing. `SearchProject` coordinates query embedding and document retrieval. `AnswerQuestion` coordinates the complete RAG answering workflow by reusing `SearchProject`, building the answer prompt through a prompt-builder port, and invoking generation through an answer-generator port. These use cases depend on application-level ports rather than FastAPI or SQLAlchemy.
+- **Infrastructure adapters** implement application ports. `LocalFileStorage` handles uploaded file storage, `LocalAssetFileResolver` resolves stored asset paths, and SQLAlchemy repositories handle database persistence. `LLMEmbedder` and `LLMQueryEmbedder` adapt document and query embedding. `PgVectorStoreAdapter` implements vector insertion and search. `TemplateRAGPromptBuilder` constructs localized RAG prompts, while `LLMAnswerGenerator` adapts the configured generation client.
 - **Document ingestion** provides the shared `LoaderRegistry` and configured `ChunkerFactory`. The registry resolves the appropriate loader, and the factory provides the configured chunking strategy.
-- **Controllers** retain the remaining controller-based workflows. `NLPController` handles vector collection information and RAG answer generation. Semantic search is handled separately by the `SearchProject` use case, and project indexing is handled by `IndexProject`.
+- **Controllers** retain the remaining controller-based workflows. `NLPController` handles vector collection information. Semantic search and RAG answer generation are handled by `SearchProject` and `AnswerQuestion`, respectively.
 - **Clients** (`app.generation_client`, `app.embedding_client`, `app.vectordb_client`, `app.db_client`, and `app.loader_registry`) are initialized during application startup and accessed through `request.app`.
 
 - The architecture diagrams are in the README.
@@ -138,6 +141,10 @@ For asset processing, `ProcessAsset` resolves the stored file path, selects a do
 For project indexing, `IndexProject` retrieves chunks through `ChunkRepository` in pages, sends each page to `Embedder`, and inserts the resulting vectors through `VectorStore`. `AssetIndexRepository` provides project asset retrieval and indexing status updates. The infrastructure implementations are `SqlAlchemyAssetIndexRepository`, `SqlAlchemyChunkRepository`, `LLMEmbedder`, and `PgVectorStoreAdapter`.
 
 For semantic search, `SearchProject` uses `QueryEmbedder` to generate a query embedding and `ProjectSearchVectorStore` to retrieve project documents. `LLMQueryEmbedder` maps the embedding provider result into `QueryEmbeddingResult` and `EmbeddingTelemetry`, while `PgVectorStoreAdapter` maps provider results into `RetrievedChunk` objects.
+
+For RAG answering, `AnswerQuestion` reuses `SearchProject` rather than duplicating query embedding or vector retrieval. It handles the search outcomes, delegates prompt construction to `RAGPromptBuilder`, and delegates LLM invocation to `AnswerGenerator`. The prompt builder preserves the localized templates and the untrusted-document-content boundary. The generation adapter maps provider-specific results into application-level generation results and telemetry.
+
+The answer route constructs the required use case and adapters, checks project existence, and maps the use-case outcomes to the existing HTTP status codes, response signals, telemetry, and optional debug fields. The application use case does not depend on FastAPI, SQLAlchemy, or provider-specific models.
 
 Query embedding must use `DocumentTypeEnum.QUERY`, not the document embedding mode used by `LLMEmbedder` during indexing. Keep query embedding and document embedding behavior separate.
 

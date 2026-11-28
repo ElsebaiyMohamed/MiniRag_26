@@ -95,26 +95,19 @@ flowchart LR
 
 ### Code structure
 
-The application uses a ports-and-adapters architecture for document ingestion, asset processing, project indexing, and semantic search. The remaining controller-based NLP workflow handles vector collection information and RAG answer generation.
+The application uses a ports-and-adapters architecture for document ingestion, asset processing, project indexing, semantic search, and RAG question answering. The remaining controller-based NLP workflow handles vector collection information.
 
-The HTTP layer exposes the base, data, and NLP routes. The data routes delegate file uploads to the `IngestFile` use case and stored asset processing to the `ProcessAsset` use case. Both use application-level ports to keep their business logic independent of infrastructure implementations.
+The HTTP layer exposes the base, data, and NLP routes. The data routes delegate uploads to `IngestFile` and asset processing to `ProcessAsset`. The NLP routes delegate indexing to `IndexProject`, semantic search to `SearchProject`, and RAG answering to `AnswerQuestion`.
 
-The infrastructure adapters implement file storage, asset file resolution, and database persistence. The shared `LoaderRegistry` resolves document loaders, while the configured `ChunkerFactory` provides the chunking strategy. The asset processing repository persists generated chunks and updates the asset status transactionally.
+Each use case coordinates its workflow through application-level ports and remains independent of FastAPI and infrastructure implementations. Infrastructure adapters connect these ports to the configured embedding and generation clients, pgvector, and other infrastructure services.
 
-The NLP indexing route delegates project indexing to the `IndexProject` application use case. The use case retrieves chunks in pages, generates embeddings in batches, and stores vectors through application-level ports. Infrastructure adapters connect these ports to the SQLAlchemy models, configured embedding client, and pgvector provider. Indexing status is maintained per asset, with failed asset indexing handled independently.
+For RAG answering, `AnswerQuestion` reuses `SearchProject` for query embedding and document retrieval. It then delegates localized prompt construction to `TemplateRAGPromptBuilder` and LLM invocation to `LLMAnswerGenerator`. The answer route remains responsible for project existence checks, dependency construction, and mapping use-case outcomes to the existing HTTP response contract.
 
-The NLP semantic search route delegates query embedding and vector retrieval to the `SearchProject` application use case. The use case depends on the `QueryEmbedder` and `ProjectSearchVectorStore` ports and returns framework-independent retrieved chunks and embedding telemetry.
-
-`LLMQueryEmbedder` adapts the configured embedding client and explicitly uses `DocumentTypeEnum.QUERY` for query embeddings. `PgVectorStoreAdapter` implements both the indexing `VectorStore` port and the `ProjectSearchVectorStore` search port.
-
-The search route remains responsible for project existence checks, adapter construction, and mapping use-case outcomes to the existing HTTP response signals and JSON structure.
-
-The NLP routes retain the existing `NLPController` workflow for vector collection information and RAG answer generation. Semantic search has been extracted into the `SearchProject` application use case. The answer-generation workflow remains controller-based and continues to use the configured embedding, vector database, and generation clients.
-
-The existing SQLAlchemy models and PostgreSQL database remain the persistence foundation for projects, assets, chunks, and vector data.
+`NLPController` remains responsible for vector collection information. The existing SQLAlchemy models and PostgreSQL database remain the persistence foundation for projects, assets, chunks, and vector data.
 
 
 ```mermaid
+
 flowchart TB
     main["main.py<br/>Application startup and lifecycle"]
 
@@ -129,12 +122,13 @@ flowchart TB
         process["ProcessAsset<br/>Per-asset processing"]
         index_project["IndexProject<br/>Paginated project indexing"]
         search_project["SearchProject<br/>Query embedding and retrieval"]
+        answer_question["AnswerQuestion<br/>RAG question-answering orchestration"]
 
-        ports["Application ports and DTOs<br/>FileStorage, ProjectRepository,<br/>AssetRepository, LoaderResolver,<br/>AssetFileResolver, ChunkerResolver,<br/>AssetProcessingRepository, NewChunk,<br/>AssetIndexRepository, ChunkRepository,<br/>Embedder, VectorStore,<br/>QueryEmbedder, ProjectSearchVectorStore,<br/>QueryEmbeddingResult, EmbeddingTelemetry,<br/>RetrievedChunk"]
+        ports["Application ports and DTOs<br/>FileStorage, ProjectRepository,<br/>AssetRepository, LoaderResolver,<br/>AssetFileResolver, ChunkerResolver,<br/>AssetProcessingRepository, NewChunk,<br/>AssetIndexRepository, ChunkRepository,<br/>Embedder, VectorStore,<br/>QueryEmbedder, ProjectSearchVectorStore,<br/>QueryEmbeddingResult, EmbeddingTelemetry,<br/>RetrievedChunk,<br/>RAGPromptBuilder, AnswerGenerator,<br/>PromptBundle, ChatMessage,<br/>GenerationResult, GenerationTelemetry"]
     end
 
     subgraph controllers["Controller layer"]
-        nlp_controller["NLPController<br/>Collection info and answer generation"]
+        nlp_controller["NLPController<br/>Collection information"]
     end
 
     subgraph infrastructure["Infrastructure adapters"]
@@ -148,6 +142,8 @@ flowchart TB
         embedding_adapter["LLMEmbedder"]
         query_embedding_adapter["LLMQueryEmbedder"]
         vector_adapter["PgVectorStoreAdapter"]
+        prompt_adapter["TemplateRAGPromptBuilder"]
+        generation_adapter["LLMAnswerGenerator"]
     end
 
     subgraph ingestion["Document ingestion"]
@@ -179,17 +175,26 @@ flowchart TB
         models --> db
     end
 
+    %% HTTP route orchestration
     data --> ingest
     data --> process
+
     nlp --> index_project
     nlp --> search_project
+    nlp --> answer_question
     nlp --> nlp_controller
 
+    %% Application dependencies
     ingest --> ports
     process --> ports
     index_project --> ports
     search_project --> ports
+    answer_question --> ports
 
+    %% AnswerQuestion reuses SearchProject
+    answer_question --> search_project
+
+    %% Adapter implementations of application ports
     storage -.-> ports
     file_resolver -.-> ports
     project_repo -.-> ports
@@ -200,28 +205,35 @@ flowchart TB
     embedding_adapter -.-> ports
     query_embedding_adapter -.-> ports
     vector_adapter -.-> ports
+    prompt_adapter -.-> ports
+    generation_adapter -.-> ports
     registry -.-> ports
     chunker -.-> ports
 
+    %% Persistence adapters
     project_repo --> models
     asset_repo --> models
     processing_repo --> models
     asset_index_repo --> models
     chunk_repo --> models
 
+    %% Provider integrations
     embedding_adapter --> embedding
     query_embedding_adapter --> embedding
     vector_adapter --> vector_interface
+    generation_adapter --> llm_interface
+    prompt_adapter --> prompt_templates
 
-    nlp_controller --> embedding
+    %% Remaining controller workflow
     nlp_controller --> vector_interface
-    nlp_controller --> llm_interface
     nlp_controller --> models
 
+    %% Application startup
     main -.-> registry
     main -.-> llm_interface
     main -.-> embedding
     main -.-> vector_interface
+
 ```
 
 ### Ingestion flow
@@ -327,19 +339,31 @@ sequenceDiagram
     autonumber
     actor C as Client
     participant API as FastAPI
+    participant AQ as AnswerQuestion
+    participant SP as SearchProject
     participant EMB as Embedding provider
     participant VDB as Vector store
+    participant PB as TemplateRAGPromptBuilder
+    participant GEN as LLMAnswerGenerator
     participant LLM as Generation provider
 
     C ->> API: POST /nlp/index/answer/{project_id}
-    API ->> EMB: Embed question as query
-    EMB -->> API: Query vector
-    API ->> VDB: Top-k similarity search
-    VDB -->> API: Chunks and scores
-    API ->> API: Build prompt from en or ar template
-    API ->> LLM: Generate answer from documents
-    LLM -->> API: Answer
-    API -->> C: Answer (debug fields are optional)
+    API ->> AQ: execute(AnswerQuestionCommand)
+    AQ ->> SP: execute(SearchProjectCommand)
+    SP ->> EMB: Embed question
+    EMB -->> SP: Query embedding + telemetry
+    SP ->> VDB: Search project vectors
+    VDB -->> SP: Retrieved chunks
+    SP -->> AQ: SearchProjectResult
+
+    AQ ->> PB: build(query, documents)
+    PB -->> AQ: PromptBundle
+    AQ ->> GEN: generate(user_prompt, chat_history)
+    GEN ->> LLM: Generate answer
+    LLM -->> GEN: Generation result + telemetry
+    GEN -->> AQ: GenerationResult
+    AQ -->> API: AnswerQuestionResult
+    API -->> C: Existing answer response
 ```
 
 ### Data model
@@ -442,11 +466,14 @@ src/
 │       ├── ingest_file.py
 │       ├── process_asset.py
 │       ├── index_project.py
-│       └── search_project.py
+│       ├── search_project.py
+│       └── answer_question.py
 ├── infrastructure/  # Implementations of application ports
 │   └── adapters/
 │       ├── asset_file_resolver.py
 │       ├── embedding_adapter.py
+│       ├── generation_adapter.py
+│       ├── rag_prompt_adapter.py
 │       ├── file_storage.py
 │       ├── repositories.py
 │       └── vector_store_adapter.py
