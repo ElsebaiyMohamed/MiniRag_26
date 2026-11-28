@@ -3,8 +3,8 @@ import asyncio
 
 from application.ports import (
     EmbeddingResult,
-    IndexableAsset,
     IndexableChunk,
+    ProjectAsset,
     VectorInsertResult,
 )
 from application.use_cases.index_project import (
@@ -12,6 +12,11 @@ from application.use_cases.index_project import (
     IndexProjectCommand,
 )
 from models.enums.AssetTypeEnums import AssetStatus
+
+
+class FakeProjectRepository:
+    async def exists(self, project_id):
+        return True
 
 
 class FakeAssetRepository:
@@ -113,6 +118,7 @@ def build_use_case(
     )
 
     use_case = IndexProject(
+        project_repository=FakeProjectRepository(),
         asset_repository=asset_repository,
         chunk_repository=chunk_repository,
         embedder=embedder,
@@ -139,7 +145,7 @@ def make_chunk(chunk_id, asset_id=20):
 
 def test_index_project_success_with_pagination():
     assets = [
-        IndexableAsset(
+        ProjectAsset(
             asset_id=20,
             asset_name="document.txt",
             asset_status=AssetStatus.CHUNKED.value,
@@ -214,7 +220,7 @@ def test_index_project_success_with_pagination():
 
 def test_index_project_deletes_all_asset_vectors_on_partial_failure():
     assets = [
-        IndexableAsset(
+        ProjectAsset(
             asset_id=20,
             asset_name="document.txt",
             asset_status=AssetStatus.CHUNKED.value,
@@ -265,7 +271,7 @@ def test_index_project_deletes_all_asset_vectors_on_partial_failure():
 
 def test_index_project_marks_asset_failed_when_embedding_fails():
     assets = [
-        IndexableAsset(
+        ProjectAsset(
             asset_id=20,
             asset_name="document.txt",
             asset_status=AssetStatus.CHUNKED.value,
@@ -347,7 +353,7 @@ def test_index_project_returns_no_files_when_project_has_no_assets():
 
 def test_index_project_requires_chunking_when_only_uploaded_assets_exist():
     assets = [
-        IndexableAsset(
+        ProjectAsset(
             asset_id=20,
             asset_name="document.txt",
             asset_status=AssetStatus.UPLOADED.value,
@@ -381,7 +387,7 @@ def test_index_project_requires_chunking_when_only_uploaded_assets_exist():
 
 def test_index_project_returns_collection_error_when_creation_fails():
     assets = [
-        IndexableAsset(
+        ProjectAsset(
             asset_id=20,
             asset_name="document.txt",
             asset_status=AssetStatus.CHUNKED.value,
@@ -421,7 +427,7 @@ def test_index_project_returns_collection_error_when_creation_fails():
 
 def test_index_project_reindexes_existing_assets_when_resetting():
     assets = [
-        IndexableAsset(
+        ProjectAsset(
             asset_id=20,
             asset_name="document.txt",
             asset_status=AssetStatus.INDEXED.value,
@@ -477,3 +483,27 @@ def test_index_project_reindexes_existing_assets_when_resetting():
         (20, AssetStatus.INDEXED.value),
     ]
     assert vector_store.delete_calls == [(10, 20)]
+
+
+def test_index_project_rejects_missing_project_before_repository_access():
+    import pytest
+
+    from application.errors import ProjectNotFound
+
+    class MissingProjectRepository:
+        async def exists(self, project_id):
+            return False
+
+    asset_repository = FakeAssetRepository([])
+    use_case = IndexProject(
+        project_repository=MissingProjectRepository(),
+        asset_repository=asset_repository,
+        chunk_repository=FakeChunkRepository({}),
+        embedder=FakeEmbedder(),
+        vector_store=FakeVectorStore(),
+    )
+
+    with pytest.raises(ProjectNotFound):
+        asyncio.run(use_case.execute(IndexProjectCommand(project_id=999)))
+
+    assert asset_repository.calls == []

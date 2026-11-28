@@ -30,9 +30,12 @@ class DocumentLoaderInfo(Protocol):
 
 
 class LoaderResolver(Protocol):
-    """Resolves a document loader from a file path."""
+    """Resolves document loaders and reports supported file extensions."""
 
     def for_path(self, path: Path) -> DocumentLoaderInfo:
+        ...
+
+    def supported_extensions(self) -> set[str]:
         ...
 
 
@@ -57,9 +60,12 @@ class FileStorage(Protocol):
 
 
 class ProjectRepository(Protocol):
-    """Ensures that a project exists."""
+    """Reads projects and creates them for ingestion when required."""
 
     async def get_or_create(self, project_id: int) -> int:
+        ...
+
+    async def exists(self, project_id: int) -> bool:
         ...
 
 
@@ -77,11 +83,29 @@ class AssetRecord:
     asset_name: str
 
 
+@dataclass(frozen=True)
+class ProjectAsset:
+    asset_id: int
+    asset_name: str
+    asset_status: int
+
+
 class AssetRepository(Protocol):
-    """Persists asset records."""
+    """Persists and retrieves project assets."""
 
     async def create(self, asset: NewAsset) -> AssetRecord:
         ...
+
+    async def get_project_assets(
+        self,
+        project_id: int,
+        asset_type: str,
+    ) -> list[ProjectAsset]:
+        ...
+
+    async def set_status(self, asset_id: int, status: int) -> None:
+        ...
+
 
 class AssetFileResolver(Protocol):
     """Resolves the physical path of a stored asset."""
@@ -140,15 +164,6 @@ class AssetProcessingRepository(Protocol):
 
 
 @dataclass(frozen=True)
-class IndexableAsset:
-    """Framework-independent asset representation for indexing."""
-
-    asset_id: int
-    asset_name: str
-    asset_status: int
-
-
-@dataclass(frozen=True)
 class IndexableChunk:
     """Framework-independent chunk representation for vector indexing."""
 
@@ -175,26 +190,8 @@ class VectorInsertResult:
     failed: int
 
 
-class AssetIndexRepository(Protocol):
-    """Retrieves project assets and updates their indexing status."""
-
-    async def get_project_assets(
-        self,
-        project_id: int,
-        asset_type: str,
-    ) -> list[IndexableAsset]:
-        ...
-
-    async def set_status(
-        self,
-        asset_id: int,
-        status: int,
-    ) -> None:
-        ...
-
-
 class ChunkRepository(Protocol):
-    """Retrieves an asset's chunks in pages."""
+    """Retrieves an asset's chunks and removes project chunks."""
 
     async def get_page(
         self,
@@ -202,6 +199,9 @@ class ChunkRepository(Protocol):
         page_no: int,
         page_size: int,
     ) -> list[IndexableChunk]:
+        ...
+
+    async def delete_project(self, project_id: int) -> int:
         ...
 
 
