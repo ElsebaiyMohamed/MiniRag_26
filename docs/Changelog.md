@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add a forward Alembic migration to install pgvector in the shared `public` schema, plus integration checks for migration/model drift and downgrade-to-base/upgrade-to-head round trips (`#69`).
+- Add a session-scoped, migration-built PostgreSQL test schema with per-test table truncation instead of `metadata.create_all()` (`#69`).
 - Add `ProcessProject` to own project-level processing selection, reset behavior, concurrency, and per-file result aggregation (`#66`).
 - Add the FastAPI composition root in `bootstrap/container.py`, dependency providers in `api/deps.py`, centralized domain-error handlers in `api/handlers.py`, and use-case response mapping in `api/responses.py` (`#66`).
 - Add project-existence checks to indexing and search use cases and map `EMBEDDING_GENERATION_ERROR` through `ResponseSignal` (`#66`).
@@ -46,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Run PostgreSQL integration tests against the Alembic-managed schema and remove the separate CI extension-creation step (`#69`).
 - Wire repositories, adapters, provider clients, loader/chunker factories, and use cases once per application lifespan; close provider clients, disconnect the vector client, and dispose the database engine during shutdown (`#66`).
 - Reduce data and NLP routes to request parsing, use-case invocation, metrics recording, and response mapping; remove all `request.app` lookups (`#66`).
 - Consolidate asset creation, project-asset retrieval, and status updates in `SqlAlchemyAssetRepository`; make `SqlAlchemyChunkRepository` own project chunk deletion (`#66`).
