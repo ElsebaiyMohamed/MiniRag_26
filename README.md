@@ -95,7 +95,7 @@ flowchart LR
 
 ### Code structure
 
-The application uses a ports-and-adapters architecture for document ingestion, asset processing, project indexing, semantic search, and RAG question answering. The remaining controller-based NLP workflow handles vector collection information.
+The application uses a ports-and-adapters architecture for document ingestion, asset processing, project indexing, semantic search, and RAG question answering. NLP routes delegate indexing, semantic search, and RAG answering to application use cases.
 
 The HTTP layer exposes the base, data, and NLP routes. The data routes delegate uploads to `IngestFile` and asset processing to `ProcessAsset`. The NLP routes delegate indexing to `IndexProject`, semantic search to `SearchProject`, and RAG answering to `AnswerQuestion`.
 
@@ -103,7 +103,7 @@ Each use case coordinates its workflow through application-level ports and remai
 
 For RAG answering, `AnswerQuestion` reuses `SearchProject` for query embedding and document retrieval. It then delegates localized prompt construction to `TemplateRAGPromptBuilder` and LLM invocation to `LLMAnswerGenerator`. The answer route remains responsible for project existence checks, dependency construction, and mapping use-case outcomes to the existing HTTP response contract.
 
-`NLPController` remains responsible for vector collection information. The existing SQLAlchemy models and PostgreSQL database remain the persistence foundation for projects, assets, chunks, and vector data.
+A legacy vector-collection inspection helper remains in `NLPController`, but it is not exposed through an HTTP endpoint. The existing SQLAlchemy models and PostgreSQL database remain the persistence foundation for projects, assets, chunks, and vector data.
 
 
 ```mermaid
@@ -114,7 +114,7 @@ flowchart TB
     subgraph http["HTTP layer"]
         base["Base routes"]
         data["Data routes<br/>Upload and process"]
-        nlp["NLP routes<br/>Index, info, search, answer"]
+        nlp["NLP routes<br/>Index, search, answer"]
     end
 
     subgraph application["Application layer"]
@@ -125,10 +125,6 @@ flowchart TB
         answer_question["AnswerQuestion<br/>RAG question-answering orchestration"]
 
         ports["Application ports and DTOs<br/>FileStorage, ProjectRepository,<br/>AssetRepository, LoaderResolver,<br/>AssetFileResolver, ChunkerResolver,<br/>AssetProcessingRepository, NewChunk,<br/>AssetIndexRepository, ChunkRepository,<br/>Embedder, VectorStore,<br/>QueryEmbedder, ProjectSearchVectorStore,<br/>QueryEmbeddingResult, EmbeddingTelemetry,<br/>RetrievedChunk,<br/>RAGPromptBuilder, AnswerGenerator,<br/>PromptBundle, ChatMessage,<br/>GenerationResult, GenerationTelemetry"]
-    end
-
-    subgraph controllers["Controller layer"]
-        nlp_controller["NLPController<br/>Collection information"]
     end
 
     subgraph infrastructure["Infrastructure adapters"]
@@ -182,7 +178,6 @@ flowchart TB
     nlp --> index_project
     nlp --> search_project
     nlp --> answer_question
-    nlp --> nlp_controller
 
     %% Application dependencies
     ingest --> ports
@@ -687,7 +682,6 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 | `POST` | `/api/v1/data/upload/{project_id}` | Upload a file |
 | `POST` | `/api/v1/data/process/{project_id}` | Chunk the project's files (`chunker`, `chunk_size`, `overlap_size`, `do_reset`) |
 | `POST` | `/api/v1/nlp/index/push/{project_id}` | Embed chunks and store vectors (`do_reset`) |
-| `GET` | `/api/v1/nlp/index/info/{project_id}` | Vector collection info |
 | `POST` | `/api/v1/nlp/index/search/{project_id}` | Semantic search (`text`, `limit`) |
 | `POST` | `/api/v1/nlp/index/answer/{project_id}` | RAG answer (`text`, `limit`) |
 

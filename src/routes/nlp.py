@@ -1,4 +1,3 @@
-import json
 import logging
 from dataclasses import asdict
 
@@ -17,7 +16,6 @@ from application.use_cases.search_project import (
     SearchProject,
     SearchProjectCommand,
 )
-from controllers import NLPController
 from infrastructure.adapters import (
     SqlAlchemyAssetIndexRepository,
     SqlAlchemyChunkRepository,
@@ -132,45 +130,6 @@ async def index_project(request: Request, project_id: int, push_request: PushReq
             "signal": ResponseSignal.INSERT_INTO_VECTOR_DATABASE_SUCCESS.value,
             "insertion_status": index_status,
         },
-    )
-
-
-
-@nlp_router.get("/index/info/{project_id}")
-async def get_project_info(request: Request, project_id: int):
-    project_model = await ProjectDataModel.create_instance(db_client=request.app.db_client)
-
-    project = await project_model.get_project(project_id=project_id)
-
-    if project is None:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={"project_id": project_id,
-                     "signal": ResponseSignal.PROJECT_NOT_FOUND.value},
-        )
-
-    nlp_controller = NLPController(
-        vectordb_client=request.app.vectordb_client,
-        generation_client=request.app.generation_client,
-        embedding_client=request.app.embedding_client,
-    )
-
-    collection_info = await nlp_controller.get_vectordb_collection_info(project=project)
-    if collection_info is None:
-        log_it.error(ResponseSignal.VECTORDB_COLLECTION_INFO_NOT_FOUND.value)
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "signal": ResponseSignal.VECTORDB_COLLECTION_INFO_NOT_FOUND.value,
-            },
-        )
-    collection_info = json.loads(
-        json.dumps(collection_info, default=lambda x: x.__dict__))
-
-    return JSONResponse(
-        status_code=status.HTTP_200_OK,
-        content={"signal": ResponseSignal.VECTORDB_COLLECTION_INFO_RETRIEVED.value,
-                 "collection_info": collection_info},
     )
 
 

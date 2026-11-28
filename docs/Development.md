@@ -53,7 +53,7 @@ Routes handle HTTP concerns and delegate application operations to the appropria
 - **Application layer** contains use cases and port definitions. `IngestFile` coordinates upload validation, project existence, file storage, and asset creation. `ProcessAsset` coordinates per-asset document loading, chunking, and persistence. `IndexProject` coordinates project indexing. `SearchProject` coordinates query embedding and document retrieval. `AnswerQuestion` coordinates the complete RAG answering workflow by reusing `SearchProject`, building the answer prompt through a prompt-builder port, and invoking generation through an answer-generator port. These use cases depend on application-level ports rather than FastAPI or SQLAlchemy.
 - **Infrastructure adapters** implement application ports. `LocalFileStorage` handles uploaded file storage, `LocalAssetFileResolver` resolves stored asset paths, and SQLAlchemy repositories handle database persistence. `LLMEmbedder` and `LLMQueryEmbedder` adapt document and query embedding. `PgVectorStoreAdapter` implements vector insertion and search. `TemplateRAGPromptBuilder` constructs localized RAG prompts, while `LLMAnswerGenerator` adapts the configured generation client.
 - **Document ingestion** provides the shared `LoaderRegistry` and configured `ChunkerFactory`. The registry resolves the appropriate loader, and the factory provides the configured chunking strategy.
-- **Controllers** retain the remaining controller-based workflows. `NLPController` handles vector collection information. Semantic search and RAG answer generation are handled by `SearchProject` and `AnswerQuestion`, respectively.
+- **Controllers** retain legacy helpers. `NLPController` still contains a vector-collection inspection helper, but it is not exposed through an HTTP route. Semantic search and RAG answer generation are handled by `SearchProject` and `AnswerQuestion`, respectively.
 - **Clients** (`app.generation_client`, `app.embedding_client`, `app.vectordb_client`, `app.db_client`, and `app.loader_registry`) are initialized during application startup and accessed through `request.app`.
 
 - The architecture diagrams are in the README.
@@ -105,7 +105,7 @@ Open http://localhost:8000/docs to try every endpoint from the browser.
 
 | Goal | How |
 |---|---|
-| Is the vector collection populated? | `GET /api/v1/nlp/index/info/{project_id}` |
+| Did indexing complete and can the vectors be retrieved? | Inspect `insertion_status` in `POST /api/v1/nlp/index/push/{project_id}`, then verify retrieval with `POST /api/v1/nlp/index/search/{project_id}`. |
 | What did retrieval hand to the model? | Read `full_prompt` in the answer response |
 | What chunks match a question? | `POST /api/v1/nlp/index/search/{project_id}` |
 | Look inside the database | `docker compose exec pgvector psql -U postgres -d minirag26`, then `\dt` |
@@ -255,7 +255,7 @@ This retains the existing testing instructions and coverage details while adding
 
 Ruff is used in CI for the test suite. Until source-wide linting is enabled, match the style of the surrounding code, and keep these conventions:
 
-- Routes stay thin. Application operations such as file ingestion, asset processing, and project indexing belong in use cases. The existing NLP controller handles collection information, semantic search, and RAG answer generation.
+- Routes stay thin. Application operations such as file ingestion, asset processing, indexing, semantic search, and RAG answering belong in use cases. `NLPController` retains a legacy collection-inspection helper that is not exposed through the HTTP API.
 - Application use cases depend on ports, not infrastructure implementations.
 - Infrastructure adapters implement application ports and contain database and filesystem-specific operations.
 - Provider-specific code stays inside `stores/`. Controllers talk to interfaces only.
