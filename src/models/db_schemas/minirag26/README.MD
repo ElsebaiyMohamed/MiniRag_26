@@ -10,7 +10,7 @@ Create the local Alembic config file:
 cp alembic.ini.example alembic.ini
 ```
 
-The INI file configures Alembic's migration script location and logging. Do **not** put database credentials in `sqlalchemy.url`: `alembic/env.py` builds the connection URL from the shared `DatabaseSettings`.
+The INI file configures Alembic's migration script location and logging. For normal application migrations, `alembic/env.py` builds the connection URL from the shared `DatabaseSettings`. An explicit `sqlalchemy.url` takes precedence when supplied by an isolated test or maintenance command. Do not commit environment-specific credentials in the shared template.
 
 Set these variables in `src/.env.app` (or in the process environment):
 

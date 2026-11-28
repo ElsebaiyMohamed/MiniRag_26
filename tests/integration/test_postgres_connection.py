@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 
 @pytest.mark.asyncio
-async def test_postgres_connection():
+async def test_postgres_connection(pgvector_database):
     database_url = os.getenv("PGVECTOR_TEST_DATABASE_URL")
 
     if not database_url:

@@ -17,13 +17,11 @@ The repository ships example configuration files, not populated secret files. Re
 | `docker/envv/.env.grafana`                    | `docker/envv/.env.example.grafana`                    | `grafana` container             |
 | `src/models/db_schemas/minirag26/alembic.ini` | `src/models/db_schemas/minirag26/alembic.ini.example` | Alembic, local development      |
 
-The application settings file is anchored to `src/.env.app`, regardless of the current working directory. Real environment variables override values from that file. `DatabaseSettings`, used by both the application and Alembic, reads the same PostgreSQL variables. Alembic does not use the `sqlalchemy.url` placeholder in its INI file: `src/models/db_schemas/minirag26/alembic/env.py` builds the connection URL from `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, and `POSTGRES_MAIN_DATABASE`.
+The application settings file is anchored to `src/.env.app`, regardless of the current working directory. Real environment variables override values from that file. `DatabaseSettings`, used by both the application and Alembic, reads the same PostgreSQL variables. By default, `src/models/db_schemas/minirag26/alembic/env.py` builds the connection URL from `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, and `POSTGRES_MAIN_DATABASE`. An explicit `sqlalchemy.url` overrides that default for isolated test or maintenance commands.
 
 ### Database configuration for Alembic
 
-Alembic uses the application's database settings rather than relying on a hardcoded database URL in `alembic.ini`.
-
-The database connection is resolved through the application's environment configuration.
+Alembic normally uses the application's database settings rather than a hardcoded database URL in `alembic.ini`. The database connection is resolved through the application's environment configuration unless a command supplies an explicit `sqlalchemy.url` (as the integration-test migration fixture does).
 
 The connection host depends on where the application runs:
 

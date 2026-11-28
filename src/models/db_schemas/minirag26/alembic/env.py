@@ -16,7 +16,11 @@ if config.config_file_name is not None:
 target_metadata = SQLAlchemyBase.metadata
 
 
-def get_database_url() -> URL:
+def get_database_url() -> URL | str:
+    configured_url = config.get_main_option("sqlalchemy.url")
+    if configured_url and not configured_url.startswith("driver://"):
+        return configured_url
+
     settings = get_database_settings()
 
     return URL.create(
@@ -42,13 +46,18 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    configuration = {
+        **config.get_section(config.config_ini_section, {}),
+    }
+
+    database_url = config.get_main_option("sqlalchemy.url")
+    if not database_url:
+        database_url = get_database_url()
+
+    configuration["sqlalchemy.url"] = database_url
+
     connectable = engine_from_config(
-        {
-            **config.get_section(config.config_ini_section, {}),
-            "sqlalchemy.url": get_database_url().render_as_string(
-                hide_password=False
-            ),
-        },
+        configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
