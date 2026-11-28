@@ -6,10 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [Unreleased]
 
 ### Added
 
+- Add the application-layer `SearchProject` use case with `QueryEmbedder` and `ProjectSearchVectorStore` ports for semantic query embedding and project vector retrieval (`#102`).
+- Add `LLMQueryEmbedder` to adapt query embedding results and telemetry using `DocumentTypeEnum.QUERY` (`#102`).
+- Extend `PgVectorStoreAdapter` to implement project vector search and map provider documents into application-level `RetrievedChunk` objects (`#102`).
+- Add unit tests for `SearchProject` and adapter tests for query embedding and pgvector search (`#102`).
 - Added an Alembic migration to enforce unique asset names per project, validate asset statuses, apply database-level cascading deletes, and add a composite chunk index.
 - Added migration pre-flight checks to report duplicate assets and invalid asset statuses before applying schema changes.
 - Added `tools/dedupe_assets.py` to identify and safely consolidate duplicate assets, re-pointing their chunks to the newest asset.
@@ -26,6 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Integrate `SearchProject` into the semantic search route while preserving the existing endpoint path, request schema, response structure, and response signals (`#102`).
+- Update architecture documentation and agent context to reflect the semantic search migration and the remaining controller-based NLP workflows (`#102`).
 - Synchronized API, OpenAPI, configuration, Docker, loader, migration, and troubleshooting documentation with the current implementation.
 - Updated asset and chunk relationships and database constraints to support cascading deletes.
 - Updated chunk pagination to use deterministic ordering by `chunk_id`.

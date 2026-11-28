@@ -1,5 +1,9 @@
-from application.ports import VectorInsertResult, VectorStore
-
+from application.ports import (
+    ProjectSearchVectorStore,
+    RetrievedChunk,
+    VectorInsertResult,
+    VectorStore,
+)
 
 class PgVectorStoreAdapter(VectorStore):
     """Adapter exposing the pgvector provider through the VectorStore port."""
@@ -55,3 +59,30 @@ class PgVectorStoreAdapter(VectorStore):
             success=int(result.get("success", 0)),
             failed=int(result.get("failed", 0)),
         )
+
+    async def search(
+        self,
+        project_id: int,
+        vector: list[float],
+        limit: int,
+    ) -> list[RetrievedChunk] | None:
+        result = await self.vectordb_client.search_by_vector(
+            collection_name=self._collection_name(project_id),
+            vector=vector,
+            limit=limit,
+        )
+
+        # PgVector returns False when the collection does not exist.
+        if result is False:
+            return None
+
+        if result is None:
+            return None
+
+        return [
+            RetrievedChunk(
+                text=document.text,
+                score=document.score,
+            )
+            for document in result
+        ]

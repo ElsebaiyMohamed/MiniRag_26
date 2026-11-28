@@ -1,5 +1,6 @@
 import json
 import logging
+from dataclasses import asdict
 
 from fastapi import APIRouter, status, Request
 from fastapi.responses import JSONResponse
@@ -14,10 +15,15 @@ from application.use_cases.index_project import (
     IndexProject,
     IndexProjectCommand,
 )
+from application.use_cases.search_project import (
+    SearchProject,
+    SearchProjectCommand,
+)
 from infrastructure.adapters import (
     SqlAlchemyAssetIndexRepository,
     SqlAlchemyChunkRepository,
     LLMEmbedder,
+    LLMQueryEmbedder,
     PgVectorStoreAdapter,
 )
 
@@ -165,49 +171,74 @@ async def get_project_info(request: Request, project_id: int):
 
 
 @nlp_router.post("/index/search/{project_id}")
-async def index_search(request: Request, project_id: int, search_request: SearchRequest):
-    project_model = await ProjectDataModel.create_instance(db_client=request.app.db_client)
+async def index_search(
+    request: Request,
+    project_id: int,
+    search_request: SearchRequest,
+):
+    project_model = await ProjectDataModel.create_instance(
+        db_client=request.app.db_client
+    )
     project = await project_model.get_project(project_id=project_id)
 
     if project is None:
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
-            content={"project_id": project_id,
-                     "signal": ResponseSignal.PROJECT_NOT_FOUND.value},
+            content={
+                "project_id": project_id,
+                "signal": ResponseSignal.PROJECT_NOT_FOUND.value,
+            },
         )
 
-    nlp_controller = NLPController(
-        vectordb_client=request.app.vectordb_client,
-        generation_client=request.app.generation_client,
-        embedding_client=request.app.embedding_client,
+    search_use_case = SearchProject(
+        query_embedder=LLMQueryEmbedder(
+            request.app.embedding_client
+        ),
+        vector_store=PgVectorStoreAdapter(
+            request.app.vectordb_client
+        ),
     )
 
-    result, embed_result = await nlp_controller.search_vector_db_collection(
-        project=project, text=search_request.text, limit=search_request.limit
+    result = await search_use_case.execute(
+        SearchProjectCommand(
+            project_id=project_id,
+            text=search_request.text,
+            limit=search_request.limit,
+        )
     )
 
-    # Check if embedding failed upstream
-    if embed_result and not embed_result.success:
+    telemetry = asdict(result.telemetry)
+
+    if result.outcome == "embedding_error":
         return JSONResponse(
             status_code=status.HTTP_502_BAD_GATEWAY,
             content={
                 "signal": (
                     ResponseSignal.EMBEDDING_GENERATION_ERROR.value
-                    if hasattr(ResponseSignal, "EMBEDDING_GENERATION_ERROR")
+                    if hasattr(
+                        ResponseSignal,
+                        "EMBEDDING_GENERATION_ERROR",
+                    )
                     else "EMBEDDING_GENERATION_ERROR"
                 ),
-                "error": embed_result.error_message,
-                "telemetry": embed_result.dict(),
+                "error": result.telemetry.error_message,
+                "telemetry": telemetry,
             },
         )
 
-    if result is not False:
+    if result.outcome == "success":
         return JSONResponse(
             status_code=status.HTTP_200_OK,
             content={
                 "signal": ResponseSignal.VECTORDB_SEARCH_SUCCESS.value,
-                "result": [r.model_dump() for r in result],
-                "telemetry": embed_result.model_dump() if embed_result else None,
+                "result": [
+                    {
+                        "text": document.text,
+                        "score": document.score,
+                    }
+                    for document in result.documents
+                ],
+                "telemetry": telemetry,
             },
         )
 
@@ -215,7 +246,7 @@ async def index_search(request: Request, project_id: int, search_request: Search
         status_code=status.HTTP_502_BAD_GATEWAY,
         content={
             "signal": ResponseSignal.VECTORDB_SEARCH_ERROR.value,
-            "telemetry": embed_result.model_dump() if embed_result else None,
+            "telemetry": telemetry,
         },
     )
 

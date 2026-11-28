@@ -2,16 +2,16 @@
 
 ## Tech stack
 
-| Layer | Tools |
-|---|---|
-| **Language and tooling** | ![Python](https://img.shields.io/badge/Python-3.13.14-3776AB?logo=python&logoColor=white) ![uv](https://img.shields.io/badge/uv-package_manager-DE5FE9?logo=uv&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white) |
-| **API** | ![FastAPI](https://img.shields.io/badge/FastAPI-0.162.2-009688?logo=fastapi&logoColor=white) ![Uvicorn](https://img.shields.io/badge/Uvicorn-0.54.0-499848) ![Pydantic](https://img.shields.io/badge/Pydantic-2.14.3-E92063?logo=pydantic&logoColor=white) ![Pydantic Settings](https://img.shields.io/badge/Pydantic_Settings-2.16.2-E92063?logo=pydantic&logoColor=white) |
-| **Database and ORM** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white) ![pgvector](https://img.shields.io/badge/pgvector-0.8.7-336791) ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1.8-D71F00?logo=sqlalchemy&logoColor=white) ![Alembic](https://img.shields.io/badge/Alembic-1.20.1-6BA81E) ![asyncpg](https://img.shields.io/badge/asyncpg-0.32.0-4169E1) ![psycopg2](https://img.shields.io/badge/psycopg2-2.9.13-4169E1) |
-| **Vector search** | ![pgvector](https://img.shields.io/badge/pgvector-0.8.7-336791) |
-| **LLM providers** | ![Cohere](https://img.shields.io/badge/Cohere_SDK-7.3.1-39594D?logo=cohere&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI_SDK-3.48.0-412991?logo=openai&logoColor=white) ![Ollama](https://img.shields.io/badge/Ollama-local_models-000000?logo=ollama&logoColor=white) |
-| **Document processing** | Python standard library (TXT) ![PyMuPDF](https://img.shields.io/badge/PyMuPDF-2.1-CC2927) ![charset-normalizer](https://img.shields.io/badge/charset--normalizer-Markdown_loader-4B8BBE) |
-| **Serving** | ![Nginx](https://img.shields.io/badge/Nginx-1.30.5-009639?logo=nginx&logoColor=white) |
-| **Monitoring** | ![Prometheus](https://img.shields.io/badge/Prometheus-3.13.4-E6522C?logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-13.0-F46800?logo=grafana&logoColor=white) ![Node Exporter](https://img.shields.io/badge/Node_Exporter-1.12.1-E6522C?logo=prometheus&logoColor=white) ![Postgres Exporter](https://img.shields.io/badge/Postgres_Exporter-0.20.1-4169E1?logo=postgresql&logoColor=white) ![prometheus_client](https://img.shields.io/badge/prometheus__client-0.26.0-E6522C) |
+| Layer                    | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+|--------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Language and tooling** | ![Python](https://img.shields.io/badge/Python-3.13.14-3776AB?logo=python&logoColor=white) ![uv](https://img.shields.io/badge/uv-package_manager-DE5FE9?logo=uv&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)                                                                                                                                                                                                                                        |
+| **API**                  | ![FastAPI](https://img.shields.io/badge/FastAPI-0.162.2-009688?logo=fastapi&logoColor=white) ![Uvicorn](https://img.shields.io/badge/Uvicorn-0.54.0-499848) ![Pydantic](https://img.shields.io/badge/Pydantic-2.14.3-E92063?logo=pydantic&logoColor=white) ![Pydantic Settings](https://img.shields.io/badge/Pydantic_Settings-2.16.2-E92063?logo=pydantic&logoColor=white)                                                                                                                                      |
+| **Database and ORM**     | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white) ![pgvector](https://img.shields.io/badge/pgvector-0.8.7-336791) ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1.8-D71F00?logo=sqlalchemy&logoColor=white) ![Alembic](https://img.shields.io/badge/Alembic-1.20.1-6BA81E) ![asyncpg](https://img.shields.io/badge/asyncpg-0.32.0-4169E1) ![psycopg2](https://img.shields.io/badge/psycopg2-2.9.13-4169E1)                                              |
+| **Vector search**        | ![pgvector](https://img.shields.io/badge/pgvector-0.8.7-336791)                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **LLM providers**        | ![Cohere](https://img.shields.io/badge/Cohere_SDK-7.3.1-39594D?logo=cohere&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI_SDK-3.48.0-412991?logo=openai&logoColor=white) ![Ollama](https://img.shields.io/badge/Ollama-local_models-000000?logo=ollama&logoColor=white)                                                                                                                                                                                                                          |
+| **Document processing**  | Python standard library (TXT) ![PyMuPDF](https://img.shields.io/badge/PyMuPDF-2.1-CC2927) ![charset-normalizer](https://img.shields.io/badge/charset--normalizer-Markdown_loader-4B8BBE)                                                                                                                                                                                                                                                                                                                         |
+| **Serving**              | ![Nginx](https://img.shields.io/badge/Nginx-1.30.5-009639?logo=nginx&logoColor=white)                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| **Monitoring**           | ![Prometheus](https://img.shields.io/badge/Prometheus-3.13.4-E6522C?logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-13.0-F46800?logo=grafana&logoColor=white) ![Node Exporter](https://img.shields.io/badge/Node_Exporter-1.12.1-E6522C?logo=prometheus&logoColor=white) ![Postgres Exporter](https://img.shields.io/badge/Postgres_Exporter-0.20.1-4169E1?logo=postgresql&logoColor=white) ![prometheus_client](https://img.shields.io/badge/prometheus__client-0.26.0-E6522C) |
 
 Python dependency versions are tracked in `uv.lock`.
 
@@ -95,7 +95,7 @@ flowchart LR
 
 ### Code structure
 
-The application combines a ports-and-adapters architecture for document ingestion and asset processing with the existing controller-based NLP and RAG workflows.
+The application uses a ports-and-adapters architecture for document ingestion, asset processing, project indexing, and semantic search. The remaining controller-based NLP workflow handles vector collection information and RAG answer generation.
 
 The HTTP layer exposes the base, data, and NLP routes. The data routes delegate file uploads to the `IngestFile` use case and stored asset processing to the `ProcessAsset` use case. Both use application-level ports to keep their business logic independent of infrastructure implementations.
 
@@ -103,9 +103,16 @@ The infrastructure adapters implement file storage, asset file resolution, and d
 
 The NLP indexing route delegates project indexing to the `IndexProject` application use case. The use case retrieves chunks in pages, generates embeddings in batches, and stores vectors through application-level ports. Infrastructure adapters connect these ports to the SQLAlchemy models, configured embedding client, and pgvector provider. Indexing status is maintained per asset, with failed asset indexing handled independently.
 
-The NLP routes retain the existing `NLPController` workflow for vector collection information, semantic search, and RAG answer generation. These operations use the configured embedding, vector database, and generation clients, backed by their respective provider interfaces and factories.
+The NLP semantic search route delegates query embedding and vector retrieval to the `SearchProject` application use case. The use case depends on the `QueryEmbedder` and `ProjectSearchVectorStore` ports and returns framework-independent retrieved chunks and embedding telemetry.
+
+`LLMQueryEmbedder` adapts the configured embedding client and explicitly uses `DocumentTypeEnum.QUERY` for query embeddings. `PgVectorStoreAdapter` implements both the indexing `VectorStore` port and the `ProjectSearchVectorStore` search port.
+
+The search route remains responsible for project existence checks, adapter construction, and mapping use-case outcomes to the existing HTTP response signals and JSON structure.
+
+The NLP routes retain the existing `NLPController` workflow for vector collection information and RAG answer generation. Semantic search has been extracted into the `SearchProject` application use case. The answer-generation workflow remains controller-based and continues to use the configured embedding, vector database, and generation clients.
 
 The existing SQLAlchemy models and PostgreSQL database remain the persistence foundation for projects, assets, chunks, and vector data.
+
 
 ```mermaid
 flowchart TB
@@ -121,12 +128,13 @@ flowchart TB
         ingest["IngestFile<br/>Upload orchestration"]
         process["ProcessAsset<br/>Per-asset processing"]
         index_project["IndexProject<br/>Paginated project indexing"]
+        search_project["SearchProject<br/>Query embedding and retrieval"]
 
-        ports["Application ports and DTOs<br/>FileStorage, ProjectRepository,<br/>AssetRepository, LoaderResolver,<br/>AssetFileResolver, ChunkerResolver,<br/>AssetProcessingRepository, NewChunk,<br/>AssetIndexRepository, ChunkRepository,<br/>Embedder, VectorStore"]
+        ports["Application ports and DTOs<br/>FileStorage, ProjectRepository,<br/>AssetRepository, LoaderResolver,<br/>AssetFileResolver, ChunkerResolver,<br/>AssetProcessingRepository, NewChunk,<br/>AssetIndexRepository, ChunkRepository,<br/>Embedder, VectorStore,<br/>QueryEmbedder, ProjectSearchVectorStore,<br/>QueryEmbeddingResult, EmbeddingTelemetry,<br/>RetrievedChunk"]
     end
 
     subgraph controllers["Controller layer"]
-        nlp_controller["NLPController<br/>Collection info, search, answer generation"]
+        nlp_controller["NLPController<br/>Collection info and answer generation"]
     end
 
     subgraph infrastructure["Infrastructure adapters"]
@@ -138,6 +146,7 @@ flowchart TB
         asset_index_repo["SqlAlchemyAssetIndexRepository"]
         chunk_repo["SqlAlchemyChunkRepository"]
         embedding_adapter["LLMEmbedder"]
+        query_embedding_adapter["LLMQueryEmbedder"]
         vector_adapter["PgVectorStoreAdapter"]
     end
 
@@ -173,11 +182,13 @@ flowchart TB
     data --> ingest
     data --> process
     nlp --> index_project
+    nlp --> search_project
     nlp --> nlp_controller
 
     ingest --> ports
     process --> ports
     index_project --> ports
+    search_project --> ports
 
     storage -.-> ports
     file_resolver -.-> ports
@@ -187,6 +198,7 @@ flowchart TB
     asset_index_repo -.-> ports
     chunk_repo -.-> ports
     embedding_adapter -.-> ports
+    query_embedding_adapter -.-> ports
     vector_adapter -.-> ports
     registry -.-> ports
     chunker -.-> ports
@@ -198,6 +210,7 @@ flowchart TB
     chunk_repo --> models
 
     embedding_adapter --> embedding
+    query_embedding_adapter --> embedding
     vector_adapter --> vector_interface
 
     nlp_controller --> embedding
@@ -303,6 +316,9 @@ sequenceDiagram
 
     API -->> C: Existing processing response and counts
 ```
+
+
+
 
 ### Question answering flow
 
@@ -416,7 +432,7 @@ flowchart TB
 
 ### Project layout
 
-
+```text
 src/
 ├── main.py          # App creation and startup/shutdown
 ├── application/     # Application use cases and ports
@@ -425,7 +441,8 @@ src/
 │   └── use_cases/
 │       ├── ingest_file.py
 │       ├── process_asset.py
-│       └── index_project.py
+│       ├── index_project.py
+│       └── search_project.py
 ├── infrastructure/  # Implementations of application ports
 │   └── adapters/
 │       ├── asset_file_resolver.py
@@ -447,6 +464,7 @@ src/
 └── utils/           # Prometheus metrics middleware
 docker/              # Compose stack, Dockerfile, Nginx, Prometheus config, env examples
 docs/                # Project documentation
+```
 
 ## Prerequisites
 

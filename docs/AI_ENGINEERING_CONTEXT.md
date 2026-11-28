@@ -14,8 +14,8 @@ Python, uv, FastAPI, Uvicorn, Pydantic v2, Pydantic Settings, SQLAlchemy async, 
 - `src/main.py`: FastAPI app and lifespan initialization of long-lived clients.
 - `src/application/`: application-level ports, errors, and use cases.
 - `src/application/ports.py`: framework-independent protocols and data-transfer dataclasses used by the current use cases.
-- `src/application/use_cases/`: `IngestFile`, `ProcessAsset`, and `IndexProject`.
-- `src/infrastructure/adapters/`: local file storage and asset-path resolution, SQLAlchemy repositories, embedding adapter, and pgvector adapter.
+- `src/application/use_cases/`: `IngestFile`, `ProcessAsset`, `IndexProject`, and `SearchProject`.
+- `src/infrastructure/adapters/`: local file storage and asset-path resolution, SQLAlchemy repositories, document and query embedding adapters, and pgvector adapter.
 - `src/routes/`: base, data, and NLP HTTP routers.
 - `src/controllers/`: existing controller workflows, including `NLPController`.
 - `src/ingestion/loaders/`: DocumentLoader, LoaderRegistry, TXT/PDF/Markdown loaders.
@@ -37,26 +37,39 @@ The repository is in a **hybrid architecture** state. The application layer exis
 - **`IngestFile`** (`src/application/use_cases/ingest_file.py`): validates the uploaded file's MIME type and size, ensures the project exists through a port, stores the file, and creates its asset record. The upload route constructs the use case with the loader registry, local file storage, and SQLAlchemy repositories.
 - **`ProcessAsset`** (`src/application/use_cases/process_asset.py`): resolves the stored file, loads and chunks it, and delegates chunk persistence/status update to an asset-processing repository. Synchronous loading and chunking run through `asyncio.to_thread`. The process route still owns project/file prechecks, reset orchestration, iteration, and response/metrics handling.
 - **`IndexProject`** (`src/application/use_cases/index_project.py`): retrieves project assets and chunk pages, generates embedding batches, inserts vectors, and maintains per-asset indexing status. The index-push route still performs project/file prechecks, constructs adapters/use case, and maps outcomes to existing HTTP signals.
+- **`SearchProject`** (`src/application/use_cases/search_project.py`): embeds a search query through the `QueryEmbedder` port and retrieves relevant project chunks through the `ProjectSearchVectorStore` port. Returns framework-independent search outcomes, retrieved chunks, and embedding telemetry. The search route constructs the adapters, performs the project existence check, and maps outcomes to the existing HTTP response contract.
 
 ### Infrastructure adapters
 
 `src/infrastructure/adapters/` currently provides:
+
 - `LocalFileStorage`
 - `LocalAssetFileResolver`
 - SQLAlchemy project, asset, processing, indexing, and chunk repositories
-- `LLMEmbedder`
-- `PgVectorStoreAdapter`
+- `LLMEmbedder` for document embedding during indexing
+- `LLMQueryEmbedder` for query embedding during semantic search
+- `PgVectorStoreAdapter` for vector insertion, deletion, and search
 
-The application use cases depend on protocols and application-level data structures from `src/application/ports.py`, rather than importing SQLAlchemy or FastAPI. Do not assume protocols for future search/answer use cases already exist.
+`PgVectorStoreAdapter` implements both the `VectorStore` port used by `IndexProject` and the `ProjectSearchVectorStore` port used by `SearchProject`.
+
+`LLMQueryEmbedder` explicitly calls the embedding client with `DocumentTypeEnum.QUERY`. Do not change the document embedding behavior of `LLMEmbedder` when modifying query embedding.
+
+Do not assume that application-level protocols for answer generation or vector collection information exist. Semantic search already has dedicated application ports and a use case.
 
 ### Workflows that remain controller-based
 
 `NLPController` continues to handle:
+
 - vector collection information;
-- semantic vector search;
 - RAG answer generation.
 
-The corresponding NLP routes construct the controller and use clients from `request.app`. Search and answer use cases have not yet been implemented.
+Semantic vector search has been extracted into the `SearchProject` application use case. Project indexing is handled by `IndexProject`.
+
+The search and answer routes are separate workflows:
+- Search uses `SearchProject`, `LLMQueryEmbedder`, and `PgVectorStoreAdapter`.
+- Answer generation remains controller-based and uses the configured embedding, vector database, and generation clients.
+
+Do not assume that answer generation or collection information has also been migrated into application use cases.
 
 ### Composition and dependency wiring
 
@@ -111,6 +124,8 @@ Set `PGVECTOR_TEST_DATABASE_URL` to run the real pgvector integration test local
 
 ## Roadmap context
 
-The application-layer and composition-root work is tracked in GitHub issues, including #65 (application use cases/ports) and #66 (thin routers/composition root). The presence of the three implemented use cases does not mean those epics are complete: search/answer extraction, import-boundary requirements, composition wiring, dependency providers, and router migration remain subject to the live issue acceptance criteria.
+The application-layer and composition-root work is tracked in GitHub issues, including #65 (application use cases/ports) and #66 (thin routers/composition root). Implemented application use cases include ingestion, asset processing, project indexing, and semantic search.
 
-The repository uses `dev` for ongoing integration and `main` as the default/release branch. Verify current branch protection, PR target, and release checklist before any release operation. Do not merge to `main` as part of ordinary development work.
+The architecture migration is not complete. Answer generation and vector collection information remain controller-based. Centralized composition wiring, dependency providers, centralized error mapping, and remaining router migration are still subject to the live issue acceptance criteria.
+
+Before implementing additional architectural changes, inspect the current GitHub issue acceptance criteria and dependencies. Do not treat the presence of `SearchProject` as evidence that the entire NLP controller migration or composition-root work is complete.

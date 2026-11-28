@@ -245,3 +245,54 @@ class VectorStore(Protocol):
         metadatas: list[dict[str, Any]],
     ) -> VectorInsertResult:
         ...
+
+
+@dataclass(frozen=True)
+class EmbeddingTelemetry:
+    """Framework-independent embedding telemetry."""
+
+    content: Any
+    provider: str
+    model: str
+    operation: str
+    latency_ms: float
+    success: bool
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
+    error_message: str | None = None
+
+
+@dataclass(frozen=True)
+class QueryEmbeddingResult:
+    """Query vector and its provider-independent telemetry."""
+
+    vector: list[float] | None
+    telemetry: EmbeddingTelemetry
+
+
+@dataclass(frozen=True)
+class RetrievedChunk:
+    """A document retrieved from the project's vector collection."""
+
+    text: str
+    score: float
+
+
+class QueryEmbedder(Protocol):
+    """Generates an embedding for a search query."""
+
+    async def embed_query(self, text: str) -> QueryEmbeddingResult:
+        ...
+
+
+class ProjectSearchVectorStore(Protocol):
+    """Searches a project's vector collection."""
+
+    async def search(
+        self,
+        project_id: int,
+        vector: list[float],
+        limit: int,
+    ) -> list[RetrievedChunk] | None:
+        ...

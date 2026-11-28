@@ -6,7 +6,7 @@ from .repositories import (
     SqlAlchemyAssetIndexRepository,
     SqlAlchemyChunkRepository,
 )
-from .embedding_adapter import LLMEmbedder
+from .embedding_adapter import LLMEmbedder, LLMQueryEmbedder
 from .vector_store_adapter import PgVectorStoreAdapter
 
 __all__ = [
@@ -17,5 +17,6 @@ __all__ = [
     "SqlAlchemyAssetIndexRepository",
     "SqlAlchemyChunkRepository",
     "LLMEmbedder",
+    "LLMQueryEmbedder",
     "PgVectorStoreAdapter",
 ]
