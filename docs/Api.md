@@ -52,10 +52,10 @@ the exact string values rather than relying on message wording.
 | `VECTORDB_SEARCH_SUCCESS`             | `vectordb search success`                                               |
 | `RAG_ANSWER_SUCCESS`                  | `rag answer success`                                                    |
 | `RAG_ANSWER_ERROR`                    | `rag answer error`                                                      |
+| `EMBEDDING_GENERATION_ERROR`           | `EMBEDDING_GENERATION_ERROR`                                             |
 
-**Additional runtime signal:** `EMBEDDING_GENERATION_ERROR` is returned by the
-search and answer routes when query embedding fails. It is currently a literal
-string in the routes, not a member of `ResponseSignal`.
+`EMBEDDING_GENERATION_ERROR` is a `ResponseSignal` enum member and is returned
+when query embedding fails in semantic search or RAG answering.
 
 
 ## Typical flow
@@ -155,11 +155,11 @@ curl -X POST http://localhost:8000/api/v1/data/upload/1 \
 
 ## `POST /api/v1/data/process/{project_id}`
 
-If no assets are waiting for processing, the endpoint returns `200` with `FILES_ALREADY_PROCESSED`.
+`ProcessProject` validates the project, selects uploaded assets, and coordinates per-file processing. If no assets are waiting for processing, the endpoint returns `200` with `FILES_ALREADY_PROCESSED`.
 
-The current route returns `200` with `PROCESSING_SUCCESS` after processing attempts. Check `no_files_success` and `no_records_added` to determine the outcome. Files that produce no chunks are counted as unsuccessful.
+The endpoint returns `200` with `PROCESSING_SUCCESS` after processing attempts. Check `no_files_success` and `no_records_added` to determine the outcome. Files that produce no chunks are counted as unsuccessful.
 
-`PROCESSING_FAILED` is declared in `ResponseSignal`, but the current processing route does not return it.
+`PROCESSING_FAILED` remains declared in `ResponseSignal`, but this endpoint preserves the existing aggregate `PROCESSING_SUCCESS` response and reports per-file failures through `no_files_success` and `no_records_added`.
 
 **Body**
 
@@ -219,7 +219,7 @@ Each asset is indexed independently. If an asset encounters an embedding or inse
 |---|---|---|---|
 | `do_reset` | integer | `0` | `1` resets the project's vector collection and reindexes assets in `CHUNKED` or `INDEXED` states. Useful after changing the embedding model. |
 
-The use case retrieves chunks in pages of 10 and embeds each page as a batch.
+The use case retrieves chunks in pages of 10 and embeds each page as a batch. Project existence and asset retrieval are handled by the application use case; the route does not construct repositories or inspect application state.
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
@@ -323,7 +323,7 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/search/1 \
 }
 ```
 
-Results are sorted best first. A higher `score` means more similar.
+Results are sorted best first. A higher `score` means more similar. The search use case validates project existence before calling the embedding provider. The `404` response includes both `signal` and `project_id`.
 
 **Errors**
 
@@ -337,7 +337,7 @@ Results are sorted best first. A higher `score` means more similar.
 
 ## `POST /api/v1/nlp/index/answer/{project_id}`
 
-Retrieval-augmented answer. The question is embedded, the closest chunks are retrieved, a prompt is built from the localized template, and the generation model answers using only those documents.
+Retrieval-augmented answer. The injected `AnswerQuestion` use case reuses `SearchProject`: the question is embedded, the closest chunks are retrieved, a prompt is built from the localized template, and the generation model answers using only those documents.
 
 **Body**: same query fields as search (`text`, `limit`), plus optional `debug` (boolean, default `false`). The shared request schema also exposes `debug` for search, but only the answer endpoint uses it.
 
@@ -406,6 +406,16 @@ Without `"debug": true`, the successful response contains only `signal` and `ans
 | `502`  | `rag answer error`           | Nothing was retrieved from the vector store, or the generation provider failed/timed out |
 
 ---
+
+## Request wiring and error handling
+
+The FastAPI lifespan builds one application container in `src/bootstrap/container.py`.
+The routes receive their use cases through `Depends` providers in `src/api/deps.py`;
+they do not access `request.app` or instantiate repositories/adapters. Domain errors
+are translated centrally in `src/api/handlers.py`, while successful and expected
+use-case outcomes are mapped in `src/api/responses.py`. This keeps the public endpoint
+paths, response signals, status codes, and response payloads independent of the
+composition implementation.
 
 ## Regenerating `Openapi.json`
 
