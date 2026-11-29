@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, UploadFile, status
 from fastapi.responses import JSONResponse
 
+from api.auth import require_api_key
 from api.deps import get_ingest_file_use_case, get_process_project_use_case
 from api.responses import process_response, upload_response
 from application.use_cases.ingest_file import IngestFile, IngestFileCommand
@@ -12,7 +13,11 @@ from models.enums import ResponseSignal
 from models.schemas import ProcessRequest
 from utils.metrics import DOCUMENT_PROCESSING_DURATION
 
-data_router = APIRouter(prefix="/api/v1/data", tags=["v1", "data"])
+data_router = APIRouter(
+    prefix="/api/v1/data",
+    tags=["v1", "data"],
+    dependencies=[Depends(require_api_key)],
+)
 
 
 @data_router.post(

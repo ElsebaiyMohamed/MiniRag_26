@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -32,6 +34,7 @@ from application.use_cases.process_project import (
     ProcessProjectResult,
 )
 from application.use_cases.search_project import SearchProjectResult
+from helpers import get_settings
 from models.enums import ResponseSignal
 from routes.data import data_router
 from routes.nlp import nlp_router
@@ -65,6 +68,12 @@ def telemetry(*, success=True, content=None, error_message=None):
 def build_app():
     app = FastAPI()
     install_exception_handlers(app)
+    app.dependency_overrides[get_settings] = lambda: SimpleNamespace(
+        AUTH_ENABLED=False,
+        API_KEYS="",
+        AUTH_HEADER="X-API-Key",
+        METRICS_TOKEN=None,
+    )
     app.include_router(data_router)
     app.include_router(nlp_router)
     return app

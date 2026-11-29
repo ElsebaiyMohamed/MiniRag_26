@@ -55,6 +55,24 @@ Inside the Docker network the database host is `pgvector` and the port is `5432`
 
 "Required" means the application fails to start if the variable is missing. A value may be an empty string where noted.
 
+### API authentication
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `AUTH_ENABLED` | no | `false` | Enables API-key authentication for every application route except `/health`. |
+| `API_KEYS` | when auth is enabled | empty | Comma-separated SHA-256 hexadecimal hashes of accepted API keys. Never put plaintext API keys here. |
+| `AUTH_HEADER` | no | `X-API-Key` | Request header used for API keys. `Authorization: Bearer <key>` is also accepted. |
+| `AUTH_PROTECT_DOCS` | no | `true` | When auth is enabled, protects `/docs`, `/redoc`, `/openapi.json`, and the Swagger OAuth redirect. Set to `false` to leave documentation public. |
+| `METRICS_TOKEN` | no | empty | Optional separate token accepted by `/metrics` in addition to any configured API key. Send it as the configured API-key header or as a Bearer token. |
+
+From the repository root, generate a key and hash with:
+
+```bash
+python -m src.tools.make_api_key
+```
+
+Give the printed API key to the client once. Store only the printed SHA-256 hash in `API_KEYS`. Multiple hashes support overlap during rotation: add the new hash, move clients to the new key, then remove the old hash. Authentication is disabled by default in this release; the application logs a warning at startup while it is disabled.
+
 ### Application
 
 | Variable | Required | Description |

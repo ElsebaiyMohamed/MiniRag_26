@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from typing import Annotated
 from unittest.mock import AsyncMock
 
@@ -9,12 +10,15 @@ import main
 
 @pytest.mark.asyncio
 async def test_application_lifespan_builds_exposes_and_closes_container(
-    monkeypatch,
+    monkeypatch, caplog,
 ):
     container = type("FakeContainer", (), {})()
     container.close = AsyncMock()
     build_container = AsyncMock(return_value=container)
     monkeypatch.setattr(main, "build_container", build_container)
+    monkeypatch.setattr(
+        main, "get_settings", lambda: SimpleNamespace(AUTH_ENABLED=False)
+    )
 
     app = FastAPI()
     async with main.lifespan(app):
@@ -23,6 +27,9 @@ async def test_application_lifespan_builds_exposes_and_closes_container(
 
     container.close.assert_awaited_once_with()
     assert app.state.container is None
+    assert caplog.text.count(
+        "Authentication is DISABLED; every endpoint is public"
+    ) == 1
 
 
 @pytest.mark.asyncio
@@ -35,6 +42,9 @@ async def test_application_lifespan_clears_container_when_shutdown_fails(
         main,
         "build_container",
         AsyncMock(return_value=container),
+    )
+    monkeypatch.setattr(
+        main, "get_settings", lambda: SimpleNamespace(AUTH_ENABLED=False)
     )
 
     app = FastAPI()
@@ -57,6 +67,9 @@ def test_container_is_available_through_request_state(monkeypatch):
         main,
         "build_container",
         AsyncMock(return_value=container),
+    )
+    monkeypatch.setattr(
+        main, "get_settings", lambda: SimpleNamespace(AUTH_ENABLED=False)
     )
 
     app = FastAPI(lifespan=main.lifespan)

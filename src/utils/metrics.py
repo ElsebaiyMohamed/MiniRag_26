@@ -1,7 +1,9 @@
 import os
 import time
 
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
+
+from api.auth import require_metrics_access
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST, \
     CollectorRegistry, multiprocess
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -63,7 +65,11 @@ def setup_metrics(app: FastAPI):
 
     prometheus_multiproc_dir = os.environ.get("PROMETHEUS_MULTIPROC_DIR")
 
-    @app.get("/metrics", include_in_schema=False)
+    @app.get(
+        "/metrics",
+        include_in_schema=False,
+        dependencies=[Depends(require_metrics_access)],
+    )
     def metrics():
         if prometheus_multiproc_dir:
             registry = CollectorRegistry()

@@ -1,5 +1,6 @@
 import asyncio
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -34,6 +35,7 @@ from application.use_cases.ingest_file import IngestFile
 from application.use_cases.process_asset import ProcessAsset
 from application.use_cases.process_project import ProcessProject
 from application.use_cases.search_project import SearchProject
+from helpers import get_settings
 from infrastructure.adapters import LocalAssetFileResolver, LocalFileStorage
 from ingestion.chunkers import create_default_chunker_factory
 from ingestion.loaders import create_default_loader_registry
@@ -269,6 +271,12 @@ async def test_upload_process_index_search_and_answer_end_to_end(tmp_path):
 
     app = FastAPI()
     install_exception_handlers(app)
+    app.dependency_overrides[get_settings] = lambda: SimpleNamespace(
+        AUTH_ENABLED=False,
+        API_KEYS="",
+        AUTH_HEADER="X-API-Key",
+        METRICS_TOKEN=None,
+    )
     app.include_router(data_router)
     app.include_router(nlp_router)
     app.dependency_overrides[get_ingest_file_use_case] = lambda: ingest_file

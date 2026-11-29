@@ -1,11 +1,14 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from __version__ import __version__
+from api.auth import authenticate_request
 from api.handlers import install_exception_handlers
 from bootstrap.container import build_container
+from helpers import get_settings
 from routes import base, data, nlp
 from utils.metrics import setup_metrics
 
@@ -15,6 +18,9 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting MiniRag_26 version %s", __version__)
+    settings = get_settings()
+    if not settings.AUTH_ENABLED:
+        logger.warning("Authentication is DISABLED; every endpoint is public")
     container = await build_container()
     app.state.container = container
     try:
@@ -33,6 +39,33 @@ app = FastAPI(
     description="Question Answering System",
     lifespan=lifespan,
 )
+
+_DOCS_PATHS = {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
+
+
+@app.middleware("http")
+async def protect_documentation(request: Request, call_next):
+    settings = get_settings()
+    if (
+        request.url.path in _DOCS_PATHS
+        and settings.AUTH_ENABLED
+        and settings.AUTH_PROTECT_DOCS
+    ):
+        try:
+            await authenticate_request(request, settings)
+        except HTTPException as error:
+            return JSONResponse(
+                status_code=error.status_code,
+                content={"detail": error.detail},
+                headers=error.headers,
+            )
+    return await call_next(request)
+
+
+@app.get("/health", include_in_schema=False)
+async def health():
+    return {"status": "ok"}
+
 
 install_exception_handlers(app)
 setup_metrics(app)

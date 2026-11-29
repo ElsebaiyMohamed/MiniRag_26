@@ -5,6 +5,22 @@ Base URL: `http://localhost:8000` (or `http://localhost` through Nginx).
 - Interactive docs (Swagger UI): `/docs`
 - Machine-readable schema: [`Openapi.json`](Openapi.json) in this folder, also served live at `/openapi.json`
 
+## Authentication
+
+Authentication is disabled by default for backward compatibility. When `AUTH_ENABLED=true`, every API route requires an API key except `GET /health`. The base, data, and NLP routers are protected at router level; `/metrics` has its own guard.
+
+Send a key in the configured `AUTH_HEADER` (default `X-API-Key`) or use:
+
+```http
+Authorization: Bearer <api-key>
+```
+
+The server stores SHA-256 hashes, not plaintext keys. Generate a key and hash with `python -m src.tools.make_api_key`; configure one or more comma-separated hashes in `API_KEYS`. Missing or invalid credentials return `401` with `{"detail":{"signal":"UNAUTHORIZED"}}` and `WWW-Authenticate: Bearer`.
+
+When auth is enabled, `/docs`, `/redoc`, and `/openapi.json` are protected by default. Set `AUTH_PROTECT_DOCS=false` to leave documentation public. `/health` remains public. `/metrics` accepts a normal API key or the optional dedicated `METRICS_TOKEN`, sent using the configured key header or Bearer authentication.
+
+For rotation, temporarily configure both old and new hashes, update clients to the new key, then remove the old hash. Successful API-key authentication logs only its configured index (for example, `key#2`); key material and hashes are never logged.
+
 ## Conventions
 
 **Projects.** Every data and NLP endpoint takes an integer `{project_id}`. Upload creates the project if it does not exist. Other operations require an existing project; a typo in the ID returns a project-not-found error instead of targeting a new, empty project.
@@ -17,6 +33,7 @@ Base URL: `http://localhost:8000` (or `http://localhost` through Nginx).
 |-------|---------------------------------------------------------------------------|
 | `200` | Success                                                                   |
 | `400` | The request was understood but could not be completed. See the `signal`   |
+| `401` | Missing or invalid API key when authentication is enabled                 |
 | `404` | The requested project or resource does not exist                          |
 | `409` | Conflict — an asset name already exists in the project                     |
 | `422` | The request body or parameters failed validation (FastAPI default format) |
@@ -57,6 +74,12 @@ the exact string values rather than relying on message wording.
 `EMBEDDING_GENERATION_ERROR` is a `ResponseSignal` enum member and is returned
 when query embedding fails in semantic search or RAG answering.
 
+
+## Public health endpoint
+
+### `GET /health`
+
+Returns `{"status":"ok"}` and remains public even when API authentication is enabled.
 
 ## Typical flow
 

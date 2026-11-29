@@ -1,5 +1,6 @@
 
 import logging
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import List
@@ -35,6 +36,12 @@ class Settings(DatabaseSettings):
     FILE_DEAFAULT_CHUNK_SIZE: int
     PROCESSING_MAX_CONCURRENCY: int = Field(default=2, ge=1)
 
+    AUTH_ENABLED: bool = False
+    API_KEYS: str = ""
+    AUTH_HEADER: str = "X-API-Key"
+    AUTH_PROTECT_DOCS: bool = True
+    METRICS_TOKEN: str | None = None
+
     VECTORDB_BACKEND_LITERAL: List[str] | None = None
     VECTORDB_BACKEND: str = ""
     VECTOR_DB_DISTANCE_METRIC: str = "cosine"
@@ -61,6 +68,21 @@ class Settings(DatabaseSettings):
 
     @model_validator(mode="after")
     def _check_provider_keys(self):
+        hashes = [value.strip() for value in self.API_KEYS.split(",") if value.strip()]
+        if any(
+            not re.fullmatch(r"[0-9a-fA-F]{64}", value)
+            for value in hashes
+        ):
+            raise ValueError(
+                "API_KEYS must contain comma-separated SHA-256 hex digests"
+            )
+        if self.AUTH_ENABLED and not hashes:
+            raise ValueError(
+                "API_KEYS must contain at least one SHA-256 hash "
+                "when AUTH_ENABLED=true"
+            )
+        if not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", self.AUTH_HEADER):
+            raise ValueError("AUTH_HEADER must be a valid HTTP header name")
         backends = {self.GENERATION_BACKEND, self.EMBEDDING_BACKEND}
         if "OPENAI" in backends and not self.OPENAI_API_KEY:
             raise ValueError("OPENAI_API_KEY is required when a backend is OPENAI")
