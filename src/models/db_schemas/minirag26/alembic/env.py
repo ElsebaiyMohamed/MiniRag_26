@@ -11,7 +11,10 @@ from helpers import get_database_settings
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(
+        config.config_file_name,
+        disable_existing_loggers=False,
+    )
 
 target_metadata = SQLAlchemyBase.metadata
 
@@ -50,11 +53,7 @@ def run_migrations_online() -> None:
         **config.get_section(config.config_ini_section, {}),
     }
 
-    database_url = config.get_main_option("sqlalchemy.url")
-    if not database_url:
-        database_url = get_database_url()
-
-    configuration["sqlalchemy.url"] = database_url
+    configuration["sqlalchemy.url"] = get_database_url()
 
     connectable = engine_from_config(
         configuration,

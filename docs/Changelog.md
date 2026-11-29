@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add opt-in API-key authentication with SHA-256 key hashes, router-level enforcement, a public health endpoint, protected metrics, dedicated Prometheus credentials, and a key-generation utility (`#70`).
 - Add a forward Alembic migration to install pgvector in the shared `public` schema, plus integration checks for migration/model drift and downgrade-to-base/upgrade-to-head round trips (`#69`).
 - Add a session-scoped, migration-built PostgreSQL test schema with per-test table truncation instead of `metadata.create_all()` (`#69`).
 - Add `ProcessProject` to own project-level processing selection, reset behavior, concurrency, and per-file result aggregation (`#66`).
@@ -48,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Document API authentication, key rotation, protected Prometheus scraping, and the startup warning when authentication is disabled (`#70`).
 - Run PostgreSQL integration tests against the Alembic-managed schema and remove the separate CI extension-creation step (`#69`).
 - Wire repositories, adapters, provider clients, loader/chunker factories, and use cases once per application lifespan; close provider clients, disconnect the vector client, and dispose the database engine during shutdown (`#66`).
 - Reduce data and NLP routes to request parsing, use-case invocation, metrics recording, and response mapping; remove all `request.app` lookups (`#66`).

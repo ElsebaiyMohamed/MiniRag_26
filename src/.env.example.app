@@ -6,6 +6,14 @@ FILE_MAX_SIZE_IN_MB=10
 FILE_DEAFAULT_CHUNK_SIZE=256000
 PROCESSING_MAX_CONCURRENCY=2
 
+# ========================== API Authentication ======================
+# Disabled by default for backward compatibility. Store SHA-256 hashes only.
+AUTH_ENABLED=false
+API_KEYS=""
+AUTH_HEADER="X-API-Key"
+AUTH_PROTECT_DOCS=true
+METRICS_TOKEN=""
+
 # ========================== Database Config ======================
 
 POSTGRES_USERNAME="postgres"

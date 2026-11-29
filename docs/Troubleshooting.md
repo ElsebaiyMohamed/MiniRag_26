@@ -10,6 +10,20 @@ For local development, read the `uvicorn` terminal output. Application errors ar
 
 Use `GET /` to confirm the API is up and see the loaded app name and version. To check indexing, inspect the response from `POST /api/v1/nlp/index/push/{project_id}`; use `POST /api/v1/nlp/index/search/{project_id}` to verify that indexed content can be retrieved.
 
+## Authentication
+
+### API requests return `401` with `UNAUTHORIZED`
+
+**Cause:** `AUTH_ENABLED=true` and the request is missing an accepted key, or the key does not match any hash in `API_KEYS`.
+
+**Fix:** send the plaintext client key in `X-API-Key` (or the configured `AUTH_HEADER`) or `Authorization: Bearer <key>`. Check that `API_KEYS` contains the key's SHA-256 hexadecimal digest, not the plaintext key. Generate a replacement pair with `python -m src.tools.make_api_key`.
+
+### Prometheus cannot scrape `/metrics`
+
+**Cause:** the scrape request does not contain a valid API key or `METRICS_TOKEN`.
+
+**Fix:** configure Prometheus `authorization.type: Bearer` and `credentials_file` with the same secret value configured as `METRICS_TOKEN`. See [Monitoring](Monitoring.md#scraping-when-api-authentication-is-enabled).
+
 ## API response signal troubleshooting
 
 The API returns a `signal` field describing the outcome. Use this table to identify the likely cause and corrective action.

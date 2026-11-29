@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
+from api.auth import require_api_key
 from api.deps import (
     get_answer_question_use_case,
     get_index_project_use_case,
@@ -21,7 +22,11 @@ from application.use_cases.search_project import (
 )
 from models.schemas import PushRequest, SearchRequest
 
-nlp_router = APIRouter(prefix="/api/v1/nlp", tags=["v1", "nlp"])
+nlp_router = APIRouter(
+    prefix="/api/v1/nlp",
+    tags=["v1", "nlp"],
+    dependencies=[Depends(require_api_key)],
+)
 
 
 @nlp_router.post("/index/push/{project_id}")

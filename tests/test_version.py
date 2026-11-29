@@ -18,6 +18,10 @@ def build_version_test_app():
     test_app.dependency_overrides[get_settings] = lambda: SimpleNamespace(
         APP_NAME="MiniRag_26",
         APP_DESCRIPTION="Question Answering System",
+        AUTH_ENABLED=False,
+        API_KEYS="",
+        AUTH_HEADER="X-API-Key",
+        METRICS_TOKEN=None,
     )
     return test_app
 

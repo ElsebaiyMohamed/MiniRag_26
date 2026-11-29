@@ -15,6 +15,8 @@
 
 Python dependency versions are tracked in `uv.lock`.
 
+> **Security note:** API authentication is disabled by default for backward compatibility in this release. Enable `AUTH_ENABLED=true` and configure `API_KEYS` before exposing the service; startup logs a warning while authentication is disabled. See [Deployment](docs/Deployment.md#authentication).
+
 A production-oriented **Retrieval-Augmented Generation (RAG) backend** for question answering over your own documents, with first-class **Arabic and English** support.
 
 Upload documents, chunk and embed them with PostgreSQL + pgvector, then search them or ask questions and get answers grounded in your content. Everything runs behind a FastAPI service with interchangeable LLM providers and built-in monitoring.
@@ -44,7 +46,8 @@ It is now being developed beyond the course: new file formats, advanced chunking
 - **Pluggable LLM providers:** Cohere and any OpenAI-compatible API (including local models via [Ollama](#using-a-local-model-with-ollama)).
 - **Vector search:** PostgreSQL + pgvector (the only supported vector backend today).
 - **Semantic search** and **RAG answering** with localized prompt templates (English and Arabic).
-- **Observability:** Prometheus metrics, Grafana, node-exporter and Postgres exporter included.
+- **Observability:** Prometheus metrics, Grafana, node-exporter and Postgres exporter included; `/metrics` supports API-key or dedicated scrape-token authentication.
+- **API security:** opt-in API-key authentication with SHA-256 hash storage, Bearer support, key rotation, and a public health endpoint.
 - **Containerized:** one `docker compose` command brings up the full stack, with Alembic migrations run on startup.
 
 ## Architecture
