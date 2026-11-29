@@ -8,34 +8,70 @@ Real environment variables take precedence over values in a `.env` file.
 
 The repository ships example configuration files, not populated secret files. Real files hold secrets and are git-ignored, so you create them by copying:
 
-| Real file (you create it) | Copy from | Used by |
-|---|---|---|
-| `src/.env.app` | `src/.env.example.app` | Local development |
-| `docker/envv/.env.app` | `docker/envv/.env.example.app` | `fastapi` container |
-| `docker/envv/.env.app.postgres` | `docker/envv/.env.example.postgres` | `pgvector` container |
-| `docker/envv/.env.app.postgresexporter` | `docker/envv/.env.example.postgresexporter` | `postgres-exporter` container |
-| `docker/envv/.env.app.grafana` | `docker/envv/.env.example.grafana` | `grafana` container |
-| `src/models/db_schemas/minirag26/alembic.ini` | `src/models/db_schemas/minirag26/alembic.ini.example` | Alembic, local development |
-| `docker/minirag/alembic.ini` | `docker/minirag/alembic.example.ini` | Alembic inside the Docker image |
+| Real file (you create it)                     | Copy from                                             | Used by                         |
+|-----------------------------------------------|-------------------------------------------------------|---------------------------------|
+| `src/.env.app`                                | `src/.env.example.app`                                | Local development               |
+| `docker/envv/.env.app`                        | `docker/envv/.env.example.app`                        | `fastapi` container             |
+| `docker/envv/.env.postgres`                   | `docker/envv/.env.example.postgres`                   | `pgvector` container            |
+| `docker/envv/.env.postgresexporter`           | `docker/envv/.env.example.postgresexporter`           | `postgres-exporter` container   |
+| `docker/envv/.env.grafana`                    | `docker/envv/.env.example.grafana`                    | `grafana` container             |
+| `src/models/db_schemas/minirag26/alembic.ini` | `src/models/db_schemas/minirag26/alembic.ini.example` | Alembic, local development      |
 
-The application settings file is anchored to `src/.env.app`, regardless of the current working directory. Real environment variables override values from that file.
+The application settings file is anchored to `src/.env.app`, regardless of the current working directory. Real environment variables override values from that file. `DatabaseSettings`, used by both the application and Alembic, reads the same PostgreSQL variables. By default, `src/models/db_schemas/minirag26/alembic/env.py` builds the connection URL from `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, and `POSTGRES_MAIN_DATABASE`. An explicit `sqlalchemy.url` overrides that default for isolated test or maintenance commands.
+
+### Database configuration for Alembic
+
+Alembic normally uses the application's database settings rather than a hardcoded database URL in `alembic.ini`. The database connection is resolved through the application's environment configuration unless a command supplies an explicit `sqlalchemy.url` (as the integration-test migration fixture does).
+
+The connection host depends on where the application runs:
+
+| Environment       | Database host |
+|-------------------|---------------|
+| Local development | `localhost`   |
+| Docker Compose    | `pgvector`    |
+
+The repository includes one shared template:
+
+`src/models/db_schemas/minirag26/alembic.ini.example`
+
+For local development, copy this file to `alembic.ini` in the same directory. Docker uses the same template when building the application image.
+
+Do not commit your local `alembic.ini` or put environment-specific database credentials in the shared template.
 
 ### Database credentials must match everywhere
 
-In the Docker setup the same database credentials appear in four places. Keep them identical:
+In the Docker setup, keep the PostgreSQL application and server credentials consistent across these three files:
 
 | File | Keys |
 |---|---|
-| `envv/.env.app.postgres` | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` |
-| `envv/.env.app.postgresexporter` | `DATA_SOURCE_USER`, `DATA_SOURCE_PASS` |
+| `envv/.env.postgres` | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` |
+| `envv/.env.postgresexporter` | `DATA_SOURCE_USER`, `DATA_SOURCE_PASS` |
 | `envv/.env.app` | `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_MAIN_DATABASE` |
-| `minirag/alembic.ini` | `sqlalchemy.url` |
 
-Inside the Docker network the database host is `pgvector` and the port is `5432`.
+
+Inside the Docker network the database host is `pgvector` and the port is `5432`. The Alembic INI files configure migration-script location and logging; they are not where you set database credentials.
 
 ## Reference
 
 "Required" means the application fails to start if the variable is missing. A value may be an empty string where noted.
+
+### API authentication
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `AUTH_ENABLED` | no | `false` | Enables API-key authentication for every application route except `/health`. |
+| `API_KEYS` | when auth is enabled | empty | Comma-separated SHA-256 hexadecimal hashes of accepted API keys. Never put plaintext API keys here. |
+| `AUTH_HEADER` | no | `X-API-Key` | Request header used for API keys. `Authorization: Bearer <key>` is also accepted. |
+| `AUTH_PROTECT_DOCS` | no | `true` | When auth is enabled, protects `/docs`, `/redoc`, `/openapi.json`, and the Swagger OAuth redirect. Set to `false` to leave documentation public. |
+| `METRICS_TOKEN` | no | empty | Optional separate token accepted by `/metrics` in addition to any configured API key. Send it as the configured API-key header or as a Bearer token. |
+
+From the repository root, generate a key and hash with:
+
+```bash
+python -m src.tools.make_api_key
+```
+
+Give the printed API key to the client once. Store only the printed SHA-256 hash in `API_KEYS`. Multiple hashes support overlap during rotation: add the new hash, move clients to the new key, then remove the old hash. Authentication is disabled by default in this release; the application logs a warning at startup while it is disabled.
 
 ### Application
 
@@ -50,7 +86,7 @@ Inside the Docker network the database host is `pgvector` and the port is `5432`
 |---|---|---|
 | `FILE_ALLOWED_EXTENTIONS` | yes | Additional allowlist of accepted upload MIME types. A MIME type must be allowed by this setting and must match the loader registered for the filename extension. |
 | `FILE_MAX_SIZE_IN_MB` | yes | Maximum upload size in megabytes |
-| `FILE_DEAFAULT_CHINK_SIZE` | yes | Bytes read per iteration while streaming an upload to disk (for example `256000`) |
+| `FILE_DEAFAULT_CHUNK_SIZE` | yes | Bytes read per iteration while streaming an upload to disk (for example `256000`) |
 
 Upload validation checks the filename extension and MIME type as a pair against the document loader registry. The 
 `FILE_ALLOWED_EXTENTIONS` setting is retained as an additional MIME-type allowlist; it cannot enable a format that has 

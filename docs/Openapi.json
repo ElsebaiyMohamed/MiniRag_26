@@ -3,7 +3,7 @@
   "info": {
     "title": "MiniRag_26",
     "description": "Question Answering System",
-    "version": "1.2.0"
+    "version": "1.3.0"
   },
   "paths": {
     "/": {
@@ -13,6 +13,25 @@
         ],
         "summary": "Read Root",
         "operationId": "read_root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Read Version",
+        "operationId": "read_version_version_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -62,6 +81,34 @@
                 "schema": {}
               }
             }
+          },
+          "400": {
+            "description": "The upload type or size is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signal": {
+                      "type": "string",
+                      "enum": [
+                        "file type not supported",
+                        "file size exceeded"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "signal"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The generated stored filename already exists for this project."
+          },
+          "500": {
+            "description": "The uploaded file could not be stored."
           },
           "422": {
             "description": "Validation Error",
@@ -156,47 +203,6 @@
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/nlp/index/info/{project_id}": {
-      "get": {
-        "tags": [
-          "v1",
-          "nlp"
-        ],
-        "summary": "Get Project Info",
-        "operationId": "get_project_info_api_v1_nlp_index_info__project_id__get",
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Project Id"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -328,7 +334,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File"
           }
         },

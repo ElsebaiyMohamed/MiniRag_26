@@ -6,39 +6,60 @@ How the code is organized, how to run it while you work on it, and the recipes f
 
 ```text
 src/
-├── main.py            # App creation and startup/shutdown (lifespan)
-├── routes/            # HTTP endpoints: base, data, nlp
-├── controllers/       # Business logic
-├── ingestion/         # Document loading and chunking
-│   ├── loaders/       # LoaderRegistry, PdfLoader, TxtLoader, LoadedDocument
-│   ├── chunkers/      # Chunker protocol, Chunk, strategies, and factory
-│   └── exceptions.py  # Ingestion-related exceptions
+├── main.py            # FastAPI app and lifespan
+├── api/               # Dependency providers, exception handlers, response mapping
+├── bootstrap/         # Composition root and resource lifecycle
+├── application/       # Application use cases and ports
+│   ├── errors.py
+│   ├── ports.py
+│   └── use_cases/
+│       ├── ingest_file.py
+│       ├── process_asset.py
+│       ├── process_project.py
+│       ├── index_project.py
+│       ├── search_project.py
+│       └── answer_question.py
+├── infrastructure/    # Implementations of application ports
+│   └── adapters/
+│       ├── asset_file_resolver.py
+│       ├── embedding_adapter.py
+│       ├── generation_adapter.py
+│       ├── rag_prompt_adapter.py
+│       ├── file_storage.py
+│       ├── repositories.py
+│       └── vector_store_adapter.py
+├── routes/             # HTTP endpoints: base, data, nlp
+├── controllers/        # Existing controller-based workflows
+├── ingestion/          # Document loading and chunking
+│   ├── loaders/        # LoaderRegistry, MarkdownLoader, PdfLoader, TxtLoader, LoadedDocument
+│   ├── chunkers/       # Chunker protocol, Chunk, strategies, and factory
+│   └── exceptions.py   # Ingestion-related exceptions
 ├── models/
-│   ├── schemas/       # Pydantic request/response models
-│   ├── enums/         # Response signals, provider names, asset types
-│   ├── db_schemas/    # SQLAlchemy tables and Alembic migrations
-│   └── *DataModel.py  # Database access for projects, assets, chunks
+│   ├── schemas/        # Pydantic request/response models
+│   ├── enums/          # Response signals, provider names, asset types
+│   ├── db_schemas/     # SQLAlchemy tables and Alembic migrations
+│   └── *DataModel.py   # Database access for projects, assets, chunks
 ├── stores/
-│   ├── llm/           # LLM interface, factory, providers, prompt templates
-│   └── vectordb/      # Vector store interface, factory, providers
-├── helpers/config.py  # Settings
-└── utils/metrics.py   # Prometheus middleware
-docker/                # Compose stack, Dockerfile, Nginx, Prometheus, env examples
-docs/                  # This documentation
+│   ├── llm/            # LLM interface, factory, providers, prompt templates
+│   └── vectordb/       # Vector store interface, factory, providers
+├── helpers/config.py   # Settings
+└── utils/metrics.py    # Prometheus middleware
+docker/                 # Compose stack, Dockerfile, Nginx, Prometheus, env examples
+docs/                   # This documentation
 ```
 
 ### How a request flows
 
-```text
-route  ->  controller  ->  data model (PostgreSQL)
-                      ->  LLM client / vector store client  (created once at startup)
-```
+Routes handle HTTP concerns and delegate application operations to the appropriate component.
 
-- **Routes** validate input, call controllers, and build the JSON response with a `signal`.
-- **Controllers** hold the logic. `ProcessController` loads and chunks files, `NLPController` indexes, searches, and answers, and `DataController` validates uploads.
-- **Clients** (`app.generation_client`, `app.embedding_client`, `app.vectordb_client`, `app.db_client`) are created in the lifespan function in `main.py` and read by routes through `request.app`.
+- **Routes** validate HTTP input, invoke the relevant use case or controller, and build the JSON response with a `signal`.
+- **Application layer** contains use cases and port definitions. `IngestFile` coordinates upload validation, project existence, file storage, and asset creation. `ProcessAsset` coordinates per-asset document loading, chunking, and persistence. `IndexProject` coordinates project indexing. `SearchProject` coordinates query embedding and document retrieval. `AnswerQuestion` coordinates the complete RAG answering workflow by reusing `SearchProject`, building the answer prompt through a prompt-builder port, and invoking generation through an answer-generator port. These use cases depend on application-level ports rather than FastAPI or SQLAlchemy.
+- **Infrastructure adapters** implement application ports. `LocalFileStorage` handles uploaded file storage, `LocalAssetFileResolver` resolves stored asset paths, and SQLAlchemy repositories handle database persistence. `LLMEmbedder` and `LLMQueryEmbedder` adapt document and query embedding. `PgVectorStoreAdapter` implements vector insertion and search. `TemplateRAGPromptBuilder` constructs localized RAG prompts, while `LLMAnswerGenerator` adapts the configured generation client.
+- **Document ingestion** provides the shared `LoaderRegistry` and configured `ChunkerFactory`. The registry resolves the appropriate loader, and the factory provides the configured chunking strategy.
+- **Controllers** retain legacy helpers. `NLPController` still contains a vector-collection inspection helper, but it is not exposed through an HTTP route. Semantic search and RAG answer generation are handled by `SearchProject` and `AnswerQuestion`, respectively.
+- **Composition root and dependencies**: `main.py` starts and stops the application through its lifespan. `bootstrap/container.py` constructs long-lived resources and use cases once. `api/deps.py` exposes use-case dependencies through FastAPI `Depends`; routes do not access `request.app` or construct adapters. `api/handlers.py` centrally maps domain errors to HTTP status codes and response signals, while `api/responses.py` maps use-case outcomes to the established JSON response contract.
 
-The architecture diagrams are in the README.
+- The architecture diagrams are in the README.
 
 ## Running locally
 
@@ -56,6 +77,21 @@ docker compose up -d pgvector
 
 It is published on `localhost:5432`, so use `POSTGRES_HOST=localhost` in `src/.env.app`.
 
+### Alembic configuration
+
+The repository provides a shared Alembic configuration template:
+
+`src/models/db_schemas/minirag26/alembic.ini.example`
+
+Before running database migrations locally, create your local configuration file from this template.
+
+**PowerShell:**
+
+```powershell
+Copy-Item `
+  src/models/db_schemas/minirag26/alembic.ini.example `
+  src/models/db_schemas/minirag26/alembic.ini
+
 Run migrations once, then start the API with auto-reload:
 
 ```bash
@@ -72,7 +108,7 @@ Open http://localhost:8000/docs to try every endpoint from the browser.
 
 | Goal | How |
 |---|---|
-| Is the vector collection populated? | `GET /api/v1/nlp/index/info/{project_id}` |
+| Did indexing complete and can the vectors be retrieved? | Inspect `insertion_status` in `POST /api/v1/nlp/index/push/{project_id}`, then verify retrieval with `POST /api/v1/nlp/index/search/{project_id}`. |
 | What did retrieval hand to the model? | Read `full_prompt` in the answer response |
 | What chunks match a question? | `POST /api/v1/nlp/index/search/{project_id}` |
 | Look inside the database | `docker compose exec pgvector psql -U postgres -d minirag26`, then `\dt` |
@@ -86,11 +122,38 @@ Open http://localhost:8000/docs to try every endpoint from the browser.
 
 1. Add request and response models in `src/models/schemas/` and export them in `__init__.py`.
 2. Add any new outcome strings to `ResponseSignal` in `src/models/enums/ResponseEnums.py`.
-3. Put the logic in a controller, and keep the route thin.
+3. Put application business workflows in an application use case with required ports and infrastructure adapters. Use an existing controller when the workflow remains controller-based. Keep the route responsible for HTTP input, use-case invocation, and response mapping.
 4. Add the route to the matching router in `src/routes/`. A new router file must also be included in `main.py`.
 5. Update [API reference](Api.md) and regenerate `docs/Openapi.json` (the command is at the bottom of that file).
 
 Signal strings are part of the public API. Changing an existing one is a breaking change and belongs in the changelog.
+
+### Add an application use case
+
+1. Define the use case in `src/application/use_cases/`.
+2. Define the required interfaces in `src/application/ports.py`. Keep the use case independent of infrastructure implementations.
+3. Add application-specific exceptions to `src/application/errors.py` when needed.
+4. Implement the required ports in `src/infrastructure/adapters/`.
+5. Wire the use case in `src/bootstrap/container.py` and expose it through `src/api/deps.py`; do not construct adapters in route functions.
+6. Add unit tests for the use case using fake or in-memory port implementations, and add route tests using `app.dependency_overrides` for the HTTP integration.
+
+Application use cases must not depend on FastAPI or SQLAlchemy. Infrastructure adapters are responsible for database and filesystem operations.
+
+For asset processing, `ProcessProject` validates the project, selects uploaded assets (or resets all assets when requested), and coordinates concurrency and per-file result aggregation. `ProcessAsset` resolves each stored file path, selects a document loader and chunker, and delegates persistence to the asset processing repository. Synchronous document loading and chunking run in a worker thread. The repository handles chunk insertion and the asset status update within one database transaction.
+
+For project indexing, `IndexProject` validates project existence, retrieves assets through `AssetRepository`, retrieves chunks through `ChunkRepository` in pages, sends each page to `Embedder`, and inserts the resulting vectors through `VectorStore`. `SqlAlchemyAssetRepository` is the single SQLAlchemy adapter for asset creation, retrieval, and status updates; the separate `AssetIndexRepository` and `SqlAlchemyAssetIndexRepository` have been removed to avoid duplicate repository responsibilities. `SqlAlchemyChunkRepository`, `LLMEmbedder`, and `PgVectorStoreAdapter` provide the remaining indexing adapters.
+
+For semantic search, `SearchProject` uses `QueryEmbedder` to generate a query embedding and `ProjectSearchVectorStore` to retrieve project documents. `LLMQueryEmbedder` maps the embedding provider result into `QueryEmbeddingResult` and `EmbeddingTelemetry`, while `PgVectorStoreAdapter` maps provider results into `RetrievedChunk` objects.
+
+For RAG answering, `AnswerQuestion` reuses `SearchProject` rather than duplicating query embedding or vector retrieval. It handles the search outcomes, delegates prompt construction to `RAGPromptBuilder`, and delegates LLM invocation to `AnswerGenerator`. The prompt builder preserves the localized templates and the untrusted-document-content boundary. The generation adapter maps provider-specific results into application-level generation results and telemetry.
+
+The composition root constructs the answer use case and its adapters. `SearchProject` validates project existence before embedding or retrieval. The route receives `AnswerQuestion` through dependency injection and maps its result to the existing HTTP status codes, response signals, telemetry, and optional debug fields. The application use case does not depend on FastAPI, SQLAlchemy, or provider-specific models.
+
+Query embedding must use `DocumentTypeEnum.QUERY`, not the document embedding mode used by `LLMEmbedder` during indexing. Keep query embedding and document embedding behavior separate.
+
+The use case returns framework-independent outcomes and does not import FastAPI, SQLAlchemy, or provider-specific models. The route maps these outcomes to the existing HTTP status codes, response signals, and JSON structure. An empty result list is a successful search response; a missing collection or vector-store failure is a search error.
+
+The indexing use case is independent of FastAPI and SQLAlchemy. The current route uses a page size of 10 and the configured pgvector backend. If any page fails for an asset, the use case removes that asset's vectors from the collection and leaves its status as `CHUNKED`; other assets can continue to be indexed.
 
 ### Add a setting
 
@@ -122,8 +185,9 @@ The default loader registry currently supports:
 
 | Loader      | Format | Implementation                                         | Output                            |
 |-------------|--------|--------------------------------------------------------|-----------------------------------|
-| `TxtLoader` | `.txt` | Python standard library (`Path.read_text`) using UTF-8 | One `LoadedDocument` per file     |
-| `PdfLoader` | `.pdf` | PyMuPDF (`pymupdf`)                                    | One `LoadedDocument` per PDF page |
+| `TxtLoader` | `.txt` | Python standard library (`Path.read_text`) using UTF-8 | One `LoadedDocument` per file |
+| `PdfLoader` | `.pdf` | PyMuPDF (`pymupdf`) | One `LoadedDocument` per PDF page |
+| `MarkdownLoader` | `.md`, `.markdown` | `charset-normalizer` encoding detection | One `LoadedDocument` per file; strips YAML front matter and HTML comments while preserving Markdown text |
 
 Each `LoadedDocument` contains extracted text and metadata. PDF metadata includes the resolved source path, file path, zero-based page number, and total page count. Available PDF creation and modification dates are normalized to ISO format.
 
@@ -135,7 +199,7 @@ PDF handling behavior:
 - Image-only or scanned PDFs are not OCR-processed. Their pages are returned with empty extracted text.
 - Pages with no text are preserved rather than silently discarded.
 
-`UnsupportedFile` represents a supported format that could not be processed. `UnsupportedFileType` represents a file extension for which no loader is registered.
+`UnsupportedFile` represents a supported format that could not be processed. `UnsupportedUploadType` represents a file extension for which no loader is registered.
 
 The golden fixture generator in `scripts/generate_chunker_goldens.py` uses the same native loaders as the application. When loader behavior intentionally changes, regenerate and review the affected golden fixtures.
 
@@ -153,7 +217,7 @@ To add a format:
 5. Add the MIME type to `FILE_ALLOWED_EXTENTIONS` in the environment examples and update the configuration documentation.
 6. Add loader, registry, upload-validation, and processing tests.
 
-The registry is created once during application startup and injected into the upload and processing controllers. Do not create a global registry at module import time.
+The registry is created once during application startup and shared by upload validation and the `ProcessAsset` use case. Do not create a global registry at module import time.
 
 ### Add a chunking strategy
 
@@ -170,23 +234,38 @@ The built-in factory currently registers only the newline-based `default` strate
 
 ## Testing
 
-Run the unit and API workflow tests with:
+Run the test suite with:
 
-```bash
+\`\`\`bash
 uv run pytest tests/ --cov=src --cov-report=term-missing
 uvx ruff check tests/
-```
+\`\`\`
 
-The API workflow and provider tests use fakes, so they need neither API keys nor a database. The pgvector integration test uses a real PostgreSQL database with the pgvector extension; it is skipped locally unless `PGVECTOR_TEST_DATABASE_URL` is set. CI provides this service automatically. Provider tests use mocked SDK clients and do not make network calls.
+The test suite includes application use-case unit tests, infrastructure adapter tests, API route tests using FastAPI dependency overrides, lifespan tests, repository integration tests, and provider tests.
+
+- Application use-case tests use fake implementations of the required ports. ProcessAsset tests cover successful processing, missing files, empty documents, empty chunks, unsupported loaders, loader failures, and persistence failures.
+- `IndexProject` tests cover paginated chunk retrieval, successful indexing, partial insertion failures, embedding failures, projects without files, assets requiring chunking, collection creation failures, and reset/reindex behavior.
+- Indexing adapter tests verify SQLAlchemy asset and chunk mapping, embedding result mapping, and pgvector collection creation, asset-vector deletion, and insertion operations.
+- Asset file resolver tests cover stored path resolution and invalid or unsafe paths.
+- Asset processing repository integration tests verify chunk persistence and transactional asset status updates against PostgreSQL.
+- API route tests override each use-case dependency with a fake and verify response status, signal, payload shape, and centralized domain-error handling. They do not start infrastructure clients.
+- Lifespan tests verify that the container is built once, exposed to requests, closed during shutdown, and cleared from application state.
+- Provider tests use mocked SDK clients and do not require API keys or external network calls.
+- The pgvector integration tests use a real PostgreSQL database with the pgvector extension. They are skipped locally unless `PGVECTOR_TEST_DATABASE_URL` is set.
+- CI starts a PostgreSQL pgvector service for integration testing.
+
+This retains the existing testing instructions and coverage details while adding the `IndexProject` use-case and indexing-adapter tests introduced in #105.
 
 ## Code style
 
 Ruff is used in CI for the test suite. Until source-wide linting is enabled, match the style of the surrounding code, and keep these conventions:
 
-- Routes stay thin. Logic belongs in controllers.
+- Routes stay thin. Application operations such as file ingestion, asset processing, indexing, semantic search, and RAG answering belong in use cases. `NLPController` retains a legacy collection-inspection helper that is not exposed through the HTTP API.
+- Application use cases depend on ports, not infrastructure implementations.
+- Infrastructure adapters implement application ports and contain database and filesystem-specific operations.
 - Provider-specific code stays inside `stores/`. Controllers talk to interfaces only.
-- I/O methods on stores and data models are `async`, so always `await` them.
-- Return a clear `signal` for every failure path in a route, and log the underlying error.
+- Async I/O methods on stores, repositories, and storage adapters must be awaited. Synchronous document loading and chunking in `ProcessAsset` run through `asyncio.to_thread`.
+- Map domain exceptions centrally through `src/api/handlers.py`; map framework-independent use-case outcomes through `src/api/responses.py`. Preserve the public `signal` values and log internal failures without exposing exception details.
 
 Expanding Ruff coverage to application source requires resolving the existing lint findings there.
 
@@ -203,7 +282,7 @@ Types in use: `feat`, `fix`, `refactor`, `docs`, `chore`. Keep unrelated changes
 ## Releasing
 
 1. Move the *Unreleased* entries in `Changelog.md` under a new version heading with the date.
-2. Update the version in `pyproject.toml` and `APP_VERSION` in your example env files.
+2. Update the version in `pyproject.toml`. The application reads its version from package metadata, falling back to `pyproject.toml`; `APP_VERSION` is deprecated and ignored.
 3. Commit, then tag: `git tag vX.Y.Z && git push --tags`.
 4. Publish a GitHub release with the changelog section as the notes.
 

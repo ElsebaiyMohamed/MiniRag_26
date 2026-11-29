@@ -2,18 +2,20 @@
 
 ## Tech stack
 
-| Layer | Tools |
-|---|---|
-| **Language and tooling** | ![Python](https://img.shields.io/badge/Python-3.13.14-3776AB?logo=python&logoColor=white) ![uv](https://img.shields.io/badge/uv-package_manager-DE5FE9?logo=uv&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white) |
-| **API** | ![FastAPI](https://img.shields.io/badge/FastAPI-0.162.2-009688?logo=fastapi&logoColor=white) ![Uvicorn](https://img.shields.io/badge/Uvicorn-0.54.0-499848) ![Pydantic](https://img.shields.io/badge/Pydantic-2.14.3-E92063?logo=pydantic&logoColor=white) ![Pydantic Settings](https://img.shields.io/badge/Pydantic_Settings-2.16.2-E92063?logo=pydantic&logoColor=white) |
-| **Database and ORM** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white) ![pgvector](https://img.shields.io/badge/pgvector-0.8.7-336791) ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1.8-D71F00?logo=sqlalchemy&logoColor=white) ![Alembic](https://img.shields.io/badge/Alembic-1.20.1-6BA81E) ![asyncpg](https://img.shields.io/badge/asyncpg-0.32.0-4169E1) ![psycopg2](https://img.shields.io/badge/psycopg2-2.9.13-4169E1) |
-| **Vector search** | ![pgvector](https://img.shields.io/badge/pgvector-0.8.7-336791) |
-| **LLM providers** | ![Cohere](https://img.shields.io/badge/Cohere_SDK-7.3.1-39594D?logo=cohere&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI_SDK-3.48.0-412991?logo=openai&logoColor=white) ![Ollama](https://img.shields.io/badge/Ollama-local_models-000000?logo=ollama&logoColor=white) |
-| **Document processing** | Python standard library (TXT) ![PyMuPDF](https://img.shields.io/badge/PyMuPDF-2.1-CC2927) |
-| **Serving** | ![Nginx](https://img.shields.io/badge/Nginx-1.30.5-009639?logo=nginx&logoColor=white) |
-| **Monitoring** | ![Prometheus](https://img.shields.io/badge/Prometheus-3.13.4-E6522C?logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-13.0-F46800?logo=grafana&logoColor=white) ![Node Exporter](https://img.shields.io/badge/Node_Exporter-1.12.1-E6522C?logo=prometheus&logoColor=white) ![Postgres Exporter](https://img.shields.io/badge/Postgres_Exporter-0.20.1-4169E1?logo=postgresql&logoColor=white) ![prometheus_client](https://img.shields.io/badge/prometheus__client-0.26.0-E6522C) |
+| Layer                    | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+|--------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Language and tooling** | ![Python](https://img.shields.io/badge/Python-3.13.14-3776AB?logo=python&logoColor=white) ![uv](https://img.shields.io/badge/uv-package_manager-DE5FE9?logo=uv&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)                                                                                                                                                                                                                                        |
+| **API**                  | ![FastAPI](https://img.shields.io/badge/FastAPI-0.162.2-009688?logo=fastapi&logoColor=white) ![Uvicorn](https://img.shields.io/badge/Uvicorn-0.54.0-499848) ![Pydantic](https://img.shields.io/badge/Pydantic-2.14.3-E92063?logo=pydantic&logoColor=white) ![Pydantic Settings](https://img.shields.io/badge/Pydantic_Settings-2.16.2-E92063?logo=pydantic&logoColor=white)                                                                                                                                      |
+| **Database and ORM**     | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white) ![pgvector](https://img.shields.io/badge/pgvector-0.8.7-336791) ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1.8-D71F00?logo=sqlalchemy&logoColor=white) ![Alembic](https://img.shields.io/badge/Alembic-1.20.1-6BA81E) ![asyncpg](https://img.shields.io/badge/asyncpg-0.32.0-4169E1) ![psycopg2](https://img.shields.io/badge/psycopg2-2.9.13-4169E1)                                              |
+| **Vector search**        | ![pgvector](https://img.shields.io/badge/pgvector-0.8.7-336791)                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **LLM providers**        | ![Cohere](https://img.shields.io/badge/Cohere_SDK-7.3.1-39594D?logo=cohere&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI_SDK-3.48.0-412991?logo=openai&logoColor=white) ![Ollama](https://img.shields.io/badge/Ollama-local_models-000000?logo=ollama&logoColor=white)                                                                                                                                                                                                                          |
+| **Document processing**  | Python standard library (TXT) ![PyMuPDF](https://img.shields.io/badge/PyMuPDF-2.1-CC2927) ![charset-normalizer](https://img.shields.io/badge/charset--normalizer-Markdown_loader-4B8BBE)                                                                                                                                                                                                                                                                                                                         |
+| **Serving**              | ![Nginx](https://img.shields.io/badge/Nginx-1.30.5-009639?logo=nginx&logoColor=white)                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| **Monitoring**           | ![Prometheus](https://img.shields.io/badge/Prometheus-3.13.4-E6522C?logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-13.0-F46800?logo=grafana&logoColor=white) ![Node Exporter](https://img.shields.io/badge/Node_Exporter-1.12.1-E6522C?logo=prometheus&logoColor=white) ![Postgres Exporter](https://img.shields.io/badge/Postgres_Exporter-0.20.1-4169E1?logo=postgresql&logoColor=white) ![prometheus_client](https://img.shields.io/badge/prometheus__client-0.26.0-E6522C) |
 
 Python dependency versions are tracked in `uv.lock`.
+
+> **Security note:** API authentication is disabled by default for backward compatibility in this release. Enable `AUTH_ENABLED=true` and configure `API_KEYS` before exposing the service; startup logs a warning while authentication is disabled. See [Deployment](docs/Deployment.md#authentication).
 
 A production-oriented **Retrieval-Augmented Generation (RAG) backend** for question answering over your own documents, with first-class **Arabic and English** support.
 
@@ -37,10 +39,15 @@ It is now being developed beyond the course: new file formats, advanced chunking
   - No external document-loading framework is required.
 - **Project-based isolation:** each `project_id` has its own files, chunks and vector collection.
 - **Chunking:** a strategy-based interface with a registered `default` newline-based chunker and configurable chunk size.
+- **Project indexing:** paginated chunk retrieval, batched embedding generation, and pgvector insertion through an application-level use case.
+  - Tracks indexing status per asset.
+  - Handles asset-level failures independently, removing partial vectors when indexing fails.
+  - Supports resetting a project's vector collection and reindexing existing assets.
 - **Pluggable LLM providers:** Cohere and any OpenAI-compatible API (including local models via [Ollama](#using-a-local-model-with-ollama)).
 - **Vector search:** PostgreSQL + pgvector (the only supported vector backend today).
 - **Semantic search** and **RAG answering** with localized prompt templates (English and Arabic).
-- **Observability:** Prometheus metrics, Grafana, node-exporter and Postgres exporter included.
+- **Observability:** Prometheus metrics, Grafana, node-exporter and Postgres exporter included; `/metrics` supports API-key or dedicated scrape-token authentication.
+- **API security:** opt-in API-key authentication with SHA-256 hash storage, Bearer support, key rotation, and a public health endpoint.
 - **Containerized:** one `docker compose` command brings up the full stack, with Alembic migrations run on startup.
 
 ## Architecture
@@ -91,109 +98,258 @@ flowchart LR
 
 ### Code structure
 
-LLM providers sit behind an interface and factory, so generation and embedding providers can be selected independently through configuration. The vector-store interface currently has one implementation: pgvector.
+The application uses a ports-and-adapters architecture for document ingestion, project-level asset processing, indexing, semantic search, and RAG question answering. `main.py` owns the FastAPI lifespan and delegates resource construction to `bootstrap/container.py`. The container creates the database session factory, provider clients, loader registry, chunker factory, infrastructure adapters, and application use cases once per application lifespan.
 
-Document ingestion uses a dedicated loader registry. The registry resolves the appropriate loader based on the file extension. TXT files use Python's standard library, while PDF files are processed directly with PyMuPDF. Loaded documents are then passed to the selected chunking strategy.
+The HTTP layer exposes the base, data, and NLP routes. Routes obtain use cases through `api/deps.py`, invoke them, and map their outcomes through `api/responses.py`. They do not access `request.app` or construct repositories/adapters. Domain exceptions are translated centrally by `api/handlers.py` into the established HTTP status and `ResponseSignal` contract.
+
+The data routes delegate uploads to `IngestFile` and project-level processing to `ProcessProject`, which coordinates per-asset `ProcessAsset` operations, reset behavior, and processing concurrency. The NLP routes delegate indexing to `IndexProject`, semantic search to `SearchProject`, and RAG answering to `AnswerQuestion`.
+
+Each use case coordinates its workflow through application-level ports and remains independent of FastAPI and infrastructure implementations. Infrastructure adapters connect these ports to the configured embedding and generation clients, pgvector, SQLAlchemy repositories, and local file storage. `SqlAlchemyAssetRepository` provides the shared project-asset persistence contract for ingestion, processing, and indexing; `SqlAlchemyChunkRepository` provides paginated reads and project-level chunk deletion.
+
+For RAG answering, `AnswerQuestion` reuses `SearchProject` for project validation, query embedding, and document retrieval. It then delegates localized prompt construction to `TemplateRAGPromptBuilder` and LLM invocation to `LLMAnswerGenerator`.
+
+A legacy vector-collection inspection helper remains in `NLPController`, but it is not exposed through an HTTP endpoint. The existing SQLAlchemy models and PostgreSQL database remain the persistence foundation for projects, assets, chunks, and vector data.
+
 
 ```mermaid
+
 flowchart TB
-    main["main.py<br/>lifespan builds clients on startup"]
+    main["main.py<br/>Application startup and lifecycle"]
 
     subgraph http["HTTP layer"]
-        routes["routes<br/>base, data, nlp"]
+        base["Base routes"]
+        data["Data routes<br/>Upload and process"]
+        nlp["NLP routes<br/>Index, search, answer"]
     end
 
-    subgraph logic["Controllers"]
-        dc["DataController<br/>validate uploads"]
-        pc["ProcessController<br/>load and chunk files"]
-        nc["NLPController<br/>index, search, answer"]
+    subgraph application["Application layer"]
+        ingest["IngestFile<br/>Upload orchestration"]
+        process_project["ProcessProject<br/>Project orchestration"]
+        process["ProcessAsset<br/>Per-asset processing"]
+        index_project["IndexProject<br/>Paginated project indexing"]
+        search_project["SearchProject<br/>Query embedding and retrieval"]
+        answer_question["AnswerQuestion<br/>RAG question-answering orchestration"]
+
+        ports["Application ports and DTOs<br/>FileStorage, ProjectRepository,<br/>AssetRepository, ProjectAsset, LoaderResolver,<br/>AssetFileResolver, ChunkerResolver,<br/>AssetProcessingRepository, NewChunk,<br/>ChunkRepository, Embedder, VectorStore,<br/>QueryEmbedder, ProjectSearchVectorStore,<br/>QueryEmbeddingResult, EmbeddingTelemetry,<br/>RetrievedChunk, RAGPromptBuilder,<br/>AnswerGenerator, PromptBundle, ChatMessage,<br/>GenerationResult, GenerationTelemetry"]
     end
 
-    subgraph ingestion["Ingestion"]
-        lr["LoaderRegistry<br/>resolve loader by extension"]
-        txt["TxtLoader<br/>Python standard library"]
-        pdf["PdfLoader<br/>PyMuPDF"]
-        cf["ChunkerFactory<br/>default newline chunker"]
-
-        lr --> txt
-        lr --> pdf
+    subgraph infrastructure["Infrastructure adapters"]
+        storage["LocalFileStorage"]
+        file_resolver["LocalAssetFileResolver"]
+        project_repo["SqlAlchemyProjectRepository"]
+        asset_repo["SqlAlchemyAssetRepository"]
+        processing_repo["SqlAlchemyAssetProcessingRepository"]
+        chunk_repo["SqlAlchemyChunkRepository"]
+        embedding_adapter["LLMEmbedder"]
+        query_embedding_adapter["LLMQueryEmbedder"]
+        vector_adapter["PgVectorStoreAdapter"]
+        prompt_adapter["TemplateRAGPromptBuilder"]
+        generation_adapter["LLMAnswerGenerator"]
     end
 
-    subgraph persistence["Models"]
-        dm["Data models<br/>Project, Asset, Chunk"]
-        orm[("SQLAlchemy + Alembic")]
+    subgraph ingestion["Document ingestion"]
+        registry["LoaderRegistry"]
+        loaders["Document loaders<br/>TxtLoader / PdfLoader / MarkdownLoader"]
+        chunker["ChunkerFactory"]
+        strategies["Chunking strategies"]
+
+        registry --> loaders
+        chunker --> strategies
     end
 
-    subgraph stores["Stores"]
-        llmf["LLMProviderFactory"] --> llmi["LLMInterface"]
-        llmi --> cohere["CohereProvider"]
-        llmi --> openai["OpenAiProvider"]
-        vf["VectorDBProviderFactory"] --> vi["VectorDBInterface"]
-        vi --> pgv["PgVector"]
-        tpl["Prompt templates<br/>en, ar"]
+    subgraph stores["LLM and vector stores"]
+        llm_interface["LLM interface and factory"]
+        llm_providers["LLM providers<br/>Cohere / OpenAI-compatible"]
+        embedding["Embedding client/provider"]
+        prompt_templates["Prompt templates<br/>English / Arabic"]
+        vector_interface["VectorDB interface and factory"]
+        vector_providers["VectorDB providers<br/>pgvector"]
+
+        llm_interface --> llm_providers
+        llm_interface --> prompt_templates
+        vector_interface --> vector_providers
     end
 
-    routes --> dc & pc & nc
-    pc --> lr
-    pc --> cf
-    dc & pc & nc --> dm --> orm
-    nc --> llmi & vi & tpl
-    main -.-> llmf & vf & cf
+    subgraph persistence["Persistence"]
+        models["SQLAlchemy data models"]
+        db[("PostgreSQL + pgvector")]
+        models --> db
+    end
+
+    %% HTTP dependency and response integration
+    main --> container["bootstrap/container.py<br/>Composition root"]
+    main --> handlers["api/handlers.py<br/>Domain-error mapping"]
+    container --> deps["api/deps.py<br/>Use-case providers"]
+    deps --> ingest
+    deps --> process_project
+    deps --> index_project
+    deps --> search_project
+    deps --> answer_question
+
+    %% HTTP route orchestration
+    data --> ingest
+    data --> process_project
+    process_project --> process
+
+    nlp --> index_project
+    nlp --> search_project
+    nlp --> answer_question
+
+    %% Application dependencies
+    ingest --> ports
+    process_project --> ports
+    process --> ports
+    index_project --> ports
+    search_project --> ports
+    answer_question --> ports
+
+    %% AnswerQuestion reuses SearchProject
+    answer_question --> search_project
+
+    %% Adapter implementations of application ports
+    storage -.-> ports
+    file_resolver -.-> ports
+    project_repo -.-> ports
+    asset_repo -.-> ports
+    processing_repo -.-> ports
+    chunk_repo -.-> ports
+    embedding_adapter -.-> ports
+    query_embedding_adapter -.-> ports
+    vector_adapter -.-> ports
+    prompt_adapter -.-> ports
+    generation_adapter -.-> ports
+    registry -.-> ports
+    chunker -.-> ports
+
+    %% Persistence adapters
+    project_repo --> models
+    asset_repo --> models
+    processing_repo --> models
+    chunk_repo --> models
+
+    %% Provider integrations
+    embedding_adapter --> embedding
+    query_embedding_adapter --> embedding
+    vector_adapter --> vector_interface
+    generation_adapter --> llm_interface
+    prompt_adapter --> prompt_templates
+
+    %% Remaining legacy controller helper
+    nlp_controller["NLPController<br/>Legacy collection inspection helper"] --> vector_interface
+
+    %% Composition root owns long-lived resources
+    container -.-> registry
+    container -.-> llm_interface
+    container -.-> embedding
+    container -.-> vector_interface
+
 ```
 
 ### Ingestion flow
 
-The upload endpoint validates the file type and size before storing the file. During processing, `ProcessController` uses the shared loader registry to select the correct native loader. PDF extraction produces one loaded document per page, preserving page-level metadata. The resulting documents are passed to the configured chunker.
+File upload and document processing are separate application operations.
+
+During upload, the FastAPI data route delegates to `IngestFile`. The use case resolves the appropriate loader through the shared `LoaderRegistry`, validates the MIME type and configured size limit, ensures the project exists, stores the uploaded file through the storage port, and creates its asset record through the asset repository.
+
+After upload, the process endpoint delegates project selection, reset behavior, concurrency control, and per-file result aggregation to `ProcessProject`. It delegates each selected asset to the `ProcessAsset` use case. The use case resolves the stored file path through `LocalAssetFileResolver`, selects the appropriate loader through the shared `LoaderRegistry`, and generates chunks using the configured `ChunkerFactory`.
+
+Document loading and chunking run in a worker thread so synchronous operations do not block the asynchronous request flow. The use case converts the generated chunks into application-level data objects and delegates persistence to `SqlAlchemyAssetProcessingRepository`.
+
+The repository persists the chunks and updates the asset status to `CHUNKED` within one database transaction. If persistence fails, the transaction is rolled back. Per-asset failures are reflected in the existing processing result, preserving the process endpoint's response contract and asset status behavior.
+
+The NLP indexing and question-answering workflows remain separate from this ingestion and processing flow.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor C as Client
-    participant API as FastAPI
-    participant FS as File storage
+    participant API as FastAPI route
+    participant PP as ProcessProject
+    participant IU as IngestFile
     participant LR as LoaderRegistry
-    participant TL as TxtLoader
-    participant PL as PdfLoader
-    participant CH as ChunkerFactory
+    participant PR as ProjectRepository
+    participant FS as LocalFileStorage
+    participant AR as AssetRepository
+    participant CR as ChunkRepository
     participant DB as PostgreSQL
-    participant EMB as Embedding provider
-    participant VDB as Vector store
+    participant PU as ProcessAsset
+    participant FR as LocalAssetFileResolver
+    participant DL as DocumentLoader
+    participant CF as ChunkerFactory
+    participant RR as AssetProcessingRepository
+    participant CH as Chunker
 
     C ->> API: POST /data/upload/{project_id}
-    API ->> API: Validate type and size
-    API ->> FS: Stream file to disk
-    API ->> DB: Create Asset
-    API -->> C: file_id
+    API ->> IU: execute(IngestFileCommand)
+
+    IU ->> LR: Resolve loader by filename
+    LR -->> IU: Loader information
+
+    IU ->> IU: Validate MIME type and file size
+
+    IU ->> PR: get_or_create(project_id)
+    PR ->> DB: Get or create project
+    DB -->> PR: Project
+    PR -->> IU: Project ID
+
+    IU ->> FS: store(project_id, filename, file)
+    FS -->> IU: Stored filename
+
+    IU ->> AR: create(NewAsset)
+    AR ->> DB: Insert asset record
+    DB -->> AR: Created asset
+    AR -->> IU: AssetRecord
+
+    IU -->> API: IngestFileResult(file_id)
+    API -->> C: Upload success + file_id
 
     C ->> API: POST /data/process/{project_id}
-    API ->> FS: Read stored file
-    API ->> LR: Resolve loader by extension
+    API ->> PP: ProcessProject.execute(command)
+    PP ->> PR: exists(project_id)
+    PP ->> AR: get_project_assets(project_id, file)
 
-    alt TXT file
-        LR ->> TL: load(path)
-        TL -->> LR: LoadedDocument
-    else PDF file
-        LR ->> PL: load(path)
-        PL -->> LR: Page-level LoadedDocuments
+    opt do_reset
+        PP ->> AR: set_status(UPLOADED) for project assets
+        PP ->> CR: delete_project(project_id)
     end
 
-    LR -->> API: Loaded documents
-    API ->> CH: Select strategy and chunk documents
-    CH -->> API: Ordered chunks with metadata
-    API ->> DB: Store chunks
-    API -->> C: File and chunk counts
+    loop Each selected asset
+        PP ->> PU: ProcessAsset.execute(command)
 
-    C ->> API: POST /nlp/index/push/{project_id}
+        PU ->> FR: Resolve asset file path
+        FR -->> PU: File path
 
-    loop Each page of chunks
-        API ->> DB: Read chunks
-        API ->> EMB: Embed batch as documents
-        EMB -->> API: Vectors
-        API ->> VDB: Insert vectors
+        PU ->> LR: for_path(file_path)
+        LR -->> PU: Document loader
+
+        Note over PU: Loading runs in a worker thread
+        PU ->> DL: load(file_path)
+        DL -->> PU: Loaded documents
+
+        PU ->> CF: get_chunker(name)
+        CF -->> PU: Configured chunker
+
+        Note over PU,CH: Chunking runs in a worker thread
+        PU ->> CH: chunk(documents, chunk_size, chunk_overlap)
+        CH -->> PU: Generated chunks
+
+        PU ->> RR: persist(asset_id, chunks)
+        RR ->> DB: Insert chunks and update asset status
+
+        Note over RR,DB: Single database transaction
+
+        DB -->> RR: Commit or rollback
+        RR -->> PU: Persisted chunk count
+
+        PU -->> PP: ProcessAssetResult
     end
 
-    API -->> C: Success
+    PP -->> API: ProcessProjectResult + per-file timings
+    API -->> C: Existing processing response and counts
 ```
+
+
+
 
 ### Question answering flow
 
@@ -202,19 +358,31 @@ sequenceDiagram
     autonumber
     actor C as Client
     participant API as FastAPI
+    participant AQ as AnswerQuestion
+    participant SP as SearchProject
     participant EMB as Embedding provider
     participant VDB as Vector store
+    participant PB as TemplateRAGPromptBuilder
+    participant GEN as LLMAnswerGenerator
     participant LLM as Generation provider
 
     C ->> API: POST /nlp/index/answer/{project_id}
-    API ->> EMB: Embed question as query
-    EMB -->> API: Query vector
-    API ->> VDB: Top-k similarity search
-    VDB -->> API: Chunks and scores
-    API ->> API: Build prompt from en or ar template
-    API ->> LLM: Generate answer from documents
-    LLM -->> API: Answer
-    API -->> C: Answer (debug fields are optional)
+    API ->> AQ: execute(AnswerQuestionCommand)
+    AQ ->> SP: execute(SearchProjectCommand)
+    SP ->> EMB: Embed question
+    EMB -->> SP: Query embedding + telemetry
+    SP ->> VDB: Search project vectors
+    VDB -->> SP: Retrieved chunks
+    SP -->> AQ: SearchProjectResult
+
+    AQ ->> PB: build(query, documents)
+    PB -->> AQ: PromptBundle
+    AQ ->> GEN: generate(user_prompt, chat_history)
+    GEN ->> LLM: Generate answer
+    LLM -->> GEN: Generation result + telemetry
+    GEN -->> AQ: GenerationResult
+    AQ -->> API: AnswerQuestionResult
+    API -->> C: Existing answer response
 ```
 
 ### Data model
@@ -275,7 +443,7 @@ flowchart TB
 
     subgraph ingest["Ingestion pipeline"]
         direction LR
-        src["TXT and PDF upload<br/>Native loaders"]:::done
+        src["TXT, PDF, and Markdown upload<br/>Native loaders"]:::done
         newsrc["MD, CSV, Excel, Word, EPUB<br/>URL ingestion"]:::planned
         img["Images and embedded<br/>document images"]:::planned
         ocr["OCR"]:::planned
@@ -309,11 +477,32 @@ flowchart TB
 
 ```text
 src/
-├── main.py          # App creation and startup/shutdown
+├── main.py          # FastAPI app and lifespan
+├── api/             # Dependency providers, exception handlers, response mapping
+├── bootstrap/       # Composition root and resource lifecycle
+├── application/     # Application use cases and ports
+│   ├── errors.py
+│   ├── ports.py
+│   └── use_cases/
+│       ├── ingest_file.py
+│       ├── process_asset.py
+│       ├── process_project.py
+│       ├── index_project.py
+│       ├── search_project.py
+│       └── answer_question.py
+├── infrastructure/  # Implementations of application ports
+│   └── adapters/
+│       ├── asset_file_resolver.py
+│       ├── embedding_adapter.py
+│       ├── generation_adapter.py
+│       ├── rag_prompt_adapter.py
+│       ├── file_storage.py
+│       ├── repositories.py
+│       └── vector_store_adapter.py
 ├── routes/          # HTTP endpoints (base, data, nlp)
-├── controllers/     # Business logic (processing, NLP/RAG, projects)
+├── controllers/     # Existing controller workflows (NLP/RAG, projects)
 ├── ingestion/
-│   ├── loaders/     # DocumentLoader, LoaderRegistry, TxtLoader, PdfLoader
+│   ├── loaders/     # DocumentLoader, LoaderRegistry, TxtLoader, PdfLoader, MarkdownLoader
 │   ├── chunkers/    # Chunker protocol, Chunk, strategies, and factory
 │   └── exceptions.py
 ├── models/          # SQLAlchemy models, Alembic migrations, schemas, enums
@@ -360,10 +549,9 @@ cp envv/.env.example.app                  envv/.env.app
 cp envv/.env.example.postgres             envv/.env.postgres
 cp envv/.env.example.postgresexporter     envv/.env.postgresexporter
 cp envv/.env.example.grafana              envv/.env.grafana
-cp minirag/alembic.example.ini            minirag/alembic.ini
 ```
 
-**3. Edit them.** Use the same database credentials everywhere:
+**3. Edit them.** Keep the PostgreSQL credentials consistent between the database, application, and exporter:
 
 | File | Set |
 |---|---|
@@ -371,7 +559,6 @@ cp minirag/alembic.example.ini            minirag/alembic.ini
 | `envv/.env.postgresexporter` | `DATA_SOURCE_USER=postgres`, `DATA_SOURCE_PASS=<password>` |
 | `envv/.env.app` | `POSTGRES_USERNAME=postgres`, `POSTGRES_PASSWORD=<password>`, `POSTGRES_HOST=pgvector`, `POSTGRES_PORT=5432`, `POSTGRES_MAIN_DATABASE=minirag26`, plus your LLM settings (see [Configuration](#configuration)) |
 | `envv/.env.grafana` | Change the admin password |
-| `minirag/alembic.ini` | `sqlalchemy.url = postgresql://postgres:<password>@pgvector:5432/minirag26` |
 
 **4. Start the stack**
 
@@ -379,7 +566,7 @@ cp minirag/alembic.example.ini            minirag/alembic.ini
 docker compose up -d --build
 ```
 
-Database migrations run automatically when the `fastapi` container starts.
+Database migrations run automatically when the `fastapi` container starts. Alembic uses the PostgreSQL settings from `envv/.env.app`; the Docker image copies the tracked `minirag/alembic.example.ini` into the image, so no host-side Alembic INI file is needed.
 
 **5. Check it**
 
@@ -418,7 +605,7 @@ cd src/models/db_schemas/minirag26
 cp alembic.ini.example alembic.ini
 ```
 
-Edit `alembic.ini` and set `sqlalchemy.url` to your database, for example `postgresql://postgres:<password>@localhost:5432/minirag26`.
+The Alembic INI file controls migration script location and logging. The database connection is read from the PostgreSQL variables in `src/.env.app` (`POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, and `POSTGRES_MAIN_DATABASE`); do not set credentials in `sqlalchemy.url`.
 
 **4. Run the migrations** (from the same directory)
 
@@ -442,9 +629,9 @@ All settings are environment variables (`.env.app`).
 | Variable | Description |
 |---|---|
 | `APP_NAME`, `APP_DESCRIPTION` | Shown at `GET /` |
-| `FILE_ALLOWED_EXTENTIONS` | Additional upload MIME-type allowlist, e.g. `["application/pdf", "text/plain"]`. The MIME type must also match a registered loader for the filename extension. |
+| `FILE_ALLOWED_EXTENTIONS` | Allowed upload MIME types, e.g. `["application/pdf", "text/plain", "text/markdown", "text/x-markdown"]`. The MIME type must also match the registered loader for the filename extension. |
 | `FILE_MAX_SIZE_IN_MB` | Maximum upload size (default example: `10`) |
-| `FILE_DEAFAULT_CHINK_SIZE` | Read size in bytes when streaming uploads to disk |
+| `FILE_DEAFAULT_CHUNK_SIZE` | Read size in bytes when streaming uploads to disk |
 | `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_MAIN_DATABASE` | PostgreSQL connection |
 | `VECTORDB_BACKEND` | `PGVECTOR` |
 | `VECTOR_DB_DISTANCE_METRIC` | `cosine` or `dot` |
@@ -522,7 +709,6 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 | `POST` | `/api/v1/data/upload/{project_id}` | Upload a file |
 | `POST` | `/api/v1/data/process/{project_id}` | Chunk the project's files (`chunker`, `chunk_size`, `overlap_size`, `do_reset`) |
 | `POST` | `/api/v1/nlp/index/push/{project_id}` | Embed chunks and store vectors (`do_reset`) |
-| `GET` | `/api/v1/nlp/index/info/{project_id}` | Vector collection info |
 | `POST` | `/api/v1/nlp/index/search/{project_id}` | Semantic search (`text`, `limit`) |
 | `POST` | `/api/v1/nlp/index/answer/{project_id}` | RAG answer (`text`, `limit`) |
 

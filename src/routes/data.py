@@ -1,208 +1,85 @@
-import asyncio
-import logging
-import os
-import time
-
-import aiofiles
-from fastapi import APIRouter, Depends, UploadFile, status, Request
+from fastapi import APIRouter, Depends, UploadFile, status
 from fastapi.responses import JSONResponse
 
-from controllers import DataController, ProjectController, ProcessController
-from helpers import Settings, get_settings
-from models import ProjectDataModel, ChunkDataModel, AssetDataModel
-from models.db_schemas import DataChunk, Asset
-from models.enums import ResponseSignal, AssetType, AssetStatus
+from api.auth import require_api_key
+from api.deps import get_ingest_file_use_case, get_process_project_use_case
+from api.responses import process_response, upload_response
+from application.use_cases.ingest_file import IngestFile, IngestFileCommand
+from application.use_cases.process_project import (
+    ProcessProject,
+    ProcessProjectCommand,
+)
+from models.enums import ResponseSignal
 from models.schemas import ProcessRequest
 from utils.metrics import DOCUMENT_PROCESSING_DURATION
 
-log_it = logging.getLogger("uvicorn.error")
+data_router = APIRouter(
+    prefix="/api/v1/data",
+    tags=["v1", "data"],
+    dependencies=[Depends(require_api_key)],
+)
 
-data_router = APIRouter(prefix="/api/v1/data", tags=["v1", "data"])
 
-
-@data_router.post("/upload/{project_id}")
+@data_router.post(
+    "/upload/{project_id}",
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "description": "The upload type or size is not supported.",
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "signal": {
+                                "type": "string",
+                                "enum": [
+                                    ResponseSignal.FILE_TYPE_NOT_SUPPORTED.value,
+                                    ResponseSignal.FILE_SIZE_EXCEEDED.value,
+                                ],
+                            }
+                        },
+                        "required": ["signal"],
+                    }
+                }
+            },
+        },
+        status.HTTP_409_CONFLICT: {
+            "description": "The generated stored filename already exists for this project."
+        },
+        status.HTTP_500_INTERNAL_SERVER_ERROR: {
+            "description": "The uploaded file could not be stored."
+        },
+    },
+)
 async def upload(
-    request: Request,
     project_id: int,
     file: UploadFile,
-    app_settings: Settings = Depends(get_settings),
-):
-    data_contoller = DataController(
-        loader_registry=request.app.loader_registry
+    use_case: IngestFile = Depends(get_ingest_file_use_case),
+) -> JSONResponse:
+    result = await use_case.execute(
+        IngestFileCommand(project_id=project_id, file=file)
     )
-    is_valid, signal = await data_contoller.validate(file)
-
-    if not is_valid:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST, content={"signal": signal}
-        )
-    project_model = await ProjectDataModel.create_instance(
-        db_client=request.app.db_client
-    )
-    project = await project_model.get_project_or_create_one(project_id=project_id)
-
-    project_dir_path = ProjectController().get_project_path(project_id=project_id)
-    file_id = data_contoller.gen_unique_filename(file.filename, project_dir_path)
-    file_path = data_contoller.join_path(project_dir_path, file_id)
-    try:
-        async with aiofiles.open(file_path, "wb") as f:
-            while chunk := await file.read(app_settings.FILE_DEAFAULT_CHINK_SIZE):
-                await f.write(chunk)
-    except Exception as e:
-        log_it.error(f"Error while uploading file: \n {e}")
-        return JSONResponse(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"signal": ResponseSignal.FILE_UPLOAD_FAILED.value},
-        )
-
-    asset_model = await AssetDataModel.create_instance(db_client=request.app.db_client)
-    asset_resource = Asset(
-        asset_project_id=project.project_id,
-        asset_type=AssetType.FILE.value,
-        asset_name=file_id,
-        asset_size=file.size,
-        asset_status=AssetStatus.UPLOADED.value
-    )
-    asset_record = await asset_model.create_asset(asset_resource)
-
-    return JSONResponse(
-        status_code=status.HTTP_200_OK,
-        content={
-            "signal": ResponseSignal.FILE_UPLOAD_SUCCESS.value,
-            "file_id": str(asset_record.asset_name),
-        },
-    )
+    return upload_response(result)
 
 
 @data_router.post("/process/{project_id}")
-async def process_endpoint(request: Request, project_id: int, process_request: ProcessRequest):
-    processor_controller = ProcessController(
-        project_id=project_id,
-        loader_registry=request.app.loader_registry,
-        chunker_factory=request.app.chunker_factory
-    )
-    project_model = await ProjectDataModel.create_instance(
-        db_client=request.app.db_client
-    )
-    project = await project_model.get_project(project_id=project_id)
-    if not project:
-        return JSONResponse(
-            status_code=status.HTTP_404_NOT_FOUND,
-            content={"signal": ResponseSignal.PROJECT_NOT_FOUND.value},
+async def process_endpoint(
+    project_id: int,
+    process_request: ProcessRequest,
+    use_case: ProcessProject = Depends(get_process_project_use_case),
+) -> JSONResponse:
+    result = await use_case.execute(
+        ProcessProjectCommand(
+            project_id=project_id,
+            chunker=process_request.chunker,
+            chunk_size=process_request.chunk_size,
+            overlap_size=process_request.overlap_size,
+            do_reset=bool(process_request.do_reset),
         )
-    chunk_model = await ChunkDataModel.create_instance(db_client=request.app.db_client)
-
-    asset_model = await AssetDataModel.create_instance(db_client=request.app.db_client)
-    all_project_files = await asset_model.get_all_project_assets(
-        asset_project_id=project.project_id, asset_type=AssetType.FILE.value
     )
-    total_project_files_num = len(all_project_files)
-    if not total_project_files_num:
-        return JSONResponse(
-            status_code=status.HTTP_404_NOT_FOUND,
-            content={"signal": ResponseSignal.NO_FILES_ERROR.value},
-        )
-    if process_request.do_reset:
-        log_it.info("reset all chunks at project")
-        for dummy_asset in all_project_files:
-            await asset_model.set_asset_status(dummy_asset.asset_id,
-                                            AssetStatus.UPLOADED.value)
-            dummy_asset.asset_status = AssetStatus.UPLOADED.value
-        no_deleted = await chunk_model.delete_chunks_by_project_id(
-            project_id=project.project_id
-        )
-
-        project_files = all_project_files
-    else:
-        project_files = [asset for asset in all_project_files if asset.asset_status==AssetStatus.UPLOADED.value]
-
-    if not project_files:
-        return JSONResponse(
-            status_code=status.HTTP_200_OK,
-            content={
-                "signal": ResponseSignal.FILES_ALREADY_PROCESSED.value,
-                "total_no_files": total_project_files_num,
-                "no_files_proceeds": 0,
-                "no_files_success": 0,
-                "no_records_added": 0,
-                },
-        )
-
-    project_file_ids = {record.asset_id: record.asset_name for record in project_files}
-    no_of_records = 0
-    total_no_files = len(project_file_ids)
-    failed_files = 0
-
-    for asset_id, file_id in project_file_ids.items():
-        file_type = os.path.splitext(file_id)[-1].lower().lstrip(".")
-        if f".{file_type}" not in request.app.loader_registry.supported_extensions():
-            file_type = "other"
-
-        start_time = time.perf_counter()
-        outcome = "failure"
-
-        try:
-            # Limit concurrent document-processing operations.
-            async with request.app.processing_semaphore:
-
-                # Loading and splitting happen entirely in a worker thread.
-                file_chunks = await asyncio.to_thread(
-                    processor_controller.process_file,
-                    file_id=file_id,
-                    chunker=process_request.chunker,
-                    chunk_size=process_request.chunk_size,
-                    overlap_size=process_request.overlap_size,
-                )
-
-            if not file_chunks:
-                log_it.error(
-                    f"SKIP: File Name: {file_id} could not be processed"
-                )
-                failed_files += 1
-                continue
-
-            # Database operations remain on the event-loop thread.
-            file_chunks_record = [
-                DataChunk(
-                    chunk_text=chunk.text,
-                    chunk_metadata=chunk.metadata,
-                    chunk_order=chunk.order,
-                    chunk_project_id=project.project_id,
-                    chunk_asset_id=asset_id,
-                )
-                for chunk in file_chunks
-            ]
-
-            record_count = await chunk_model.create_many_chunks(
-                chunks=file_chunks_record
-            )
-
-            if record_count == 0:
-                failed_files += 1
-                continue
-
-            no_of_records += record_count
-
-            await asset_model.set_asset_status(
-                asset_id,
-                AssetStatus.CHUNKED.value,
-            )
-
-            outcome = "success"
-
-        finally:
-            DOCUMENT_PROCESSING_DURATION.labels(
-                file_type=file_type,
-                outcome=outcome,
-            ).observe(time.perf_counter() - start_time)
-
-    return JSONResponse(
-        status_code=status.HTTP_200_OK,
-        content={
-            "signal": ResponseSignal.PROCESSING_SUCCESS.value,
-            "total_no_files": total_project_files_num,
-            "no_files_proceeds": total_no_files,
-            "no_files_success": total_no_files - failed_files,
-            "no_records_added": no_of_records,
-        },
-    )
+    for file_result in result.file_results:
+        DOCUMENT_PROCESSING_DURATION.labels(
+            file_type=file_result.file_type,
+            outcome=file_result.outcome,
+        ).observe(file_result.duration_seconds)
+    return process_response(result)

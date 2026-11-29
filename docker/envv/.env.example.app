@@ -4,8 +4,16 @@ APP_DESCRIPTION="Question Answering System"
 
 FILE_ALLOWED_EXTENTIONS=["application/pdf","text/plain","text/markdown","text/x-markdown"]
 FILE_MAX_SIZE_IN_MB=10
-FILE_DEAFAULT_CHINK_SIZE=256000
+FILE_DEAFAULT_CHUNK_SIZE=256000
 PROCESSING_MAX_CONCURRENCY=2
+
+# ========================== API Authentication ======================
+# Disabled by default for backward compatibility. Store SHA-256 hashes only.
+AUTH_ENABLED=false
+API_KEYS=""
+AUTH_HEADER="X-API-Key"
+AUTH_PROTECT_DOCS=true
+METRICS_TOKEN=""
 
 # ========================== Database Config ======================
 

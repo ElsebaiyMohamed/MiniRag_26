@@ -30,15 +30,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 
 COPY uv.lock pyproject.toml ./
+COPY README.md ./
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev
+    uv sync --frozen --no-dev --no-install-project
 
 COPY src/ .
 
 
 
-COPY docker/minirag/alembic.ini /app/docker/models/db_schemas/minirag26/alembic.ini
+COPY src/models/db_schemas/minirag26/alembic.ini /app/docker/models/db_schemas/minirag26/alembic.ini
 COPY src/models/db_schemas/minirag26/alembic /app/docker/models/db_schemas/minirag26/alembic
 COPY docker/minirag/entrypoint.sh ./entrypoint.sh
 RUN chmod +x /app/entrypoint.sh

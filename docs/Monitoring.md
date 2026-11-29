@@ -43,6 +43,25 @@ A middleware in `src/utils/metrics.py` records every request and exposes the res
 
 Beyond these two, the endpoint also exposes the default process and Python runtime metrics from the Prometheus client library.
 
+### Scraping when API authentication is enabled
+
+When `AUTH_ENABLED=true`, `/metrics` requires either a configured API key or the separate `METRICS_TOKEN`. Prefer a dedicated metrics token rather than reusing an application client's key.
+
+Create a file readable by Prometheus that contains only the metrics token, for example `/etc/prometheus/secrets/minirag-metrics-token`. Then add bearer authentication to the `fastapi` scrape job:
+
+```yaml
+scrape_configs:
+  - job_name: fastapi
+    static_configs:
+      - targets: ["fastapi:8000"]
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/minirag-metrics-token
+```
+
+Set the same value as `METRICS_TOKEN` in the API environment. Keep the token file out of version control and restrict its filesystem permissions. Prometheus sends the token as `Authorization: Bearer ...`.
+
 ### Multiple workers
 
 The Docker image runs four `uvicorn` workers and enables Prometheus multiprocess collection through `PROMETHEUS_MULTIPROC_DIR`, so `/metrics` aggregates metrics across workers. The entrypoint clears the multiprocess files once at container startup. For a custom multi-worker deployment, set the variable before starting workers and expose a registry using `MultiProcessCollector`. Without multiprocess mode, a scrape reports only the worker that handled it.
@@ -53,7 +72,7 @@ Grafana starts empty, with no data source and no dashboards.
 
 ### 1. Log in
 
-Open http://localhost:3000 and sign in with the admin user and password from `docker/envv/.env.app.grafana`.
+Open http://localhost:3000 and sign in with the admin user and password from `docker/envv/.env.grafana`.
 
 ### 2. Add the data source
 

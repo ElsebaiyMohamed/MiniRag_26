@@ -1,9 +1,12 @@
 import os
 import sys
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from fastapi import FastAPI
+
+from helpers import get_settings
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
 
@@ -19,6 +22,12 @@ async def test_metrics_use_route_templates_instead_of_concrete_paths(monkeypatch
     async def get_project(project_id: int):
         return {"project_id": project_id}
 
+    app.dependency_overrides[get_settings] = lambda: SimpleNamespace(
+        AUTH_ENABLED=False,
+        API_KEYS="",
+        AUTH_HEADER="X-API-Key",
+        METRICS_TOKEN=None,
+    )
     setup_metrics(app)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

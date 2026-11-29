@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends
 
+from api.auth import require_api_key
+
 from __version__ import __version__
 from helpers import Settings, get_settings
 
-base_router = APIRouter(tags=["v1"])
+base_router = APIRouter(tags=["v1"], dependencies=[Depends(require_api_key)])
 
 
 @base_router.get("/")

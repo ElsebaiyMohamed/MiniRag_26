@@ -2,9 +2,9 @@ name: MiniRag CI
 
 on:
   push:
-    branches: [ master, "release/1.2.0" ]
+    branches: [ master, main, dev, "release/**" ]
   pull_request:
-    branches: [ master ]
+    branches: [ master, main, dev ]
 
 jobs:
   test:
@@ -74,7 +74,7 @@ jobs:
           cp docker/envv/.env.example.postgres docker/envv/.env.postgres
           cp docker/envv/.env.example.postgresexporter docker/envv/.env.postgresexporter
           cp docker/envv/.env.example.grafana docker/envv/.env.grafana
-          cp docker/minirag/alembic.example.ini docker/minirag/alembic.ini
+          cp src/models/db_schemas/minirag26/alembic.ini.example src/models/db_schemas/minirag26/alembic.ini
 
       - name: Validate Docker Compose configuration
         run: docker compose -f docker/docker-compose.yml config --quiet

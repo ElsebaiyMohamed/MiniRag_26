@@ -6,6 +6,93 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-29
+
+### Security
+
+- Add opt-in API-key authentication with SHA-256 key hashes, router-level enforcement, a public health endpoint, protected metrics, dedicated Prometheus credentials, and a key-generation utility (`#70`).
+
+
+### Removed
+
+- Remove obsolete `AssetIndexRepository` / `SqlAlchemyAssetIndexRepository` duplication and the previous API workflow tests that depended on mutating app attributes or patching route-level adapter construction (`#66`).
+
+- Remove the `GET /api/v1/nlp/index/info/{project_id}` endpoint and its API documentation (`#65`).
+
+
+### Added
+
+- Add a forward Alembic migration to install pgvector in the shared `public` schema, plus integration checks for migration/model drift and downgrade-to-base/upgrade-to-head round trips (`#69`).
+- Add a session-scoped, migration-built PostgreSQL test schema with per-test table truncation instead of `metadata.create_all()` (`#69`).
+- Add `ProcessProject` to own project-level processing selection, reset behavior, concurrency, and per-file result aggregation (`#66`).
+- Add the FastAPI composition root in `bootstrap/container.py`, dependency providers in `api/deps.py`, centralized domain-error handlers in `api/handlers.py`, and use-case response mapping in `api/responses.py` (`#66`).
+- Add project-existence checks to indexing and search use cases and map `EMBEDDING_GENERATION_ERROR` through `ResponseSignal` (`#66`).
+- Replace route-coupled workflow tests with router tests using FastAPI dependency overrides, plus process-project and lifespan regression coverage (`#66`).
+
+- Add the application-layer `AnswerQuestion` use case to coordinate RAG answering by reusing `SearchProject` (`#106`).
+- Add `RAGPromptBuilder` and `AnswerGenerator` ports with application-level prompt, message, and generation-result DTOs (`#106`).
+- Add `TemplateRAGPromptBuilder` for localized prompt construction while preserving the untrusted retrieved-document security boundary (`#106`).
+- Add `LLMAnswerGenerator` to adapt the configured generation client and map provider results into application-level generation telemetry (`#106`).
+- Add unit tests for `AnswerQuestion` using fake search, prompt-builder, and generation dependencies, plus adapter tests (`#106`).
+- Add the application-layer `SearchProject` use case with `QueryEmbedder` and `ProjectSearchVectorStore` ports for semantic query embedding and project vector retrieval (`#102`).
+- Add `LLMQueryEmbedder` to adapt query embedding results and telemetry using `DocumentTypeEnum.QUERY` (`#102`).
+- Extend `PgVectorStoreAdapter` to implement project vector search and map provider documents into application-level `RetrievedChunk` objects (`#102`).
+- Add unit tests for `SearchProject` and adapter tests for query embedding and pgvector search (`#102`).
+- Added an Alembic migration to enforce unique asset names per project, validate asset statuses, apply database-level cascading deletes, and add a composite chunk index.
+- Added migration pre-flight checks to report duplicate assets and invalid asset statuses before applying schema changes.
+- Added `tools/dedupe_assets.py` to identify and safely consolidate duplicate assets, re-pointing their chunks to the newest asset.
+- Added duplicate asset handling that returns HTTP 409 with the `ASSET_ALREADY_EXISTS` response signal and cleans up the uploaded file.
+- Add the application-layer `ProcessAsset` use case to coordinate per-asset document loading, chunking, and persistence.
+- Add `LocalAssetFileResolver` to resolve stored asset paths safely and prevent path traversal.
+- Add transactional asset processing persistence to insert chunks and update the asset status to `CHUNKED` atomically.
+- Add unit, adapter, repository integration, and API workflow tests for the asset processing flow.
+- Add the application-layer `IndexProject` use case to coordinate project indexing through application-level ports.
+- Add `AssetIndexRepository`, `ChunkRepository`, `Embedder`, and `VectorStore` ports for asset retrieval, paginated chunk retrieval, embedding generation, and vector storage.
+- Add SQLAlchemy repository adapters, `LLMEmbedder`, and `PgVectorStoreAdapter` to connect the indexing use case to the existing infrastructure.
+- Add unit tests for `IndexProject` covering pagination, successful indexing, partial insertion failures, embedding failures, empty projects, assets requiring chunking, collection creation failures, and reset/reindex behavior.
+- Add indexing adapter tests covering repository mapping, embedding result mapping, and pgvector collection creation, asset-vector deletion, and insertion operations.
+
+
+### Changed
+
+- Document API authentication, key rotation, protected Prometheus scraping, and the startup warning when authentication is disabled (`#70`).
+- Run PostgreSQL integration tests against the Alembic-managed schema and remove the separate CI extension-creation step (`#69`).
+- Wire repositories, adapters, provider clients, loader/chunker factories, and use cases once per application lifespan; close provider clients, disconnect the vector client, and dispose the database engine during shutdown (`#66`).
+- Reduce data and NLP routes to request parsing, use-case invocation, metrics recording, and response mapping; remove all `request.app` lookups (`#66`).
+- Consolidate asset creation, project-asset retrieval, and status updates in `SqlAlchemyAssetRepository`; make `SqlAlchemyChunkRepository` own project chunk deletion (`#66`).
+- Allow asset-processing database failures to propagate from the repository so the application workflow can log and account for failed files instead of silently converting every persistence error to zero; remove redundant explicit commits from chunk-model transaction scopes used by processing reset (`#66`).
+- Update README, API, OpenAPI, development, troubleshooting, provider, and engineering-context documentation for the composition root and dependency-injected routes (`#66`).
+
+- Integrate `AnswerQuestion` into the answer route, moving RAG orchestration out of `NLPController` while preserving the existing answer endpoint response contract, response signals, telemetry, and debug behavior (`#106`).
+- Update README, development, and engineering-context documentation to describe the application-layer RAG answering workflow (`#106`).
+- Integrate `SearchProject` into the semantic search route while preserving the existing endpoint path, request schema, response structure, and response signals (`#102`).
+- Update architecture documentation and agent context to reflect the semantic search migration and the remaining controller-based NLP workflows (`#102`).
+- Synchronized API, OpenAPI, configuration, Docker, loader, migration, and troubleshooting documentation with the current implementation.
+- Updated asset and chunk relationships and database constraints to support cascading deletes.
+- Updated chunk pagination to use deterministic ordering by `chunk_id`.
+- Centralized database connection settings through `DatabaseSettings` and reused them in Alembic.
+- Updated Docker Alembic configuration to use environment-based database settings instead of a hardcoded connection URL.
+- Updated the Dockerfile to copy the tracked Alembic example config directly into the image.
+- Integrate `ProcessAsset` into the data processing route while preserving the existing API response contract and per-asset failure behavior.
+- Refactor file upload handling into an application-layer `IngestFile` use case, separating upload validation, file storage, and asset creation from the FastAPI route.
+- Introduce storage and repository ports with infrastructure adapters for local file storage and SQLAlchemy persistence.
+- Add unit tests for the ingestion use case using fake dependencies.
+- Integrate `IndexProject` into the NLP indexing route, moving project indexing orchestration out of the route and into the application layer.
+- Retrieve chunks in pages and generate embeddings in batches before inserting vectors through the configured pgvector adapter.
+- Maintain indexing status independently per asset. If indexing fails for an asset, remove that asset's vectors and leave its status as `CHUNKED`, allowing other assets to continue.
+- Support reset and reindex operations for `CHUNKED` and `INDEXED` assets while preserving the existing indexing response structure and status signals.
+- Update README, API, and development documentation to describe the project-indexing use case, its adapters, reset behavior, and test coverage.
+
+### Upgrade notes
+
+- Back up the PostgreSQL database before upgrading.
+- Check for duplicate assets before applying migrations. If duplicates exist, use `tools/dedupe_assets.py` to consolidate them before proceeding.
+- Deploy v1.4.0 and run `alembic upgrade head`.
+- Re-index every project with `do_reset=1`. This is required because vector tables no longer have a foreign key to chunks, and existing vector records may lack the metadata required by the new deletion behavior.
+- Run the vector garbage-collection tool for each project using the documented command.
+- API-key authentication is disabled by default in v1.4.0. Before exposing the service, configure `AUTH_ENABLED=true` and the required `API_KEYS` hashes. Authentication becomes enabled by default in v2.0.0.
+
+
 ## [1.3.0]  - 2026-11-23
 
 ### Added

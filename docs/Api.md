@@ -5,6 +5,22 @@ Base URL: `http://localhost:8000` (or `http://localhost` through Nginx).
 - Interactive docs (Swagger UI): `/docs`
 - Machine-readable schema: [`Openapi.json`](Openapi.json) in this folder, also served live at `/openapi.json`
 
+## Authentication
+
+Authentication is disabled by default for backward compatibility. When `AUTH_ENABLED=true`, every API route requires an API key except `GET /health`. The base, data, and NLP routers are protected at router level; `/metrics` has its own guard.
+
+Send a key in the configured `AUTH_HEADER` (default `X-API-Key`) or use:
+
+```http
+Authorization: Bearer <api-key>
+```
+
+The server stores SHA-256 hashes, not plaintext keys. Generate a key and hash with `python -m src.tools.make_api_key`; configure one or more comma-separated hashes in `API_KEYS`. Missing or invalid credentials return `401` with `{"detail":{"signal":"UNAUTHORIZED"}}` and `WWW-Authenticate: Bearer`.
+
+When auth is enabled, `/docs`, `/redoc`, and `/openapi.json` are protected by default. Set `AUTH_PROTECT_DOCS=false` to leave documentation public. `/health` remains public. `/metrics` accepts a normal API key or the optional dedicated `METRICS_TOKEN`, sent using the configured key header or Bearer authentication.
+
+For rotation, temporarily configure both old and new hashes, update clients to the new key, then remove the old hash. Successful API-key authentication logs only its configured index (for example, `key#2`); key material and hashes are never logged.
+
 ## Conventions
 
 **Projects.** Every data and NLP endpoint takes an integer `{project_id}`. Upload creates the project if it does not exist. Other operations require an existing project; a typo in the ID returns a project-not-found error instead of targeting a new, empty project.
@@ -17,7 +33,9 @@ Base URL: `http://localhost:8000` (or `http://localhost` through Nginx).
 |-------|---------------------------------------------------------------------------|
 | `200` | Success                                                                   |
 | `400` | The request was understood but could not be completed. See the `signal`   |
+| `401` | Missing or invalid API key when authentication is enabled                 |
 | `404` | The requested project or resource does not exist                          |
+| `409` | Conflict — an asset name already exists in the project                     |
 | `422` | The request body or parameters failed validation (FastAPI default format) |
 | `500` | Unexpected server error, for example a failed file write                  |
 | `502` | Bad Gateway — upstream LLM provider or vector database operation failed   |
@@ -37,6 +55,7 @@ the exact string values rather than relying on message wording.
 | `FILE_SIZE_EXCEEDED`                  | `file size exceeded`                                                    |
 | `FILE_UPLOAD_FAILED`                  | `file upload failed`                                                    |
 | `FILE_UPLOAD_SUCCESS`                 | `file upload success`                                                   |
+| `ASSET_ALREADY_EXISTS`                 | `asset already exists`                                                     |
 | `PROJECT_NOT_FOUND`                   | `project not found`                                                     |
 | `NO_FILES_ERROR`                      | `project is empty`                                                      |
 | `FILES_ALREADY_PROCESSED`             | `Project files are already up-to-date. No further processing required.` |
@@ -46,17 +65,21 @@ the exact string values rather than relying on message wording.
 | `NO_FILES_TO_BE_INDEXED`              | `project chunked files already indexed`                                 |
 | `INSERT_INTO_VECTORDB_ERROR`          | `failed to insert into vector database`                                 |
 | `INSERT_INTO_VECTOR_DATABASE_SUCCESS` | `file indexed successfully`                                             |
-| `VECTORDB_COLLECTION_INFO_RETRIEVED`  | `collection information retrieved successfully`                         |
-| `VECTORDB_COLLECTION_INFO_NOT_FOUND`  | `the collection not found`                                              |
 | `VECTORDB_SEARCH_ERROR`               | `vectordb search error`                                                 |
 | `VECTORDB_SEARCH_SUCCESS`             | `vectordb search success`                                               |
 | `RAG_ANSWER_SUCCESS`                  | `rag answer success`                                                    |
 | `RAG_ANSWER_ERROR`                    | `rag answer error`                                                      |
+| `EMBEDDING_GENERATION_ERROR`           | `EMBEDDING_GENERATION_ERROR`                                             |
 
-**Additional runtime signal:** `EMBEDDING_GENERATION_ERROR` is returned by the
-search and answer routes when query embedding fails. It is currently a literal
-string in the routes, not a member of `ResponseSignal`.
+`EMBEDDING_GENERATION_ERROR` is a `ResponseSignal` enum member and is returned
+when query embedding fails in semantic search or RAG answering.
 
+
+## Public health endpoint
+
+### `GET /health`
+
+Returns `{"status":"ok"}` and remains public even when API authentication is enabled.
 
 ## Typical flow
 
@@ -74,7 +97,7 @@ UPLOADED -> CHUNKED -> INDEXED
 - `CHUNKED`: chunks are stored in PostgreSQL and waiting for indexing.
 - `INDEXED`: the asset's chunks have been indexed successfully.
 
-Normal processing handles only `UPLOADED` assets; normal indexing handles only `CHUNKED` assets. Use `do_reset: 1` to rebuild chunks or embeddings for the project.
+Normal processing handles only `UPLOADED` assets; normal indexing handles only `CHUNKED` assets. The `do_reset` flag is operation-specific: for processing, it rebuilds chunks; for indexing, it resets the vector collection and reindexes `CHUNKED` and `INDEXED` assets.
 
 ## Endpoints
 
@@ -85,8 +108,7 @@ Normal processing handles only `UPLOADED` assets; normal indexing handles only `
 | `GET`  | `/metrics`                              | Prometheus metrics (not in the OpenAPI schema) |
 | `POST` | `/api/v1/data/upload/{project_id}`      | Upload a file                                  |
 | `POST` | `/api/v1/data/process/{project_id}`     | Chunk the project's files                      |
-| `POST` | `/api/v1/nlp/index/push/{project_id}`   | Embed chunks and store the vectors             |
-| `GET`  | `/api/v1/nlp/index/info/{project_id}`   | Vector collection information                  |
+| `POST` | `/api/v1/nlp/index/push/{project_id}` | Paginated project indexing: embed chunks and store vectors |
 | `POST` | `/api/v1/nlp/index/search/{project_id}` | Semantic search                                |
 | `POST` | `/api/v1/nlp/index/answer/{project_id}` | RAG answer                                     |
 
@@ -101,7 +123,7 @@ curl http://localhost:8000/
 ```json
 {
   "app_name": "MiniRag_26",
-  "version": "0.1",
+  "version": "1.3.0",
   "description": "Question Answering System"
 }
 ```
@@ -115,7 +137,7 @@ Returns the canonical application version declared in `pyproject.toml`.
 
 ```json
 {
-  "version": "0.1.0"
+  "version": "1.3.0"
 }
 ```
 
@@ -141,7 +163,7 @@ curl -X POST http://localhost:8000/api/v1/data/upload/1 \
 }
 ```
 
-`file_id` is the stored file name (a random prefix plus the cleaned original name).
+`file_id` is the stored file name (a random prefix plus the cleaned original name). Because the prefix is random, uploading the same original filename normally creates a different stored name. The `409` response is for an actual collision with an existing stored asset name in that project.
 
 **Errors**
 
@@ -149,17 +171,18 @@ curl -X POST http://localhost:8000/api/v1/data/upload/1 \
 |---|---|---|
 | `400` | `file type not supported` | MIME type or filename extension is not supported |
 | `400` | `file size exceeded` | File larger than the configured maximum |
+| `409` | `asset already exists` | The generated stored filename conflicts with an existing asset name in this project |
 | `500` | `file upload failed` | The file could not be written to disk |
 
 ---
 
 ## `POST /api/v1/data/process/{project_id}`
 
-If no assets are waiting for processing, the endpoint returns `200` with `FILES_ALREADY_PROCESSED`.
+`ProcessProject` validates the project, selects uploaded assets, and coordinates per-file processing. If no assets are waiting for processing, the endpoint returns `200` with `FILES_ALREADY_PROCESSED`.
 
-The current route returns `200` with `PROCESSING_SUCCESS` after processing attempts. Check `no_files_success` and `no_records_added` to determine the outcome. Files that produce no chunks are counted as unsuccessful.
+The endpoint returns `200` with `PROCESSING_SUCCESS` after processing attempts. Check `no_files_success` and `no_records_added` to determine the outcome. Files that produce no chunks are counted as unsuccessful.
 
-`PROCESSING_FAILED` is declared in `ResponseSignal`, but the current processing route does not return it.
+`PROCESSING_FAILED` remains declared in `ResponseSignal`, but this endpoint preserves the existing aggregate `PROCESSING_SUCCESS` response and reports per-file failures through `no_files_success` and `no_records_added`.
 
 **Body**
 
@@ -207,13 +230,19 @@ If no assets are waiting for processing, the endpoint returns `200` with `FILES_
 
 ## `POST /api/v1/nlp/index/push/{project_id}`
 
-Embeds chunks from eligible assets and writes their vectors to the configured PgVector collection. Normally, only assets in the `CHUNKED` state are indexed. With `do_reset: 1`, the project collection is reset and assets currently marked `INDEXED` are returned to `CHUNKED` for reindexing.
+Indexes eligible project assets by retrieving their chunks in pages, generating embeddings in batches, and inserting the vectors into the project's PgVector collection.
+
+By default, only assets in the `CHUNKED` state are indexed. With `do_reset: 1`, the project's vector collection is reset and assets currently marked `CHUNKED` or `INDEXED` are selected for indexing.
+
+Each asset is indexed independently. If an asset encounters an embedding or insertion failure, all vectors for that asset are deleted and its status remains `CHUNKED`. Other assets can still be indexed successfully.
 
 **Body**
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `do_reset` | integer | `0` | `1` drops the project's vector collection and reindexes eligible chunked assets. Required after changing the embedding model |
+| `do_reset` | integer | `0` | `1` resets the project's vector collection and reindexes assets in `CHUNKED` or `INDEXED` states. Useful after changing the embedding model. |
+
+The use case retrieves chunks in pages of 10 and embeds each page as a batch. Project existence and asset retrieval are handled by the application use case; the route does not construct repositories or inspect application state.
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
@@ -243,58 +272,30 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
 }
 ```
 
-`project_status_before_run` reports the asset counts used to determine the indexing work. On a reset call, indexed assets are changed to `CHUNKED` before these counts are assembled. `chunked_files` is the number selected for the current call. `call_status` reports this call's file and chunk outcomes. If any chunk insert for an asset fails, the asset is counted as failed and that asset's inserted vectors are deleted; the asset is not marked `INDEXED`.
+`project_status_before_run` reports the asset counts retrieved at the beginning of the operation, before reset changes any asset statuses.
 
-When there are no eligible `CHUNKED` assets:
+`call_status` reports the outcome of the current indexing attempt:
+
+- `file_success`: number of assets indexed successfully.
+- `file_failed`: number of assets that failed indexing.
+- `chunk_success`: number of chunks successfully indexed for assets that completed successfully.
+- `chunk_failed`: number of chunks counted as failed.
+
+If any page for an asset fails embedding or insertion, that asset is counted as failed. Its successfully inserted vectors from the current attempt are also deleted, and its status is not changed to `INDEXED`. Other assets continue to be processed.
+
+**When there are no eligible assets:**
 
 - If all file assets are already indexed, the endpoint returns `200` with signal `project chunked files already indexed`.
 - If one or more file assets are still uploaded and need processing, it returns `200` with signal `chunk files first before indexing`.
+- If the project contains no file assets, the endpoint returns `404` with signal `project is empty`.
 
 **Errors**
 
-| Status | `signal`                                | Cause                                                        |
-|--------|-----------------------------------------|--------------------------------------------------------------|
-| `404`  | `project not found`                     | The project does not exist                                   |
-| `404`  | `project is empty`                      | No files uploaded for this project                           |
-| `400`  | `failed to insert into vector database` | No asset was indexed successfully during an indexing attempt |
-
-
----
-
-## `GET /api/v1/nlp/index/info/{project_id}`
-
-Returns information about the project's vector collection. Useful to confirm that indexing worked.
-
-```bash
-curl http://localhost:8000/api/v1/nlp/index/info/1
-```
-
-**200** (pgvector backend)
-
-```json
-{
-  "signal": "collection information retrieved successfully",
-  "collection_info": {
-    "table_info": {
-      "schemaname": "public",
-      "tablename": "pgvector_collection_1",
-      "tableowner": "postgres",
-      "tablespace": null,
-      "hasindexes": false
-    },
-    "record_count": 148
-  }
-}
-```
-
-The shape of `collection_info` depends on the vector store. 
-
-**Errors**
-
-| Status | `signal`                   | Cause                                                          |
-|--------|----------------------------|----------------------------------------------------------------|
-| `400`  | `project not found`        | The project does not exist                                     |
-| `400`  | `the collection not found` | The vector collection does not exist or could not be retrieved |
+| Status | `signal` | Cause |
+|---|---|---|
+| `404` | `project not found` | The project does not exist |
+| `404` | `project is empty` | No file assets exist in the project |
+| `400` | `failed to insert into vector database` | Collection creation failed or no asset was indexed successfully during the attempt |
 
 ---
 
@@ -345,7 +346,7 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/search/1 \
 }
 ```
 
-Results are sorted best first. A higher `score` means more similar.
+Results are sorted best first. A higher `score` means more similar. The search use case validates project existence before calling the embedding provider. The `404` response includes both `signal` and `project_id`.
 
 **Errors**
 
@@ -359,7 +360,7 @@ Results are sorted best first. A higher `score` means more similar.
 
 ## `POST /api/v1/nlp/index/answer/{project_id}`
 
-Retrieval-augmented answer. The question is embedded, the closest chunks are retrieved, a prompt is built from the localized template, and the generation model answers using only those documents.
+Retrieval-augmented answer. The injected `AnswerQuestion` use case reuses `SearchProject`: the question is embedded, the closest chunks are retrieved, a prompt is built from the localized template, and the generation model answers using only those documents.
 
 **Body**: same query fields as search (`text`, `limit`), plus optional `debug` (boolean, default `false`). The shared request schema also exposes `debug` for search, but only the answer endpoint uses it.
 
@@ -428,6 +429,16 @@ Without `"debug": true`, the successful response contains only `signal` and `ans
 | `502`  | `rag answer error`           | Nothing was retrieved from the vector store, or the generation provider failed/timed out |
 
 ---
+
+## Request wiring and error handling
+
+The FastAPI lifespan builds one application container in `src/bootstrap/container.py`.
+The routes receive their use cases through `Depends` providers in `src/api/deps.py`;
+they do not access `request.app` or instantiate repositories/adapters. Domain errors
+are translated centrally in `src/api/handlers.py`, while successful and expected
+use-case outcomes are mapped in `src/api/responses.py`. This keeps the public endpoint
+paths, response signals, status codes, and response payloads independent of the
+composition implementation.
 
 ## Regenerating `Openapi.json`
 

@@ -6,27 +6,38 @@ Each entry lists the symptom, the cause, and the fix. Start with the logs:
 docker compose logs -f fastapi      # Docker (run from docker/)
 ```
 
-For local development, read the `uvicorn` terminal output. Application errors are logged under the `uvicorn` and `uvicorn.error` loggers.
+For local development, read the `uvicorn` terminal output. Application errors are logged under the `uvicorn` and `uvicorn.error` loggers. Application resources are created by the lifespan composition root (`src/bootstrap/container.py`); startup failures are raised before the container is exposed to requests, and partially created database/vector resources are cleaned up.
 
-Two endpoints help narrow things down quickly:
+Use `GET /` to confirm the API is up and see the loaded app name and version. To check indexing, inspect the response from `POST /api/v1/nlp/index/push/{project_id}`; use `POST /api/v1/nlp/index/search/{project_id}` to verify that indexed content can be retrieved.
 
-- `GET /` confirms the API is up and shows the loaded app name and version.
-- `GET /api/v1/nlp/index/info/{project_id}` shows whether a project's vector collection exists and how many records it holds.
+## Authentication
+
+### API requests return `401` with `UNAUTHORIZED`
+
+**Cause:** `AUTH_ENABLED=true` and the request is missing an accepted key, or the key does not match any hash in `API_KEYS`.
+
+**Fix:** send the plaintext client key in `X-API-Key` (or the configured `AUTH_HEADER`) or `Authorization: Bearer <key>`. Check that `API_KEYS` contains the key's SHA-256 hexadecimal digest, not the plaintext key. Generate a replacement pair with `python -m src.tools.make_api_key`.
+
+### Prometheus cannot scrape `/metrics`
+
+**Cause:** the scrape request does not contain a valid API key or `METRICS_TOKEN`.
+
+**Fix:** configure Prometheus `authorization.type: Bearer` and `credentials_file` with the same secret value configured as `METRICS_TOKEN`. See [Monitoring](Monitoring.md#scraping-when-api-authentication-is-enabled).
 
 ## API response signal troubleshooting
 
-The API returns a `signal` field describing the outcome. Use this table toidentify the likely cause and corrective action.
+The API returns a `signal` field describing the outcome. Use this table to identify the likely cause and corrective action.
 
 | Signal                                  | Likely cause                                                   | Fix                                                                                                               |
 |-----------------------------------------|----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| `file type not supported`               | Unsupported MIME type or file extension                        | Use a supported `.txt` or `.pdf` file. Set the multipart content type correctly. Check `FILE_ALLOWED_EXTENTIONS`. |
+| `file type not supported`               | Unsupported MIME type or file extension                        | Use a supported `.txt`, `.pdf`, `.md`, or `.markdown` file. Set the multipart content type correctly. Check `FILE_ALLOWED_EXTENTIONS`. |
 | `file size exceeded`                    | Uploaded file exceeds the configured limit                     | Reduce the file size or increase `FILE_MAX_SIZE_IN_MB`. Check the Nginx upload limit too.                         |
 | `file upload failed`                    | The API could not write the uploaded file                      | Check the API logs, project storage directory permissions, and available disk space.                              |
+| `asset already exists`                   | The generated stored filename collided with an existing asset name in the same project | Retry the upload. The API removes the newly written file when this database conflict is detected. |
 | `project not found`                     | The requested project ID does not exist                        | Upload a file using that project ID first, then reuse the same ID.                                                |
 | `project is empty`                      | No file assets exist for the project                           | Upload at least one supported file before processing or indexing.                                                 |
 | `file chunking failed`                  | A processing operation failed to produce chunks                | Check the file contents and processing logs. The current process route does not emit this signal.                 |
 | `failed to insert into vector database` | No asset was indexed successfully                              | Check embedding provider credentials, model configuration, vector database availability, and API logs.            |
-| `the collection not found`              | The vector collection does not exist or could not be retrieved | Run the indexing step and check the vector database connection.                                                   |
 | `vectordb search error`                 | Vector search failed                                           | Confirm that the project has an indexed collection and inspect API logs.                                          |
 | `rag answer error`                      | Retrieval returned no usable context or generation failed      | Test search first, then verify the generation provider, model, API key, and logs.                                 |
 | `EMBEDDING_GENERATION_ERROR`            | Query embedding failed at the upstream provider                | Verify the embedding API key, provider, model ID, and provider availability.                                      |
@@ -40,27 +51,23 @@ The API returns a `signal` field describing the outcome. Use this table toidenti
 | `Project files are already up-to-date. No further processing required.` | No assets are waiting for processing   | Upload another file or use reset processing when appropriate.                   |
 | `chunk files first before indexing`                                     | Uploaded files have not been chunked   | Run the processing endpoint first.                                              |
 | `project chunked files already indexed`                                 | No eligible assets remain for indexing | No action is required unless you intend to reset indexing.                      |
-| `file indexed successfully`                                             | Indexing succeeded                     | Verify the collection using the info endpoint.                                  |
-| `collection information retrieved successfully`                         | Collection information was retrieved   | Inspect the collection record count.                                            |
+| `file indexed successfully`                                             | Indexing succeeded                     | Verify retrieval with the semantic search endpoint.                             |
 | `vectordb search success`                                               | Semantic search succeeded              | Review the returned results and similarity scores.                              |
 | `rag answer success`                                                    | RAG answer generation succeeded        | Use the returned answer. Enable `debug` to inspect the prompt and chat history. |
 
-**Note:** `file validated success` is declared in the enum but is not currentlyreturned as a successful upload response. `file chunking failed` is alsodeclared but is not currently emitted by the processing route.
+**Note:** `file validated success` is declared in the enum but is not currently returned as a successful upload response. `file chunking failed` is also declared but is not currently emitted by the processing route.
 
 ## Setup and startup
 
-### `docker compose build` fails: `alembic.ini` not found
+### Alembic configuration file is missing
 
-**Cause:** the repository ships `docker/minirag/alembic.example.ini`, not the real file. The Dockerfile copies `docker/minirag/alembic.ini`.
+If Alembic cannot find `alembic.ini` during local development, create it from the provided template:
 
-**Fix:**
-
-```bash
-cd docker
-cp minirag/alembic.example.ini minirag/alembic.ini
+```powershell
+Copy-Item `
+  src/models/db_schemas/minirag26/alembic.ini.example `
+  src/models/db_schemas/minirag26/alembic.ini
 ```
-
-Then set `sqlalchemy.url` inside it. See [Configuration](Configuration.md#config-files).
 
 ### `compose` complains that an env file is missing
 
@@ -72,6 +79,12 @@ Then set `sqlalchemy.url` inside it. See [Configuration](Configuration.md#config
 
 **Fix:** run `uvicorn` from `src/`, and compare `src/.env.app` against `src/.env.example.app` and the required variables in [Configuration](Configuration.md). A provider API key is required only when that provider is selected.
 
+### API fails while building the application container
+
+**Cause:** settings validation, database engine creation, provider initialization, or vector-store connection failed during the FastAPI lifespan.
+
+**Fix:** inspect the first startup exception and verify the required variables in `src/.env.app`. If the failure occurs during the vector-store connection, verify PostgreSQL connectivity and `VECTORDB_BACKEND=PGVECTOR`. The composition root closes resources created before a failed startup; fix the underlying configuration or service issue before restarting.
+
 ### API fails at startup right after the vector database step
 
 **Cause:** `VECTORDB_BACKEND` is empty or not `PGVECTOR`, so no vector store could be created.
@@ -79,7 +92,7 @@ Then set `sqlalchemy.url` inside it. See [Configuration](Configuration.md#config
 **Fix:** set `VECTORDB_BACKEND` exactly to `PGVECTOR` (uppercase).
 
 **Cause:** `GENERATION_BACKEND` is empty or not one of `OPENAI` or `COHERE`, so no 
-llms store could be created.
+LLM provider client could be created.
 
 **Fix:** set `GENERATION_BACKEND` exactly to `OPENAI` or `COHERE` (uppercase).
 
@@ -98,7 +111,7 @@ uv run alembic upgrade head
 
 **Cause and fix, by environment:**
 
-- **Docker:** `POSTGRES_HOST` must be `pgvector` and `POSTGRES_PORT` must be `5432`. The credentials in `.env.app`, `.env.postgres`, `.env.postgresexporter`, and `alembic.ini` must be identical.
+- **Docker:** `POSTGRES_HOST` must be `pgvector` and `POSTGRES_PORT` must be `5432`. The PostgreSQL credentials in `.env.app` and `.env.postgres` must match; `.env.postgresexporter` must use credentials that can connect to the same database. Alembic uses the PostgreSQL variables from `.env.app`, not `sqlalchemy.url` in its INI file.
 - **Local development:** `POSTGRES_HOST=localhost`, and Postgres must be running and reachable.
 - **Changed the password after first start:** the Postgres volume keeps the old credentials. Either change the password inside the database, or remove the volume (this **deletes all data**): `docker compose down -v`.
 
@@ -132,8 +145,7 @@ The stack publishes these host ports: `80` (Nginx), `8000` (API), `5432` (Postgr
 **Cause:** the filename extension has no registered loader, the MIME type does not match the selected loader, or the
 MIME type is not included in `FILE_ALLOWED_EXTENTIONS`.
 
-**Fix:** use a supported extension and its matching MIME type. For example, `.pdf` requires `application/pdf`, while
-`.txt` requires `text/plain`.
+**Fix:** use a supported extension and its matching MIME type. For example, `.pdf` requires `application/pdf`, `.txt` requires `text/plain`, and Markdown accepts `text/markdown`, `text/x-markdown`, or `text/plain`.
 
 ### Upload returns `file size exceeded`
 
@@ -153,9 +165,9 @@ MIME type is not included in `FILE_ALLOWED_EXTENTIONS`.
 
 **Fix:** upload at least one file to the same `project_id` first.
 
-### Process returns `file chuncking failed`
+### A file is not processed or produces no chunks
 
-**Cause:** a file produced no chunks. Typical reasons are a scanned PDF with no text layer, an empty file, or a `chunk_size` far larger than the document.
+**Cause:** the loader returned no usable text or chunking produced no chunks. Typical reasons are a scanned PDF with no text layer, an empty file, or a `chunk_size` far larger than the document. The current process route still returns `200` with `file chunking success` after processing attempts; inspect `no_files_success` and `no_records_added` to identify unsuccessful files. The enum signal `file chunking failed` is not currently emitted by this route.
 
 **Fix:** open the file and confirm it contains selectable text. Scanned documents need OCR, which is on the [roadmap](../README.md#roadmap).
 
@@ -194,7 +206,7 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
 
 **Cause:** the project has no chunks yet. Indexing reads the chunks created by the process step. Projects are created when a file is uploaded; other operations on a typo in `project_id` return a project-not-found error.
 
-**Fix:** run upload, then process, then push, all with the same `project_id`. Check the result with `GET /api/v1/nlp/index/info/{project_id}`. If the ID is wrong, use the same ID as the upload rather than relying on an empty project being created.
+**Fix:** run upload, then process, then push, all with the same `project_id`. Inspect the push response, including `insertion_status`, and verify retrieval with the semantic search endpoint. If the ID is wrong, use the same ID as the upload rather than relying on an empty project being created.
 
 ## Search and answers
 
@@ -202,7 +214,7 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
 
 **Cause:** the collection does not exist (nothing was pushed), or the query embedding failed.
 
-**Fix:** call `GET /api/v1/nlp/index/info/{project_id}`. If it reports no collection or zero records, push first.
+**Fix:** confirm that the indexing push completed successfully for the same `project_id`, then inspect the API logs and verify the query embedding provider and model configuration.
 
 ### Answer returns `rag answer error`
 
@@ -264,7 +276,7 @@ Make sure Ollama listens on an address reachable from the container, and that yo
 
 ### Cannot log in to Grafana
 
-**Fix:** use the admin credentials from `envv/.env.app.grafana`. They are applied when the Grafana volume is first created; changing the file later does not change an existing password. Reset the password in the existing Grafana instance rather than deleting the volume, which also removes its persisted dashboards and settings.
+**Fix:** use the admin credentials from `envv/.env.grafana`. They are applied when the Grafana volume is first created; changing the file later does not change an existing password. Reset the password in the existing Grafana instance rather than deleting the volume, which also removes its persisted dashboards and settings.
 
 ## Still stuck?
 

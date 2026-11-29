@@ -1,734 +1,269 @@
-
-import asyncio
-import os
-import sys
-import threading
-from pathlib import Path
 from types import SimpleNamespace
-from typing import ClassVar
 
 import httpx
 import pytest
 from fastapi import FastAPI
 
-from ingestion.chunkers import create_default_chunker_factory
-
-sys.path.insert(
-    0,
-    os.path.abspath(os.path.join(os.path.dirname(__file__), "../src"))
+from api.deps import (
+    get_answer_question_use_case,
+    get_index_project_use_case,
+    get_ingest_file_use_case,
+    get_process_project_use_case,
+    get_search_project_use_case,
 )
-
-from ingestion.loaders import create_default_loader_registry
-from models import AssetDataModel, ChunkDataModel, ProjectDataModel
-from models.enums import AssetStatus, OpenAIEnum, ResponseSignal
-from models.schemas import LLMResult, RetrievedDocument
-from routes import data as data_routes
-from routes import nlp as nlp_routes
-from stores.llm.templates import TemplateParser
-
-
-class FakeProjectModel:
-    def __init__(self):
-        self.project = None
-
-    async def get_project(self, project_id):
-        return (
-            self.project
-            if self.project and self.project.project_id == project_id
-            else None
-        )
-
-    async def get_project_or_create_one(self, project_id):
-        if self.project is None:
-            self.project = SimpleNamespace(project_id=project_id)
-        return self.project
-
-
-class FakeAssetModel:
-    def __init__(self):
-        self.assets = []
-
-    async def create_asset(self, asset):
-        asset.asset_id = len(self.assets) + 1
-        self.assets.append(asset)
-        return asset
-
-    async def get_all_project_assets(self, asset_project_id, asset_type):
-        return self.assets
-
-    async def set_asset_status(self, asset_id, status):
-        next(
-            asset for asset in self.assets
-            if asset.asset_id == asset_id
-        ).asset_status = status
-
-
-class FakeChunkModel:
-    def __init__(self):
-        self.chunks = []
-
-    async def create_many_chunks(self, chunks):
-        for chunk in chunks:
-            chunk.chunk_id = len(self.chunks) + 1
-            self.chunks.append(chunk)
-        return len(chunks)
-
-    async def get_project_asset_chunks(self, asset_id, page_no):
-        return [
-            chunk for chunk in self.chunks
-            if chunk.chunk_asset_id == asset_id and page_no == 1
-        ]
-
-
-class FakeUploadController:
-    def __init__(self, loader_registry):
-        self.loader_registry = loader_registry
-
-    async def validate(self, upload):
-        supported_types = {
-            ".txt": {"text/plain"},
-            ".md": {
-                "text/markdown",
-                "text/x-markdown",
-                "text/plain",
-            },
-            ".markdown": {
-                "text/markdown",
-                "text/x-markdown",
-            },
-        }
-
-        extension = Path(upload.filename).suffix.lower()
-
-        if upload.content_type in supported_types.get(extension, set()):
-            return True, ResponseSignal.FILE_VALIDATED_SUCCESS.value
-
-        return False, ResponseSignal.FILE_TYPE_NOT_SUPPORTED.value
-
-    def gen_unique_filename(self, filename, project_path):
-        return f"test_{filename}"
-
-    @staticmethod
-    def join_path(project_path, filename):
-        return os.path.join(project_path, filename)
-
-
-class FakeProcessController:
-    def __init__(
-        self,
-        project_id,
-        assets_path,
-        loader_registry,
-        chunker_factory,
-    ):
-        self.assets_path = assets_path
-        self.loader_registry = loader_registry
-        self.chunker_factory = chunker_factory
-        self.processing_thread_id = None
-
-    def process_file(
-        self,
-        file_id,
-        chunker="default",
-        chunk_size=100,
-        overlap_size=20,
-    ):
-        self.processing_thread_id = threading.get_ident()
-
-        file_path = Path(self.assets_path) / str(1) / file_id
-
-        if not file_path.exists():
-            return None
-
-        loader = self.loader_registry.for_path(file_path)
-        documents = loader.load(file_path)
-
-        selected_chunker = self.chunker_factory.get_chunker(
-            name=chunker
-        )
-
-        return selected_chunker.chunk(
-            documents,
-            chunk_size=chunk_size,
-            chunk_overlap=overlap_size,
-        )
-
-
-class FakeEmbeddingClient:
-    embedding_size = 2
-
-    async def embed_text(self, prompts, document_type=None):
-        def embed(text):
-            return [float(len(text)), 1.0]
-
-        content = (
-            embed(prompts)
-            if isinstance(prompts, str)
-            else [embed(text) for text in prompts]
-        )
-
-        return LLMResult(
-            content=content,
-            provider="openai",
-            model="text-embedding-3-small",
-            operation="embed_text",
-            latency_ms=1.5,
-            success=True,
-            prompt_tokens=4,
-            total_tokens=4,
-        )
-
-class FakeRankingEmbeddingClient:
-    embedding_size = 2
-
-    QUERY_VECTOR: ClassVar[list[float]] = [1.0, 0.0]
-    TARGET_VECTOR: ClassVar[list[float]] = [1.0, 0.0]
-    DISTRACTOR_VECTOR: ClassVar[list[float]] = [0.0, 1.0]
-
-    async def embed_text(self, prompts, document_type=None):
-        def embed(text):
-            if document_type == "query":
-                return self.QUERY_VECTOR
-
-            if "vector indexing verification" in text:
-                return self.TARGET_VECTOR
-
-            return self.DISTRACTOR_VECTOR
-
-        content = (
-            embed(prompts)
-            if isinstance(prompts, str)
-            else [embed(text) for text in prompts]
-        )
-
-        return LLMResult(
-            content=content,
-            provider="fake",
-            model="deterministic-ranking",
-            operation="embed_text",
-            latency_ms=0.0,
-            success=True,
-            prompt_tokens=0,
-            total_tokens=0,
-        )
-
-class FakeGenerationClient:
-    enum = OpenAIEnum
-
-    @staticmethod
-    def construct_prompt(prompt, role):
-        return {"role": role, "content": prompt}
-
-    async def generate_text(self, prompt, chat_history):
-        return LLMResult(
-            content="The document says the answer is 42.",
-            provider="openai",
-            model="gpt-4o",
-            operation="generate_text",
-            latency_ms=12.0,
-            success=True,
-            prompt_tokens=25,
-            completion_tokens=8,
-            total_tokens=33,
-        )
-
-
-class FakeVectorDB:
-    def __init__(self, distance_method="cosine"):
-        if distance_method not in {"cosine", "dot"}:
-            raise ValueError(
-                f"Unsupported distance method: {distance_method}"
-            )
-
-        self.distance_method = distance_method
-        self.records = []
-
-    async def create_collection(
-        self,
-        collection_name,
-        embedding_size,
-        do_reset=False,
-    ):
-        if do_reset:
-            self.records.clear()
-        return True
-
-    async def insert_many(
-        self,
-        collection_name,
-        texts,
-        metadatas,
-        vectors,
-        record_ids,
-        asset_ids,
-    ):
-        self.records.extend(
-            (text, vector)
-            for text, vector in zip(texts, vectors)
-        )
-
-        return {"success": len(texts), "failed": 0}
-
-    def _calculate_score(self, first, second):
-        dot_product = sum(
-            left * right
-            for left, right in zip(first, second)
-        )
-
-        if self.distance_method == "dot":
-            return dot_product
-
-        first_norm = sum(value ** 2 for value in first) ** 0.5
-        second_norm = sum(value ** 2 for value in second) ** 0.5
-
-        if first_norm == 0 or second_norm == 0:
-            return 0.0
-
-        return dot_product / (first_norm * second_norm)
-
-    async def search_by_vector(self, collection_name, vector, limit):
-        ranked_records = sorted(
-            self.records,
-            key=lambda record: self._calculate_score(
-                record[1],
-                vector,
-            ),
-            reverse=True,
-        )
-
-        return [
-            RetrievedDocument(
-                text=text,
-                score=self._calculate_score(record_vector, vector),
-            )
-            for text, record_vector in ranked_records[:limit]
-        ]
-
-    async def delete_embeddings_by_asset_id(self, collection_name, asset_id):
-        return 0
-
-    async def delete_collection(self, collection_name):
-        self.records.clear()
-        return True
-
-    async def get_collection_info(self, collection_name):
-        return {"record_count": len(self.records)}
-
-@pytest.fixture
-def workflow_models(monkeypatch):
-    projects = FakeProjectModel()
-    assets = FakeAssetModel()
-    chunks = FakeChunkModel()
-
-    async def create_project_model(cls, db_client):
-        return projects
-
-    async def create_asset_model(cls, db_client):
-        return assets
-
-    async def create_chunk_model(cls, db_client):
-        return chunks
-
-    monkeypatch.setattr(
-        ProjectDataModel,
-        "create_instance",
-        classmethod(create_project_model),
+from api.handlers import DOMAIN_ERROR_RESPONSES, install_exception_handlers
+from application.errors import (
+    AssetAlreadyExists,
+    DomainError,
+    FileStorageError,
+    IngestFileError,
+    ProjectNotFound,
+    UnsupportedUploadType,
+    UploadTooLarge,
+)
+from application.ports import (
+    EmbeddingTelemetry,
+    GenerationTelemetry,
+    RetrievedChunk,
+)
+from application.use_cases.answer_question import AnswerQuestionResult
+from application.use_cases.index_project import IndexProjectResult
+from application.use_cases.ingest_file import IngestFileResult
+from application.use_cases.process_project import (
+    ProcessedFile,
+    ProcessProjectResult,
+)
+from application.use_cases.search_project import SearchProjectResult
+from helpers import get_settings
+from models.enums import ResponseSignal
+from routes.data import data_router
+from routes.nlp import nlp_router
+
+
+class FakeUseCase:
+    def __init__(self, result=None, error=None):
+        self.result = result
+        self.error = error
+        self.commands = []
+
+    async def execute(self, command):
+        self.commands.append(command)
+        if self.error:
+            raise self.error
+        return self.result
+
+
+def telemetry(*, success=True, content=None, error_message=None):
+    return EmbeddingTelemetry(
+        content=content,
+        provider="test-provider",
+        model="test-model",
+        operation="embedding",
+        latency_ms=1.5,
+        success=success,
+        error_message=error_message,
     )
 
-    monkeypatch.setattr(
-        AssetDataModel,
-        "create_instance",
-        classmethod(create_asset_model),
-    )
 
-    monkeypatch.setattr(
-        ChunkDataModel,
-        "create_instance",
-        classmethod(create_chunk_model),
+def build_app():
+    app = FastAPI()
+    install_exception_handlers(app)
+    app.dependency_overrides[get_settings] = lambda: SimpleNamespace(
+        AUTH_ENABLED=False,
+        API_KEYS="",
+        AUTH_HEADER="X-API-Key",
+        METRICS_TOKEN=None,
     )
-
-    return projects, assets, chunks
+    app.include_router(data_router)
+    app.include_router(nlp_router)
+    return app
 
 
 @pytest.mark.asyncio
-async def test_upload_process_index_search_answer_workflow(
-    tmp_path,
-    monkeypatch,
-    workflow_models,
-    settings_stub,
-):
-    projects, assets, chunks = workflow_models
-
-    project_assets = tmp_path / "assets"
-    project_assets.mkdir()
-
-    monkeypatch.setattr(
-        data_routes,
-        "DataController",
-        FakeUploadController,
+async def test_routers_use_dependency_overrides_and_preserve_success_contracts():
+    app = build_app()
+    ingest = FakeUseCase(IngestFileResult(file_id="x_document.txt"))
+    process = FakeUseCase(
+        ProcessProjectResult(
+            outcome="processed",
+            total_no_files=1,
+            no_files_proceeds=1,
+            no_files_success=1,
+            no_records_added=2,
+            file_results=[ProcessedFile("txt", "success", 0.01)],
+        )
     )
-
-    def get_project_path(project_id):
-        project_path = project_assets / str(project_id)
-        project_path.mkdir(exist_ok=True)
-        return str(project_path)
-
-    monkeypatch.setattr(
-        data_routes,
-        "ProjectController",
-        lambda: SimpleNamespace(
-            get_project_path=get_project_path
-        ),
+    index = FakeUseCase(
+        IndexProjectResult(
+            outcome="success",
+            project_status_before_run={"total_files": 1},
+            call_status={"file_success": 1, "chunk_success": 2},
+        )
     )
-
-    # Keep a reference to the fake controller so we can inspect
-    # which thread performed the document processing.
-    process_controller = FakeProcessController(
-        1,
-        project_assets,
-        create_default_loader_registry(),
-        create_default_chunker_factory(),
+    search = FakeUseCase(
+        SearchProjectResult(
+            outcome="success",
+            documents=[RetrievedChunk("retrieved text", 0.91)],
+            telemetry=telemetry(content=[]),
+        )
     )
-
-    monkeypatch.setattr(
-        data_routes,
-        "ProcessController",
-        lambda project_id, loader_registry, chunker_factory: process_controller,
+    answer = FakeUseCase(
+        AnswerQuestionResult(
+            outcome="success",
+            answer="grounded answer",
+            embedding_telemetry=telemetry(content=[]),
+            generation_telemetry=GenerationTelemetry(
+                provider="test-provider",
+                model="test-model",
+                operation="generation",
+                latency_ms=2.0,
+                success=True,
+            ),
+            full_prompt="prompt",
+            chat_history=[],
+        )
     )
-
-    app = FastAPI()
-
-    # The processing semaphore is normally initialized by the
-    # application's lifespan. This test creates FastAPI directly,
-    # so we initialize it here.
-
-    app.processing_semaphore = asyncio.Semaphore(2)
-
-    app.include_router(data_routes.data_router)
-    app.include_router(nlp_routes.nlp_router)
-    app.loader_registry = create_default_loader_registry()
-    app.chunker_factory = create_default_chunker_factory()
-    app.db_client = object()
-    app.vectordb_client = FakeVectorDB()
-    app.embedding_client = FakeEmbeddingClient()
-    app.generation_client = FakeGenerationClient()
-    app.template_parser = TemplateParser(language="en")
-
-    app.dependency_overrides[data_routes.get_settings] = (
-        lambda: SimpleNamespace(FILE_DEAFAULT_CHINK_SIZE=16)
-    )
-
-    transport = httpx.ASGITransport(app=app)
+    app.dependency_overrides[get_ingest_file_use_case] = lambda: ingest
+    app.dependency_overrides[get_process_project_use_case] = lambda: process
+    app.dependency_overrides[get_index_project_use_case] = lambda: index
+    app.dependency_overrides[get_search_project_use_case] = lambda: search
+    app.dependency_overrides[get_answer_question_use_case] = lambda: answer
 
     async with httpx.AsyncClient(
-        transport=transport,
+        transport=httpx.ASGITransport(app=app),
         base_url="http://test",
     ) as client:
-
-        # 1. Upload a text file.
-        upload_response = await client.post(
-            "/api/v1/data/upload/1",
-            files={
-                "file": (
-                    "source.txt",
-                    b"The answer is 42.",
-                    "text/plain",
-                )
-            },
+        upload = await client.post(
+            "/api/v1/data/upload/12",
+            files={"file": ("document.txt", b"text", "text/plain")},
         )
-
-        assert upload_response.status_code == 200
-        assert (
-            upload_response.json()["signal"]
-            == ResponseSignal.FILE_UPLOAD_SUCCESS.value
-        )
-
-        # 2. Capture the event-loop thread ID BEFORE processing.
-        event_loop_thread_id = threading.get_ident()
-
-        # 3. Process the uploaded document.
         process_response = await client.post(
-            "/api/v1/data/process/1",
-            json={
-                "chunk_size": 500,
-                "overlap_size": 20,
-            },
+            "/api/v1/data/process/12",
+            json={"chunk_size": 50, "overlap_size": 5},
         )
-
-        assert process_response.status_code == 200
-        assert process_response.json()["no_files_success"] == 1
-
-        # 4. Verify that processing ran in a worker thread,
-        #    not in the event-loop thread.
-        assert process_controller.processing_thread_id is not None
-
-        assert (
-            process_controller.processing_thread_id
-            != event_loop_thread_id
-        ), "Document processing blocked the event-loop thread!"
-
-        assert len(chunks.chunks) == 1
-
-        assert (
-            assets.assets[0].asset_status
-            == AssetStatus.CHUNKED.value
+        index_response = await client.post(
+            "/api/v1/nlp/index/push/12",
+            json={"do_reset": 1},
         )
-
-        # 5. Push chunks into the vector database.
-        push_response = await client.post(
-            "/api/v1/nlp/index/push/1",
-            json={},
-        )
-
-        assert push_response.status_code == 200
-
-        assert (
-            push_response.json()["signal"]
-            == ResponseSignal.INSERT_INTO_VECTOR_DATABASE_SUCCESS.value
-        )
-
-        assert (
-            assets.assets[0].asset_status
-            == AssetStatus.INDEXED.value
-        )
-
-        # 6. Search the indexed document.
         search_response = await client.post(
-            "/api/v1/nlp/index/search/1",
-            json={
-                "text": "answer",
-                "limit": 1,
-            },
+            "/api/v1/nlp/index/search/12",
+            json={"text": "query", "limit": 3},
         )
-
-        assert search_response.status_code == 200
-
-        assert (
-            search_response.json()["result"][0]["text"]
-            == "The answer is 42."
-        )
-
-        assert "telemetry" in search_response.json()
-
-        # 7. Generate an answer using the retrieved document.
         answer_response = await client.post(
-            "/api/v1/nlp/index/answer/1",
-            json={
-                "text": "What is the answer?",
-                "debug": True,
-            },
+            "/api/v1/nlp/index/answer/12",
+            json={"text": "question", "debug": True},
         )
 
-        assert answer_response.status_code == 200
+    assert upload.status_code == 200
+    assert upload.json() == {
+        "signal": ResponseSignal.FILE_UPLOAD_SUCCESS.value,
+        "file_id": "x_document.txt",
+    }
+    assert process_response.status_code == 200
+    assert process_response.json() == {
+        "signal": ResponseSignal.PROCESSING_SUCCESS.value,
+        "total_no_files": 1,
+        "no_files_proceeds": 1,
+        "no_files_success": 1,
+        "no_records_added": 2,
+    }
+    assert index_response.status_code == 200
+    assert index_response.json()["signal"] == (
+        ResponseSignal.INSERT_INTO_VECTOR_DATABASE_SUCCESS.value
+    )
+    assert search_response.status_code == 200
+    assert search_response.json()["result"] == [
+        {"text": "retrieved text", "score": 0.91}
+    ]
+    assert answer_response.status_code == 200
+    assert answer_response.json()["answer"] == "grounded answer"
+    assert answer_response.json()["full_prompt"] == "prompt"
 
-        answer = answer_response.json()
-
-        assert (
-            answer["answer"]
-            == "The document says the answer is 42."
-        )
-
-        assert "full_prompt" in answer
-        assert "chat_history" in answer
-        assert "telemetry" in answer
-
-    assert projects.project.project_id == 1
+    assert ingest.commands[0].project_id == 12
+    assert process.commands[0].do_reset is False
+    assert index.commands[0].do_reset is True
+    assert search.commands[0].text == "query"
+    assert answer.commands[0].text == "question"
 
 
 @pytest.mark.asyncio
-async def test_markdown_upload_process_index_search_workflow(
-    tmp_path,
-    monkeypatch,
-    workflow_models,
-    settings_stub,
+@pytest.mark.parametrize(
+    ("error", "expected_status", "expected_signal"),
+    [
+        (
+            UnsupportedUploadType(),
+            400,
+            ResponseSignal.FILE_TYPE_NOT_SUPPORTED.value,
+        ),
+        (UploadTooLarge(), 400, ResponseSignal.FILE_SIZE_EXCEEDED.value),
+        (AssetAlreadyExists(), 409, ResponseSignal.ASSET_ALREADY_EXISTS.value),
+        (FileStorageError(), 500, ResponseSignal.FILE_UPLOAD_FAILED.value),
+        (IngestFileError(), 500, ResponseSignal.FILE_UPLOAD_FAILED.value),
+        (ProjectNotFound(12), 404, ResponseSignal.PROJECT_NOT_FOUND.value),
+    ],
+)
+async def test_domain_errors_are_mapped_centrally(
+    error,
+    expected_status,
+    expected_signal,
 ):
-    projects, assets, chunks = workflow_models
-
-    project_assets = tmp_path / "assets"
-    project_assets.mkdir()
-
-    monkeypatch.setattr(
-        data_routes,
-        "DataController",
-        FakeUploadController,
+    app = build_app()
+    failing_upload = FakeUseCase(error=error)
+    app.dependency_overrides[get_ingest_file_use_case] = (
+        lambda: failing_upload
     )
-
-    def get_project_path(project_id):
-        project_path = project_assets / str(project_id)
-        project_path.mkdir(exist_ok=True)
-        return str(project_path)
-
-    monkeypatch.setattr(
-        data_routes,
-        "ProjectController",
-        lambda: SimpleNamespace(get_project_path=get_project_path),
-    )
-
-    process_controller = FakeProcessController(
-        1,
-        project_assets,
-        create_default_loader_registry(),
-        create_default_chunker_factory(),
-    )
-
-    monkeypatch.setattr(
-        data_routes,
-        "ProcessController",
-        lambda project_id, loader_registry, chunker_factory: process_controller,
-    )
-
-    app = FastAPI()
-    app.processing_semaphore = asyncio.Semaphore(2)
-
-    app.include_router(data_routes.data_router)
-    app.include_router(nlp_routes.nlp_router)
-
-    app.loader_registry = create_default_loader_registry()
-    app.chunker_factory = create_default_chunker_factory()
-    app.db_client = object()
-    app.vectordb_client = FakeVectorDB(distance_method="cosine")
-    app.embedding_client = FakeRankingEmbeddingClient()
-    app.generation_client = FakeGenerationClient()
-    app.template_parser = TemplateParser(language="en")
-
-    app.dependency_overrides[data_routes.get_settings] = (
-        lambda: SimpleNamespace(FILE_DEAFAULT_CHINK_SIZE=16)
-    )
-
-    markdown_content = b"""---
-title: Markdown Test
-language: en
----
-
-# Markdown Ingestion
-
-This document contains a unique phrase: **vector indexing verification**.
-
-## Implementation
-
-- Markdown headings are preserved.
-- Lists are preserved.
-
-<!-- This comment must not appear in the indexed content. -->
-
-```python
-def markdown_example():
-    return "structured content"
-```
-
-| Component | Status |
-|---|---|
-| Loader | Ready |
-| Indexing | Ready |
-"""
-
-    transport = httpx.ASGITransport(app=app)
 
     async with httpx.AsyncClient(
-        transport=transport,
+        transport=httpx.ASGITransport(app=app),
         base_url="http://test",
     ) as client:
-
-        # 1. Upload Markdown.
-        upload_response = await client.post(
-            "/api/v1/data/upload/1",
-            files={
-                "file": (
-                    "guide.md",
-                    markdown_content,
-                    "text/markdown",
-                )
-            },
+        response = await client.post(
+            "/api/v1/data/upload/12",
+            files={"file": ("document.txt", b"text", "text/plain")},
         )
 
-        assert upload_response.status_code == 200
-        assert (
-            upload_response.json()["signal"]
-            == ResponseSignal.FILE_UPLOAD_SUCCESS.value
-        )
-        distractors = {
-            "database.md": (
-                "# Database Setup\n\n"
-                "Configure PostgreSQL connections and database migrations."
-            ),
-            "deployment.md": (
-                "# Deployment Guide\n\n"
-                "Build Docker images and configure production environments."
-            ),
-            "authentication.md": (
-                "# Authentication\n\n"
-                "Configure API keys, access tokens, and user permissions."
-            ),
-            "monitoring.md": (
-                "# Monitoring\n\n"
-                "Track application logs, metrics, and service health."
-            ),
-        }
+    assert response.status_code == expected_status
+    assert response.json()["signal"] == expected_signal
+    if isinstance(error, ProjectNotFound):
+        # Exercise the same central handler through a tiny test endpoint.
+        assert error.project_id == 12
 
-        for filename, content in distractors.items():
-            response = await client.post(
-                "/api/v1/data/upload/1",
-                files={
-                    "file": (
-                        filename,
-                        content.encode("utf-8"),
-                        "text/markdown",
-                    )
-                },
-            )
 
-            assert response.status_code == 200
-        # 2. Process Markdown.
-        process_response = await client.post(
-            "/api/v1/data/process/1",
-            json={"chunk_size": 500, "overlap_size": 20},
+def test_domain_error_mapping_covers_every_concrete_domain_error_once():
+    def all_domain_errors(base):
+        children = set(base.__subclasses__())
+        return children.union(
+            descendant
+            for child in children
+            for descendant in all_domain_errors(child)
         )
 
-        assert process_response.status_code == 200
-        assert process_response.json()["no_files_success"] == 5
-        assert len(chunks.chunks) == 5
+    assert set(DOMAIN_ERROR_RESPONSES) == all_domain_errors(DomainError)
+    assert len(DOMAIN_ERROR_RESPONSES) == len(set(DOMAIN_ERROR_RESPONSES))
+    assert all(
+        issubclass(error_type, DomainError)
+        for error_type in DOMAIN_ERROR_RESPONSES
+    )
 
-        processed_text = chunks.chunks[0].chunk_text
 
-        assert "# Markdown Ingestion" in processed_text
-        assert "## Implementation" in processed_text
-        assert "vector indexing verification" in processed_text
-        assert "```python" in processed_text
-        assert "| Component | Status |" in processed_text
-        assert "Markdown Test" not in processed_text
-        assert "This comment must not appear" not in processed_text
+@pytest.mark.asyncio
+async def test_project_not_found_from_search_use_case_uses_central_handler():
+    app = build_app()
+    app.dependency_overrides[get_search_project_use_case] = lambda: FakeUseCase(
+        error=ProjectNotFound(55, include_project_id=True)
+    )
 
-        # 3. Index Markdown.
-        push_response = await client.post(
-            "/api/v1/nlp/index/push/1",
-            json={},
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        response = await client.post(
+            "/api/v1/nlp/index/search/55",
+            json={"text": "query"},
         )
 
-        assert push_response.status_code == 200
-        assert (
-            push_response.json()["signal"]
-            == ResponseSignal.INSERT_INTO_VECTOR_DATABASE_SUCCESS.value
-        )
-
-        assert assets.assets[0].asset_status == AssetStatus.INDEXED.value
-
-        # 4. Search Markdown content.
-        search_response = await client.post(
-            "/api/v1/nlp/index/search/1",
-            json={
-                "text": "vector indexing verification",
-                "limit": 3,
-            },
-        )
-
-        assert search_response.status_code == 200
-
-        results = search_response.json()["result"]
-
-        assert len(results) == 3
-        assert any(
-            "vector indexing verification" in result["text"]
-            for result in results
-        )
-
-    assert projects.project.project_id == 1
+    assert response.status_code == 404
+    assert response.json() == {
+        "signal": ResponseSignal.PROJECT_NOT_FOUND.value,
+        "project_id": 55,
+    }

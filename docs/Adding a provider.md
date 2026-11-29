@@ -21,15 +21,18 @@ If your LLM server speaks the OpenAI API (Ollama, vLLM, LM Studio, and others), 
 .env  ->  Settings (helpers/config.py)
                 |
                 v
-main.py lifespan --> LLMProviderFactory.create(GENERATION_BACKEND)   -> app.generation_client
-                 --> LLMProviderFactory.create(EMBEDDING_BACKEND)    -> app.embedding_client
-                 --> VectorDBProviderFactory.create(VECTORDB_BACKEND) -> app.vectordb_client
+main.py lifespan
+      |
+      v
+bootstrap/container.py --> LLMProviderFactory (generation + embedding clients)
+                       --> VectorDBProviderFactory (pgvector client)
+                       --> infrastructure adapters --> application use cases
                                     |
                                     v
-              NLPController uses the clients through the interfaces only
+                         api/deps.py provides use cases to routes
 ```
 
-Controllers never import a concrete provider. They only call interface methods, which is why a new provider needs no controller changes.
+Provider-specific implementations remain behind their interfaces. Application workflows consume provider clients through infrastructure adapters (for example, `LLMEmbedder` and `LLMAnswerGenerator`); the composition root wires those adapters once. Adding a provider therefore does not require route or use-case changes.
 
 ## Adding an LLM provider
 
@@ -79,7 +82,7 @@ class AcmeProvider(LLMInterface):
         self.generation_model_id = None
         self.embedding_model_id = None
         self.embedding_size = None
-        self.enum = AcmeEnum                      # controllers read provider.enum.SYSTEM.value
+        self.enum = AcmeEnum                      # legacy controller integrations may read provider.enum.SYSTEM.value
         self.client = ...                         # your SDK client
         self.logger = logging.getLogger(__name__)
 

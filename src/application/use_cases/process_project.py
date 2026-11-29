@@ -1,0 +1,180 @@
+import asyncio
+import logging
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from application.errors import ProjectNotFound
+from application.ports import (
+    AssetRepository,
+    ChunkRepository,
+    LoaderResolver,
+    ProjectRepository,
+)
+from application.use_cases.process_asset import (
+    ProcessAsset,
+    ProcessAssetCommand,
+)
+from models.enums import AssetStatus, AssetType
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ProcessProjectCommand:
+    project_id: int
+    chunker: str = "default"
+    chunk_size: int = 100
+    overlap_size: int = 20
+    do_reset: bool = False
+
+
+@dataclass(frozen=True)
+class ProcessedFile:
+    file_type: str
+    outcome: str
+    duration_seconds: float
+
+
+@dataclass(frozen=True)
+class ProcessProjectResult:
+    outcome: str
+    total_no_files: int
+    no_files_proceeds: int
+    no_files_success: int
+    no_records_added: int
+    file_results: list[ProcessedFile]
+
+
+class ProcessProject:
+    """Coordinates project-level selection and processing of uploaded assets."""
+
+    def __init__(
+        self,
+        project_repository: ProjectRepository,
+        asset_repository: AssetRepository,
+        chunk_repository: ChunkRepository,
+        process_asset: ProcessAsset,
+        loader_registry: LoaderResolver,
+        processing_semaphore: asyncio.Semaphore,
+    ):
+        self.project_repository = project_repository
+        self.asset_repository = asset_repository
+        self.chunk_repository = chunk_repository
+        self.process_asset = process_asset
+        self.loader_registry = loader_registry
+        self.processing_semaphore = processing_semaphore
+
+    async def execute(
+        self,
+        command: ProcessProjectCommand,
+    ) -> ProcessProjectResult:
+        if not await self.project_repository.exists(command.project_id):
+            raise ProjectNotFound(command.project_id)
+
+        assets = await self.asset_repository.get_project_assets(
+            project_id=command.project_id,
+            asset_type=AssetType.FILE.value,
+        )
+        total_files = len(assets)
+        if not assets:
+            return self._result("no_files", total_files, 0, 0, 0, [])
+
+        if command.do_reset:
+            for asset in assets:
+                await self.asset_repository.set_status(
+                    asset_id=asset.asset_id,
+                    status=AssetStatus.UPLOADED.value,
+                )
+            await self.chunk_repository.delete_project(command.project_id)
+            selected_assets = assets
+        else:
+            selected_assets = [
+                asset
+                for asset in assets
+                if asset.asset_status == AssetStatus.UPLOADED.value
+            ]
+
+        if not selected_assets:
+            return self._result(
+                "already_processed", total_files, 0, 0, 0, []
+            )
+
+        file_results: list[ProcessedFile] = []
+        chunks_added = 0
+        successful_files = 0
+        supported_extensions = self.loader_registry.supported_extensions()
+
+        for asset in selected_assets:
+            extension = Path(asset.asset_name).suffix.lower()
+            file_type = (
+                extension.lstrip(".")
+                if extension in supported_extensions
+                else "other"
+            )
+            started = time.perf_counter()
+            outcome = "failure"
+
+            try:
+                async with self.processing_semaphore:
+                    result = await self.process_asset.execute(
+                        ProcessAssetCommand(
+                            project_id=command.project_id,
+                            asset_id=asset.asset_id,
+                            asset_name=asset.asset_name,
+                            chunker=command.chunker,
+                            chunk_size=command.chunk_size,
+                            overlap_size=command.overlap_size,
+                        )
+                    )
+                if result.success:
+                    chunks_added += result.chunk_count
+                    successful_files += 1
+                    outcome = "success"
+                else:
+                    logger.warning(
+                        "Asset %s in project %s produced no persisted chunks",
+                        asset.asset_id,
+                        command.project_id,
+                    )
+            except Exception:
+                logger.exception(
+                    "Failed to process asset %s in project %s",
+                    asset.asset_id,
+                    command.project_id,
+                )
+            finally:
+                file_results.append(
+                    ProcessedFile(
+                        file_type=file_type,
+                        outcome=outcome,
+                        duration_seconds=time.perf_counter() - started,
+                    )
+                )
+
+        return self._result(
+            "processed",
+            total_files,
+            len(selected_assets),
+            successful_files,
+            chunks_added,
+            file_results,
+        )
+
+    @staticmethod
+    def _result(
+        outcome: str,
+        total_files: int,
+        files_processed: int,
+        files_success: int,
+        chunks_added: int,
+        file_results: list[ProcessedFile],
+    ) -> ProcessProjectResult:
+        return ProcessProjectResult(
+            outcome=outcome,
+            total_no_files=total_files,
+            no_files_proceeds=files_processed,
+            no_files_success=files_success,
+            no_records_added=chunks_added,
+            file_results=file_results,
+        )

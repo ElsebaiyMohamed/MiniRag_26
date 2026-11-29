@@ -1,11 +1,9 @@
-name: Auto Close Issues on Dev Merge
+name: Auto Close Issues on Stable Merge
 
 on:
   pull_request:
-    types: [closed]
-    branches:
-      - master
-      - 'release/**'
+    types: [ closed ]
+    branches: [ master, main, dev, "release/**" ]
 
   workflow_dispatch:
     inputs:

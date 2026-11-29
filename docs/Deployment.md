@@ -2,7 +2,7 @@
 
 The Docker Compose stack is set up for easy local use. Before you expose it to other people or the internet, work through this checklist.
 
-> **There is no authentication.** Any client that can reach the API can upload files, read indexed content, and spend your LLM provider credits. Do not expose the API publicly as-is. Put it behind a gateway, a VPN, or at minimum the Nginx basic auth shown below.
+> **Authentication is opt-in in this release.** It is disabled by default for backward compatibility, and the API logs a warning while disabled. Enable built-in API-key authentication before exposing the service. Network isolation, TLS, and secret management are still required.
 
 ## Checklist
 
@@ -34,7 +34,7 @@ A published database port combined with a weak password is the most common way a
 
 ## Secrets
 
-- Real env files (`docker/envv/.env.*`, `src/.env.app`) and both `alembic.ini` files are git-ignored. Keep it that way, and never commit them.
+- Real env files (`docker/envv/.env.*`, `src/.env.app`) and the local `src/models/db_schemas/minirag26/alembic.ini` are git-ignored. Keep them that way and never commit them. The Docker image uses the tracked `docker/minirag/alembic.example.ini`; no host-side Docker Alembic INI file is needed.
 - Replace every placeholder password: Postgres, Grafana (`GF_SECURITY_ADMIN_PASSWORD`), and the postgres-exporter credentials.
 - Use one database password in all four places listed in [Configuration](Configuration.md#database-credentials-must-match-everywhere).
 - Treat `COHERE_API_KEY` and `OPENAI_API_KEY` as money. Restrict them in the provider's dashboard where possible, and rotate them if they leak.
@@ -102,23 +102,29 @@ Add `"443:443"` to the `nginx` ports and mount the certificates as a volume.
 
 ## Authentication
 
-The API has no built-in auth yet (it is on the roadmap). Until it does, enforce access outside the app. The simplest option is HTTP basic auth in Nginx:
+Built-in API-key authentication is disabled by default. Enable it in `src/.env.app` or `docker/envv/.env.app`:
+
+```ini
+AUTH_ENABLED=true
+API_KEYS="<sha256-hash-1>,<sha256-hash-2>"
+AUTH_HEADER="X-API-Key"
+AUTH_PROTECT_DOCS=true
+METRICS_TOKEN="<separate-prometheus-token>"
+```
+
+From the repository root, generate an API key and its SHA-256 hash:
 
 ```bash
-# create the password file (htpasswd comes from apache2-utils)
-htpasswd -c docker/nginx/.htpasswd myuser
+python -m src.tools.make_api_key
 ```
 
-```nginx
-location / {
-    auth_basic "MiniRag_26";
-    auth_basic_user_file /etc/nginx/.htpasswd;
-    proxy_pass http://fastapi:8000;
-    # ... proxy headers as above
-}
-```
+Give the printed key to the client and put only its hash in `API_KEYS`. Clients can send it using `X-API-Key` (or the configured `AUTH_HEADER`) or `Authorization: Bearer <key>`. Every base, data, and NLP route is protected; `/health` remains public. `/metrics` accepts an API key or the separate `METRICS_TOKEN`. Set `AUTH_PROTECT_DOCS=false` only if you intentionally want `/docs`, `/redoc`, and `/openapi.json` to remain public.
 
-Mount the file into the container, and add `docker/nginx/.htpasswd` to `.gitignore`. For anything beyond a small trusted group, use an API gateway or an identity-aware proxy instead.
+For rotation, add the new hash alongside the old one, deploy, move clients and Prometheus to the new credentials, then remove the old hash. The server logs the matching key index (for example, `key#2`) and never logs key material or hashes.
+
+Authentication does not replace network controls. Keep the API behind TLS and a trusted reverse proxy, and do not publish the FastAPI container port in production. For Prometheus credentials, see [Monitoring](Monitoring.md#scraping-when-api-authentication-is-enabled).
+
+You can add Nginx basic authentication as an additional access-control layer if required.
 
 ## Workers
 
@@ -160,11 +166,23 @@ cd docker
 docker compose up -d --build
 ```
 
+### Database migrations in Docker
+
+The Docker image uses the canonical Alembic configuration template:
+
+`src/models/db_schemas/minirag26/alembic.ini.example`
+
+During image construction, the template is copied into the runtime image as `alembic.ini`.
+
+Alembic resolves the database connection using the application's environment settings. Under Docker Compose, the database host is `pgvector`, which is the PostgreSQL service name.
+
+This keeps the migration configuration consistent between local development and Docker deployments without maintaining separate Alembic templates.
+
 Read `Changelog.md` first. If a release changes the embedding setup, re-index your projects with `"do_reset": 1`.
 
 ## Monitoring access
 
-Prometheus has no authentication, and Grafana is protected only by its login. Keep both on a private network, or serve Grafana through Nginx with TLS. The `/metrics` endpoint of the API is public through Nginx unless you restrict it, so consider blocking it at Nginx and letting Prometheus scrape `fastapi:8000` directly over the internal network:
+Prometheus has no authentication, and Grafana is protected only by its login. Keep both on a private network, or serve Grafana through Nginx with TLS. When Prometheus scrapes the API directly over the internal Docker network, configure its dedicated scrape credential as described in [Monitoring](Monitoring.md#scraping-when-api-authentication-is-enabled). To prevent external clients from reaching metrics through the public Nginx proxy, add:
 
 ```nginx
 location = /metrics {
