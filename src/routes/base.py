@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends
 
 from api.auth import require_api_key
-
+from api.deps import get_available_formats_use_case
+from application.use_cases.get_available_formats import GetAvailableFormats
 from __version__ import __version__
 from helpers import Settings, get_settings
 
@@ -21,4 +22,24 @@ async def read_root(app_settings: Settings = Depends(get_settings)):
 async def read_version():
     return {
         "version": __version__,
+    }
+
+@base_router.get("/formats")
+async def read_formats(
+    use_case: GetAvailableFormats = Depends(
+        get_available_formats_use_case
+    ),
+):
+    result = use_case.execute()
+
+    return {
+        "supported": result.supported,
+        "disabled": [
+            {
+                "extension": item.extension,
+                "reason": item.reason,
+            }
+            for item in result.disabled
+        ],
+        "not_implemented": result.not_implemented,
     }

@@ -3,6 +3,7 @@ from fastapi import Depends, Request
 from application.use_cases.answer_question import AnswerQuestion
 from application.use_cases.index_project import IndexProject
 from application.use_cases.ingest_file import IngestFile
+from application.use_cases.get_available_formats import GetAvailableFormats
 from application.use_cases.process_project import ProcessProject
 from application.use_cases.search_project import SearchProject
 from bootstrap.container import Container
@@ -11,6 +12,10 @@ from bootstrap.container import Container
 def get_container(request: Request) -> Container:
     return request.state.container
 
+def get_available_formats_use_case(
+    container: Container = Depends(get_container),
+) -> GetAvailableFormats:
+    return container.get_available_formats
 
 def get_ingest_file_use_case(
     container: Container = Depends(get_container),

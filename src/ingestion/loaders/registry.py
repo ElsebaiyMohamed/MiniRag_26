@@ -7,6 +7,7 @@ from .base import DocumentLoader
 class LoaderRegistry:
     def __init__(self):
         self._loaders: dict[str, DocumentLoader] = {}
+        self._disabled_extensions: dict[str, str] = {}
 
     def register(self, loader: DocumentLoader) -> None:
         for extension in loader.extensions:
@@ -24,6 +25,29 @@ class LoaderRegistry:
                 )
 
             self._loaders[normalized_extension] = loader
+
+    def mark_disabled(self, extension: str, reason: str) -> None:
+        normalized_extension = extension.lower()
+
+        if not normalized_extension.startswith("."):
+            raise ValueError(
+                f"Loader extensions must start with '.': {extension}"
+            )
+
+        if normalized_extension in self._loaders:
+            raise ValueError(
+                f"Cannot disable a registered extension: {normalized_extension}"
+            )
+
+        if normalized_extension in self._disabled_extensions:
+            raise ValueError(
+                f"Extension is already marked disabled: {normalized_extension}"
+            )
+
+        self._disabled_extensions[normalized_extension] = reason
+
+    def disabled_extensions(self) -> dict[str, str]:
+        return dict(self._disabled_extensions)
 
     def for_path(self, path: Path) -> DocumentLoader:
         extension = path.suffix.lower()
