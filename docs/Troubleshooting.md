@@ -140,6 +140,21 @@ The stack publishes these host ports: `80` (Nginx), `8000` (API), `5432` (Postgr
 
 ## Uploading and processing
 
+### An optional document format is not listed by `GET /formats`
+
+**Cause:** the format's optional dependency is not installed, or its loader is not implemented or registered.
+
+**Fix:**
+
+1. Check `GET /formats` to determine whether the format is disabled or not implemented.
+2. If it is disabled, rebuild the application image with the corresponding extra. For example:
+
+```bash
+EXTRAS=pdf docker compose build fastapi
+docker compose up -d fastapi
+```
+3. If the format is not implemented, installing its dependency will not enable it. A loader implementation is required.
+
 ### Upload returns `file type not supported`
 
 **Cause:** the filename extension has no registered loader, the MIME type does not match the selected loader, or the

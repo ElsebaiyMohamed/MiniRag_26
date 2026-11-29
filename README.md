@@ -31,12 +31,15 @@ It is now being developed beyond the course: new file formats, advanced chunking
 
 **Available today**
 
-- **Document ingestion:** upload `.txt`, `.pdf`, `.md`, and `.markdown` files (max 10 MB, configurable).
-  - TXT files are read directly using Python's standard library with UTF-8 encoding.
-  - PDFs are processed directly with PyMuPDF, extracting text page by page.
-  - Markdown files are loaded as a single document, preserving headings, lists, tables, and code blocks.
+- **Document ingestion:** upload `.txt`, `.md`, `.markdown`, and `.pdf` files.
+  - TXT and Markdown support is always available.
+  - PDF support requires the optional `pdf` dependency extra.
+  - TXT files use Python's standard library with UTF-8 encoding.
+  - PDFs are processed with PyMuPDF, extracting text page by page.
+  - Markdown files preserve headings, lists, tables, and code blocks.
   - Markdown YAML front matter and HTML comments are removed during loading.
-  - No external document-loading framework is required.
+  - Optional format dependencies are installed through format-specific extras.
+  - `GET /formats` reports supported, disabled, and not-yet-implemented formats.
 - **Project-based isolation:** each `project_id` has its own files, chunks and vector collection.
 - **Chunking:** a strategy-based interface with a registered `default` newline-based chunker and configurable chunk size.
 - **Project indexing:** paginated chunk retrieval, batched embedding generation, and pgvector insertion through an application-level use case.
@@ -242,7 +245,6 @@ flowchart TB
     container -.-> llm_interface
     container -.-> embedding
     container -.-> vector_interface
-
 ```
 
 ### Ingestion flow
@@ -329,14 +331,14 @@ sequenceDiagram
         PU ->> CF: get_chunker(name)
         CF -->> PU: Configured chunker
 
-        Note over PU,CH: Chunking runs in a worker thread
+        Note over PU, CH: Chunking runs in a worker thread
         PU ->> CH: chunk(documents, chunk_size, chunk_overlap)
         CH -->> PU: Generated chunks
 
         PU ->> RR: persist(asset_id, chunks)
         RR ->> DB: Insert chunks and update asset status
 
-        Note over RR,DB: Single database transaction
+        Note over RR, DB: Single database transaction
 
         DB -->> RR: Commit or rollback
         RR -->> PU: Persisted chunk count
@@ -553,12 +555,12 @@ cp envv/.env.example.grafana              envv/.env.grafana
 
 **3. Edit them.** Keep the PostgreSQL credentials consistent between the database, application, and exporter:
 
-| File | Set |
-|---|---|
-| `envv/.env.postgres` | `POSTGRES_USER=postgres`, `POSTGRES_PASSWORD=<password>`, `POSTGRES_DB=minirag26` |
-| `envv/.env.postgresexporter` | `DATA_SOURCE_USER=postgres`, `DATA_SOURCE_PASS=<password>` |
-| `envv/.env.app` | `POSTGRES_USERNAME=postgres`, `POSTGRES_PASSWORD=<password>`, `POSTGRES_HOST=pgvector`, `POSTGRES_PORT=5432`, `POSTGRES_MAIN_DATABASE=minirag26`, plus your LLM settings (see [Configuration](#configuration)) |
-| `envv/.env.grafana` | Change the admin password |
+| File                         | Set                                                                                                                                                                                                            |
+|------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `envv/.env.postgres`         | `POSTGRES_USER=postgres`, `POSTGRES_PASSWORD=<password>`, `POSTGRES_DB=minirag26`                                                                                                                              |
+| `envv/.env.postgresexporter` | `DATA_SOURCE_USER=postgres`, `DATA_SOURCE_PASS=<password>`                                                                                                                                                     |
+| `envv/.env.app`              | `POSTGRES_USERNAME=postgres`, `POSTGRES_PASSWORD=<password>`, `POSTGRES_HOST=pgvector`, `POSTGRES_PORT=5432`, `POSTGRES_MAIN_DATABASE=minirag26`, plus your LLM settings (see [Configuration](#configuration)) |
+| `envv/.env.grafana`          | Change the admin password                                                                                                                                                                                      |
 
 **4. Start the stack**
 
@@ -568,26 +570,61 @@ docker compose up -d --build
 
 Database migrations run automatically when the `fastapi` container starts. Alembic uses the PostgreSQL settings from `envv/.env.app`; the Docker image copies the tracked `minirag/alembic.example.ini` into the image, so no host-side Alembic INI file is needed.
 
+### Optional document format dependencies
+
+The default Docker image includes PDF support (`EXTRAS=pdf`).
+
+You can select additional dependency groups during the build:
+
+```bash
+# Default: PDF support
+docker compose up -d --build
+
+# All optional dependencies
+EXTRAS=all docker compose up -d --build
+
+# Only DOCX and XLSX dependencies
+EXTRAS=docx,xlsx docker compose up -d --build
+
+# Slim image: TXT and Markdown only
+EXTRAS="" docker compose build fastapi
+```
+**Available extras**: `pdf`, `docx`, `xlsx`, epub, and `all`.
+
+Use `GET /formats` to check which formats are actually supported by the running application. Installing a dependency does not make an unimplemented loader available.
+
+
 **5. Check it**
 
 ```bash
 curl http://localhost:8000/
 ```
 
-| Service | URL |
-|---|---|
-| API (direct) | http://localhost:8000 |
-| API (via Nginx) | http://localhost |
+| Service              | URL                        |
+|----------------------|----------------------------|
+| API (direct)         | http://localhost:8000      |
+| API (via Nginx)      | http://localhost           |
 | Interactive API docs | http://localhost:8000/docs |
-| Grafana | http://localhost:3000 |
-| Prometheus | http://localhost:9090 |
+| Grafana              | http://localhost:3000      |
+| Prometheus           | http://localhost:9090      |
 
 ## Local development (uv)
 
 **1. Install dependencies** (from the repository root)
 
 ```bash
+# Base installation: TXT and Markdown
 uv sync
+```
+
+```bash
+# Include PDF support
+uv sync --extra pdf
+```
+
+```bash
+# Include all optional dependency groups
+uv sync --extra all
 ```
 
 **2. Create the app config from the example**

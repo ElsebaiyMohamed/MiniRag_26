@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Add optional dependency extras for PDF, DOCX, XLSX, and EPUB formats, with an explicit `all` dependency group (`#76`).
+- Add `GET /formats` to report supported, disabled, and not-yet-implemented document formats (`#76`).
+
+### Changed
+
+- Make optional document-format dependencies independently installable to keep the default installation slim (`#76`).
+- Update Docker builds to select optional format dependencies through the `EXTRAS` build argument (`#76`).
+- Update README, Docker, API, and troubleshooting documentation for optional format dependencies and format discovery (`#76`).
+
+
 ## [1.4.0] - 2026-11-29
 
 ### Security
