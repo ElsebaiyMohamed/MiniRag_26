@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from api.deps import (
     get_answer_question_use_case,
+    get_available_formats_use_case,
     get_index_project_use_case,
     get_ingest_file_use_case,
     get_process_project_use_case,
@@ -27,6 +28,10 @@ from application.ports import (
     RetrievedChunk,
 )
 from application.use_cases.answer_question import AnswerQuestionResult
+from application.use_cases.get_available_formats import (
+    AvailableFormatsResult,
+    DisabledFormat,
+)
 from application.use_cases.index_project import IndexProjectResult
 from application.use_cases.ingest_file import IngestFileResult
 from application.use_cases.process_project import (
@@ -36,6 +41,7 @@ from application.use_cases.process_project import (
 from application.use_cases.search_project import SearchProjectResult
 from helpers import get_settings
 from models.enums import ResponseSignal
+from routes import base
 from routes.data import data_router
 from routes.nlp import nlp_router
 
@@ -74,6 +80,7 @@ def build_app():
         AUTH_HEADER="X-API-Key",
         METRICS_TOKEN=None,
     )
+    app.include_router(base.base_router)
     app.include_router(data_router)
     app.include_router(nlp_router)
     return app
@@ -228,6 +235,44 @@ async def test_domain_errors_are_mapped_centrally(
         # Exercise the same central handler through a tiny test endpoint.
         assert error.project_id == 12
 
+@pytest.mark.asyncio
+async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_formats():
+    app = build_app()
+
+    class FakeFormatsUseCase:
+        def execute(self):
+            return AvailableFormatsResult(
+                supported=[".markdown", ".md", ".txt"],
+                disabled=[
+                    DisabledFormat(
+                        extension=".pdf",
+                        reason="Missing optional dependency: pymupdf",
+                    )
+                ],
+                not_implemented=[".csv", ".docx", ".epub", ".xlsx"],
+            )
+
+    app.dependency_overrides[get_available_formats_use_case] = (
+        FakeFormatsUseCase
+    )
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/formats")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "supported": [".markdown", ".md", ".txt"],
+        "disabled": [
+            {
+                "extension": ".pdf",
+                "reason": "Missing optional dependency: pymupdf",
+            }
+        ],
+        "not_implemented": [".csv", ".docx", ".epub", ".xlsx"],
+    }
 
 def test_domain_error_mapping_covers_every_concrete_domain_error_once():
     def all_domain_errors(base):

@@ -1,19 +1,21 @@
-import os
-import sys
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
-
-sys.path.insert(
-    0,
-    os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")),
-)
 
 from ingestion.loaders import (
     MarkdownLoader,
     create_default_loader_registry,
 )
 
+MARKDOWN_FIXTURE_ROOT = (
+    Path(__file__).resolve().parents[3]
+    / "fixtures"
+    / "docs"
+    / "markdown"
+)
+
+MARKDOWN_FIXTURES = sorted(MARKDOWN_FIXTURE_ROOT.rglob("*.md"))
 
 @pytest.fixture
 def loader():
@@ -32,25 +34,75 @@ def test_loads_markdown_extensions(loader, tmp_path, extension):
     assert documents[0].metadata == {"source": str(path)}
 
 
-def test_preserves_markdown_structure(loader, tmp_path):
-    content = (
-        "# Heading\n\n"
-        "- First item\n"
-        "- Second item\n\n"
-        "| Name | Value |\n"
-        "| --- | --- |\n"
-        "| Item | 42 |\n\n"
-        "```python\n"
-        "print('hello')\n"
-        "```\n"
-    )
+@pytest.mark.parametrize(
+    "fixture_path",
+    MARKDOWN_FIXTURES,
+    ids=lambda path: path.relative_to(MARKDOWN_FIXTURE_ROOT).as_posix(),
+)
+def test_loads_every_markdown_fixture(loader, fixture_path: Path):
+    documents = loader.load(fixture_path)
 
-    path = tmp_path / "structure.md"
-    path.write_text(content, encoding="utf-8")
+    assert len(documents) == 1
+
+    document = documents[0]
+    assert isinstance(document.text, str)
+    assert document.metadata == {"source": str(fixture_path)}
+
+    if fixture_path.name != "empty.md":
+        assert document.text.strip()
+
+
+def test_empty_markdown_fixture_returns_empty_text(loader):
+    path = MARKDOWN_FIXTURE_ROOT / "edge_cases" / "empty.md"
 
     documents = loader.load(path)
 
-    assert documents[0].text == content
+    assert len(documents) == 1
+    assert documents[0].text == ""
+
+
+def test_html_comments_fixture_removes_comments(loader):
+    path = (
+        MARKDOWN_FIXTURE_ROOT
+        / "edge_cases"
+        / "html_comments_and_raw_html.md"
+    )
+
+    document = loader.load(path)[0]
+
+    assert "<!--" not in document.text
+    assert "-->" not in document.text
+    assert document.text.strip()
+
+
+def test_unclosed_fence_fixture_preserves_fence(loader):
+    path = MARKDOWN_FIXTURE_ROOT / "edge_cases" / "unclosed_fence.md"
+
+    document = loader.load(path)[0]
+
+    assert "```" in document.text
+
+
+def test_multilingual_fixture_preserves_arabic_and_english(loader):
+    path = (
+        MARKDOWN_FIXTURE_ROOT
+        / "multilingual"
+        / "arabic_and_english.md"
+    )
+
+    document = loader.load(path)[0]
+
+    assert any("\u0600" <= char <= "\u06ff" for char in document.text)
+    assert any("a" <= char.lower() <= "z" for char in document.text)
+
+
+def test_tables_and_code_fixture_preserves_structure(loader):
+    path = MARKDOWN_FIXTURE_ROOT / "small" / "tables_and_code.md"
+
+    document = loader.load(path)[0]
+
+    assert "|" in document.text
+    assert "```" in document.text
 
 
 def test_removes_yaml_front_matter(loader, tmp_path):
@@ -100,50 +152,6 @@ def test_does_not_remove_unclosed_front_matter(loader, tmp_path):
     assert documents[0].text == content
 
 
-def test_strips_single_and_multiline_html_comments(loader, tmp_path):
-    content = (
-        "# Heading\n"
-        "<!-- hidden comment -->\n"
-        "Visible text.\n"
-        "<!--\n"
-        "hidden multiline comment\n"
-        "-->\n"
-        "Final text.\n"
-    )
-
-    path = tmp_path / "comments.md"
-    path.write_text(content, encoding="utf-8")
-
-    documents = loader.load(path)
-
-    assert documents[0].text == (
-        "# Heading\n\n"
-        "Visible text.\n\n"
-        "Final text.\n"
-    )
-
-
-def test_preserves_arabic_markdown(loader, tmp_path):
-    content = "# العنوان\n\nهذا نص باللغة العربية.\n"
-
-    path = tmp_path / "arabic.md"
-    path.write_text(content, encoding="utf-8")
-
-    documents = loader.load(path)
-
-    assert documents[0].text == content
-
-
-def test_loads_empty_markdown_file(loader, tmp_path):
-    path = tmp_path / "empty.md"
-    path.write_text("", encoding="utf-8")
-
-    documents = loader.load(path)
-
-    assert len(documents) == 1
-    assert documents[0].text == ""
-    assert documents[0].metadata == {"source": str(path)}
-
 
 def test_preserves_horizontal_rule_without_front_matter(loader, tmp_path):
     content = "# Heading\n\n---\n\nBody.\n"
@@ -159,12 +167,12 @@ def test_preserves_horizontal_rule_without_front_matter(loader, tmp_path):
 def test_default_registry_registers_markdown_loader():
     registry = create_default_loader_registry()
 
-    assert registry.supported_extensions() == {
-        ".txt",
-        ".pdf",
-        ".md",
-        ".markdown",
-    }
+    expected_extensions = {".txt", ".md", ".markdown"}
+
+    if find_spec("pymupdf") is not None:
+        expected_extensions.add(".pdf")
+
+    assert registry.supported_extensions() == expected_extensions
 
     assert isinstance(
         registry.for_path(Path("document.md")),

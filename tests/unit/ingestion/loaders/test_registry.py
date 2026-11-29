@@ -1,3 +1,4 @@
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -62,23 +63,32 @@ def test_unknown_extension_raises_unsupported_file_type():
         registry.for_path(Path("document.csv"))
 
 
-def test_supported_extensions():
+def test_default_registry_reports_supported_and_disabled_extensions():
     registry = create_default_loader_registry()
 
-    assert registry.supported_extensions() == {
-        ".txt",
-        ".pdf",
-        ".md",
-        ".markdown",
-    }
+    expected_supported = {".txt", ".md", ".markdown"}
+
+    if find_spec("pymupdf") is not None:
+        expected_supported.add(".pdf")
+        assert registry.disabled_extensions() == {}
+    else:
+        assert registry.disabled_extensions() == {
+            ".pdf": "Missing optional dependency: pymupdf"
+        }
+
+    assert registry.supported_extensions() == expected_supported
 
 
 def test_supported_mime_types():
     registry = create_default_loader_registry()
 
-    assert registry.supported_mime_types() == {
+    expected_mime_types = {
         "text/plain",
-        "application/pdf",
         "text/markdown",
         "text/x-markdown",
     }
+
+    if find_spec("pymupdf") is not None:
+        expected_mime_types.add("application/pdf")
+
+    assert registry.supported_mime_types() == expected_mime_types
