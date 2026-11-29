@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-29
+
+### Security
+
+- Add opt-in API-key authentication with SHA-256 key hashes, router-level enforcement, a public health endpoint, protected metrics, dedicated Prometheus credentials, and a key-generation utility (`#70`).
+
+
 ### Removed
 
 - Remove obsolete `AssetIndexRepository` / `SqlAlchemyAssetIndexRepository` duplication and the previous API workflow tests that depended on mutating app attributes or patching route-level adapter construction (`#66`).
@@ -15,7 +22,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Add opt-in API-key authentication with SHA-256 key hashes, router-level enforcement, a public health endpoint, protected metrics, dedicated Prometheus credentials, and a key-generation utility (`#70`).
 - Add a forward Alembic migration to install pgvector in the shared `public` schema, plus integration checks for migration/model drift and downgrade-to-base/upgrade-to-head round trips (`#69`).
 - Add a session-scoped, migration-built PostgreSQL test schema with per-test table truncation instead of `metadata.create_all()` (`#69`).
 - Add `ProcessProject` to own project-level processing selection, reset behavior, concurrency, and per-file result aggregation (`#66`).
@@ -76,6 +82,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Maintain indexing status independently per asset. If indexing fails for an asset, remove that asset's vectors and leave its status as `CHUNKED`, allowing other assets to continue.
 - Support reset and reindex operations for `CHUNKED` and `INDEXED` assets while preserving the existing indexing response structure and status signals.
 - Update README, API, and development documentation to describe the project-indexing use case, its adapters, reset behavior, and test coverage.
+
+### Upgrade notes
+
+- Back up the PostgreSQL database before upgrading.
+- Check for duplicate assets before applying migrations. If duplicates exist, use `tools/dedupe_assets.py` to consolidate them before proceeding.
+- Deploy v1.4.0 and run `alembic upgrade head`.
+- Re-index every project with `do_reset=1`. This is required because vector tables no longer have a foreign key to chunks, and existing vector records may lack the metadata required by the new deletion behavior.
+- Run the vector garbage-collection tool for each project using the documented command.
+- API-key authentication is disabled by default in v1.4.0. Before exposing the service, configure `AUTH_ENABLED=true` and the required `API_KEYS` hashes. Authentication becomes enabled by default in v2.0.0.
 
 
 ## [1.3.0]  - 2026-11-23
