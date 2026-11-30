@@ -105,6 +105,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare Docker environment
+        run: |
+          cp src/models/db_schemas/minirag26/alembic.ini.example src/models/db_schemas/minirag26/alembic.ini
+
       - name: Build Docker image
         run: |
           docker build \
