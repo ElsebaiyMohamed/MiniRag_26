@@ -9,6 +9,8 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
+ARG EXTRAS="pdf"
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     gcc \
@@ -33,7 +35,15 @@ COPY uv.lock pyproject.toml ./
 COPY README.md ./
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-install-project
+    if [ -z "${EXTRAS}" ]; then \
+        uv sync --frozen --no-dev --no-install-project; \
+    else \
+        set --; \
+        for extra in $(printf '%s' "${EXTRAS}" | tr ',' ' '); do \
+            set -- "$@" --extra "$extra"; \
+        done; \
+        uv sync --frozen --no-dev --no-install-project "$@"; \
+    fi
 
 COPY src/ .
 

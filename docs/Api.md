@@ -106,6 +106,7 @@ Normal processing handles only `UPLOADED` assets; normal indexing handles only `
 | `GET`  | `/`                                     | App name, version, description                 |
 | `GET`  | `/version`                              | version                                        |
 | `GET`  | `/metrics`                              | Prometheus metrics (not in the OpenAPI schema) |
+| `GET`  | `/formats` | Available, disabled, and not-yet-implemented document formats |
 | `POST` | `/api/v1/data/upload/{project_id}`      | Upload a file                                  |
 | `POST` | `/api/v1/data/process/{project_id}`     | Chunk the project's files                      |
 | `POST` | `/api/v1/nlp/index/push/{project_id}` | Paginated project indexing: embed chunks and store vectors |
@@ -141,6 +142,30 @@ Returns the canonical application version declared in `pyproject.toml`.
 }
 ```
 
+## `GET /formats`
+
+Returns the document formats available in the running application.
+
+The response distinguishes:
+
+- `supported`: formats with registered loaders.
+- `disabled`: formats whose optional dependencies are unavailable.
+- `not_implemented`: formats that do not yet have a loader implementation.
+
+```bash
+curl http://localhost:8000/formats
+```
+
+**200**
+
+```json
+{
+  "supported": ['txt', ],
+  "disabled": {'pdf': 'pymupdf not installed'},
+  "not_implemented": ['docs', ]
+}
+```
+
 ---
 
 ## `POST /api/v1/data/upload/{project_id}`
@@ -148,6 +173,9 @@ Returns the canonical application version declared in `pyproject.toml`.
 Uploads one file as `multipart/form-data` with the field name `file`. The filename extension and MIME type must match a
 registered document loader, the MIME type must also be allowed by `FILE_ALLOWED_EXTENTIONS`, and the file must stay within
 `FILE_MAX_SIZE_IN_MB`. See [Configuration](Configuration.md).
+
+The accepted formats depend on the installed optional dependencies. TXT and Markdown are always available. PDF requires the `pdf` extra. Use `GET /formats` to inspect the formats registered by the running application.
+
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/data/upload/1 \

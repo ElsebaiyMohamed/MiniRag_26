@@ -57,6 +57,31 @@ To remove this Compose project's containers and persistent data (irreversible):
 docker compose down --volumes --remove-orphans
 ```
 
+### Optional document format dependencies
+
+The FastAPI image includes PDF support by default.
+
+Set `EXTRAS` when building the image to select optional format dependencies:
+
+```bash
+# Default: PDF
+docker compose build fastapi
+
+# All optional dependencies
+EXTRAS=all docker compose build fastapi
+
+# Selected extras
+EXTRAS=docx,xlsx docker compose build fastapi
+
+# Slim image without optional format dependencies
+EXTRAS="" docker compose build fastapi
+```
+
+**Available extras**: `pdf`, `docx`, `xlsx`, epub, and `all`.
+
+Use `GET /formats` to check which formats are actually supported by the running application. Installing a dependency does not make an unimplemented loader available.
+
+
 ### 3. Access the services
 
 - FastAPI Application: http://localhost:8000

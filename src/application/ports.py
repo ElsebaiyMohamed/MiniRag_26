@@ -38,6 +38,10 @@ class LoaderResolver(Protocol):
     def supported_extensions(self) -> set[str]:
         ...
 
+    def disabled_extensions(self) -> dict[str, str]:
+        """Returns implemented extensions unavailable due to missing dependencies."""
+        ...
+
 
 class FileStorage(Protocol):
     """Stores uploaded files and returns their stored filename."""

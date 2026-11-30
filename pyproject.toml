@@ -8,20 +8,47 @@ dependencies = [
     "aiofiles>=25.1.0",
     "alembic>=1.20.0",
     "asyncpg>=0.31.0",
-    "charset-normalizer>=3.5.2",
-    "cohere>=7.1.1",
-    "fastapi>=0.141.1",
-    "openai>=3.19.0",
+    "cohere>=7.3.2",
+    "charset-normalizer>=3.5.3",
+    "fastapi>=0.165.0",
+    "openai>=3.60.0",
     "prometheus-client>=0.26.0",
-    "psycopg>=3.3.8",
+    "psycopg>=3.3.9",
     "psycopg2>=2.9.13",
-    "pydantic>=2.14.3",
-    "pydantic-settings>=2.15.0",
-    "pymupdf>=1.28.2",
-    "python-multipart>=0.0.32",
-    "sqlalchemy[asyncio]>=2.0.53",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "python-multipart>=0.0.34",
+    "sqlalchemy[asyncio]>=2.1.9",
     "starlette>=1.6.0",
-    "uvicorn>=0.53.0",
+    "uvicorn>=0.55.0",
+]
+
+[project.optional-dependencies]
+pdf = [
+    "pymupdf>=1.28.2",
+]
+
+docx = [
+    "python-docx>=1.2.0",
+]
+
+xlsx = [
+    "openpyxl>=3.1.5",
+]
+
+epub = [
+    "ebooklib>=0.19",
+    "beautifulsoup4>=4.14.3",
+    "lxml>=6.0.2",
+]
+
+all = [
+    "pymupdf>=1.28.2",
+    "python-docx>=1.2.0",
+    "openpyxl>=3.1.5",
+    "ebooklib>=0.19",
+    "beautifulsoup4>=4.14.3",
+    "lxml>=6.0.2",
 ]
 
 [dependency-groups]
