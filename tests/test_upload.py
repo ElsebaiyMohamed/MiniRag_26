@@ -41,11 +41,17 @@ def _make_upload_file(filename, content_type, size):
 # validate()  -> content_type, then extension, then size
 # ------------------------------------------------------------------- #
 @pytest.mark.asyncio
-async def test_validate_accepts_allowed_pdf(controller):
+async def test_validate_respects_pdf_extra_availability(controller):
     file = _make_upload_file("doc.pdf", "application/pdf", size=1024)
+
     is_valid, signal = await controller.validate(file)
-    assert is_valid is True
-    assert signal == ResponseSignal.FILE_VALIDATED_SUCCESS.value
+
+    if ".pdf" in controller.loader_registry.supported_extensions():
+        assert is_valid is True
+        assert signal == ResponseSignal.FILE_VALIDATED_SUCCESS.value
+    else:
+        assert is_valid is False
+        assert signal == ResponseSignal.FILE_TYPE_NOT_SUPPORTED.value
 
 
 @pytest.mark.asyncio
@@ -96,8 +102,10 @@ async def test_validate_rejects_disallowed_extension(controller):
 async def test_validate_rejects_oversized_file(controller):
     # FILE_MAX_SIZE_IN_MB=10 -> max bytes = 10 * 1048576
     too_big = (10 * 1048576) + 1
-    file = _make_upload_file("doc.pdf", "application/pdf", size=too_big)
+    file = _make_upload_file("notes.txt", "text/plain", size=too_big)
+
     is_valid, signal = await controller.validate(file)
+
     assert is_valid is False
     assert signal == ResponseSignal.FILE_SIZE_EXCEEDED.value
 
@@ -171,8 +179,8 @@ async def test_validate_rejects_mismatched_txt_mime_type(controller):
 @pytest.mark.asyncio
 async def test_validate_accepts_uppercase_extension(controller):
     file = _make_upload_file(
-        "document.PDF",
-        "application/pdf",
+        "document.TXT",
+        "text/plain",
         size=1024,
     )
 

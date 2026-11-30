@@ -118,6 +118,7 @@ async def test_container_close_disposes_database_even_if_vector_disconnect_fails
         index_project=None,
         search_project=None,
         answer_question=None,
+        get_available_formats=None,
     )
 
     with pytest.raises(RuntimeError, match="disconnect failed"):
