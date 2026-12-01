@@ -31,13 +31,14 @@ It is now being developed beyond the course: new file formats, advanced chunking
 
 **Available today**
 
-- **Document ingestion:** upload `.txt`, `.md`, `.markdown`, `.pdf`, `.csv`, and `.docx` files.
-  - TXT, Markdown, and CSV support is always available.
-  - PDF support requires the optional `pdf` dependency extra; DOCX support requires `docx`.
+- **Document ingestion:** upload `.txt`, `.md`, `.markdown`, `.pdf`, `.csv`, `.docx`, and `.xlsx` files.
+  - TXT, Markdown, and CSV support is always available; XLSX requires the optional `xlsx` extra.
+  - PDF, DOCX, and XLSX support require the optional `pdf`, `docx`, and `xlsx` dependency extras respectively.
   - TXT files use Python's standard library with UTF-8 encoding.
   - CSV files preserve column names in each row rendering, support comma, semicolon, and tab delimiters, and group rows into configurable documents.
   - PDFs are processed with PyMuPDF, extracting text page by page.
   - DOCX files preserve paragraph/table reading order, heading-based section metadata, and table rows.
+  - XLSX workbooks are streamed sheet by sheet, skip hidden sheets by default, preserve sheet/column context, and group rows independently of CSV. Formula cells use cached values; legacy `.xls` and macro-enabled `.xlsm` files are not supported.
   - Markdown files preserve headings, lists, tables, and code blocks.
   - Markdown YAML front matter and HTML comments are removed during loading.
   - Optional format dependencies are installed through format-specific extras.
@@ -448,7 +449,7 @@ flowchart TB
     subgraph ingest["Ingestion pipeline"]
         direction LR
         src["TXT, PDF, Markdown, CSV, and DOCX<br/>Native loaders"]:::done
-        newsrc["Excel, EPUB<br/>URL ingestion"]:::planned
+        newsrc["EPUB<br/>URL ingestion"]:::planned
         img["Images and embedded<br/>document images"]:::planned
         ocr["OCR"]:::planned
         chunk["Line-based chunking"]:::done
@@ -506,7 +507,7 @@ src/
 ├── routes/          # HTTP endpoints (base, data, nlp)
 ├── controllers/     # Existing controller workflows (NLP/RAG, projects)
 ├── ingestion/
-│   ├── loaders/     # DocumentLoader, LoaderRegistry, TXT/PDF/Markdown/CSV/DOCX loaders
+│   ├── loaders/     # DocumentLoader, LoaderRegistry, TXT/PDF/Markdown/CSV/DOCX/XLSX loaders
 │   ├── chunkers/    # Chunker protocol, Chunk, strategies, and factory
 │   └── exceptions.py
 ├── models/          # SQLAlchemy models, Alembic migrations, schemas, enums
@@ -630,6 +631,11 @@ uv sync --extra docx
 ```
 
 ```bash
+# Include XLSX support
+uv sync --extra xlsx
+```
+
+```bash
 # Include all optional dependency groups
 uv sync --extra all
 ```
@@ -673,9 +679,10 @@ All settings are environment variables (`.env.app`).
 | Variable | Description |
 |---|---|
 | `APP_NAME`, `APP_DESCRIPTION` | Shown at `GET /` |
-| `FILE_ALLOWED_EXTENTIONS` | Allowed upload MIME types, e.g. `["application/pdf", "text/plain", "text/markdown", "text/x-markdown"]`. The MIME type must also match the registered loader for the filename extension. |
+| `FILE_ALLOWED_EXTENTIONS` | Allowed upload MIME types, e.g. `["application/pdf", "text/plain", "text/markdown", "text/x-markdown", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]`. The MIME type must also match the registered loader for the filename extension. |
 | `FILE_MAX_SIZE_IN_MB` | Maximum upload size (default example: `10`) |
 | `FILE_DEAFAULT_CHUNK_SIZE` | Read size in bytes when streaming uploads to disk |
+| `XLSX_ROWS_PER_DOC`, `XLSX_MAX_CELLS`, `XLSX_SKIP_HIDDEN_SHEETS` | XLSX row grouping, total workbook cell limit, and hidden-sheet handling |
 | `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_MAIN_DATABASE` | PostgreSQL connection |
 | `VECTORDB_BACKEND` | `PGVECTOR` |
 | `VECTOR_DB_DISTANCE_METRIC` | `cosine` or `dot` |
@@ -719,7 +726,7 @@ When the API runs **inside Docker**, `localhost` points at the container. Use `h
 Replace `1` with any project ID.
 
 ```bash
-# 1. Upload a file (.txt, .pdf, .md, .markdown, .csv, or .docx)
+# 1. Upload a file (.txt, .pdf, .md, .markdown, .csv, .docx, or .xlsx)
 curl -X POST http://localhost:8000/api/v1/data/upload/1 -F "file=@document.pdf"
 
 # 2. Chunk all files in the project
@@ -760,7 +767,7 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 
 | Area | Planned | Status |
 |---|---|---|
-| **File formats** | Excel, EPUB | Planned |
+| **File formats** | EPUB | Planned |
 | | Ingest content from a URL / link | Planned |
 | **Chunking** | Additional chunking strategies, benchmarked for retrieval quality | Planned |
 | **Vision** | Image input | Planned |
@@ -773,7 +780,8 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 
 ## Known limitations
 
-- Supported formats are `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, and `.docx`; uploads must pass both MIME-type and filename-extension checks.
+- Supported formats are `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, `.docx`, and `.xlsx`; uploads must pass both MIME-type and filename-extension checks.
+- XLSX extraction uses `openpyxl` read-only mode, detects the first non-empty row as each sheet header, skips hidden sheets by default, and stores sheet, row-range, and column metadata. Formula cells without cached results are empty; `.xls` and `.xlsm` are unsupported.
 - DOCX extraction preserves body paragraph/table order and heading-based section metadata. Headers, footers, comments, embedded images, and legacy `.doc` files are not processed. Encrypted Word documents are rejected.
 - TXT files are read as UTF-8. Markdown files support automatic encoding detection.
 - PDF extraction is text-based and page-by-page. Scanned or image-only PDFs do not undergo OCR and may produce empty extracted text.

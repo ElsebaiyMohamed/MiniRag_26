@@ -136,6 +136,9 @@ async def build_container(settings: Settings | None = None) -> Container:
         loader_registry = create_default_loader_registry(
             csv_rows_per_doc=settings.CSV_ROWS_PER_DOC,
             csv_max_rows=settings.CSV_MAX_ROWS,
+            xlsx_rows_per_doc=settings.XLSX_ROWS_PER_DOC,
+            xlsx_max_cells=settings.XLSX_MAX_CELLS,
+            xlsx_skip_hidden_sheets=settings.XLSX_SKIP_HIDDEN_SHEETS,
         )
 
         chunker_factory = create_default_chunker_factory()

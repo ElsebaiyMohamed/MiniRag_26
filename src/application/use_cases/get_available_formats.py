@@ -17,12 +17,9 @@ class AvailableFormatsResult:
 
 
 class GetAvailableFormats:
-    """Reports implemented, available, and unavailable document formats."""
+    """Reports supported, disabled, and not-yet-implemented formats."""
 
-    NOT_IMPLEMENTED_FORMATS = (
-        ".xlsx",
-        ".epub",
-    )
+    NOT_IMPLEMENTED_FORMATS = (".epub",)
 
     def __init__(self, loader_resolver: LoaderResolver):
         self.loader_resolver = loader_resolver

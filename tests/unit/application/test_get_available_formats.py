@@ -13,6 +13,8 @@ class FakeLoaderResolver:
         return {
             ".docx": "Missing optional dependency: python-docx",
             ".pdf": "Missing optional dependency: pymupdf",
+            ".xls": "Legacy XLS workbooks are not supported; convert to .xlsx.",
+            ".xlsm": "Macro-enabled workbooks are not supported; save as .xlsx.",
         }
 
 
@@ -34,8 +36,15 @@ def test_get_available_formats():
             extension=".pdf",
             reason="Missing optional dependency: pymupdf",
         ),
+        DisabledFormat(
+            extension=".xls",
+            reason="Legacy XLS workbooks are not supported; convert to .xlsx.",
+        ),
+        DisabledFormat(
+            extension=".xlsm",
+            reason="Macro-enabled workbooks are not supported; save as .xlsx.",
+        ),
     ]
     assert result.not_implemented == [
         ".epub",
-        ".xlsx",
     ]
