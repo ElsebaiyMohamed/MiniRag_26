@@ -37,6 +37,7 @@ def process_response(result: ProcessProjectResult) -> JSONResponse:
                 "no_files_proceeds": 0,
                 "no_files_success": 0,
                 "no_records_added": 0,
+                "file_results": [],
             },
         )
 
@@ -48,6 +49,10 @@ def process_response(result: ProcessProjectResult) -> JSONResponse:
             "no_files_proceeds": result.no_files_proceeds,
             "no_files_success": result.no_files_success,
             "no_records_added": result.no_records_added,
+            "file_results": [
+                asdict(file_result)
+                for file_result in result.file_results
+            ],
         },
     )
 

@@ -4,7 +4,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from application.errors import ProjectNotFound
+from application.errors import DocumentLoadError, ProjectNotFound
 from application.ports import (
     AssetRepository,
     ChunkRepository,
@@ -31,9 +31,11 @@ class ProcessProjectCommand:
 
 @dataclass(frozen=True)
 class ProcessedFile:
+    file_name: str
     file_type: str
     outcome: str
     duration_seconds: float
+    error: str | None = None
 
 
 @dataclass(frozen=True)
@@ -114,6 +116,7 @@ class ProcessProject:
             )
             started = time.perf_counter()
             outcome = "failure"
+            error: str | None = None
 
             try:
                 async with self.processing_semaphore:
@@ -132,23 +135,51 @@ class ProcessProject:
                     successful_files += 1
                     outcome = "success"
                 else:
+                    error = "No chunks were produced or persisted."
                     logger.warning(
                         "Asset %s in project %s produced no persisted chunks",
                         asset.asset_id,
                         command.project_id,
                     )
-            except Exception:
-                logger.exception(
-                    "Failed to process asset %s in project %s",
+
+
+            except DocumentLoadError as exc:
+
+                error = str(exc)
+
+                logger.warning(
+
+                    "Could not load asset %s in project %s: %s",
+
                     asset.asset_id,
+
                     command.project_id,
+
+                    error,
+
+                )
+
+            except Exception:
+
+                error = "File processing failed."
+
+                logger.exception(
+
+                    "Failed to process asset %s in project %s",
+
+                    asset.asset_id,
+
+                    command.project_id,
+
                 )
             finally:
                 file_results.append(
                     ProcessedFile(
+                        file_name=asset.asset_name,
                         file_type=file_type,
                         outcome=outcome,
                         duration_seconds=time.perf_counter() - started,
+                        error=error,
                     )
                 )
 

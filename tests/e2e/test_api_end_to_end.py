@@ -315,6 +315,13 @@ async def test_upload_process_index_search_and_answer_end_to_end(tmp_path):
     assert process.status_code == 200
     assert process.json()["no_files_success"] == 1
     assert process.json()["no_records_added"] == 1
+    file_result = process.json()["file_results"][0]
+
+    assert file_result["file_name"].endswith("facts.txt")
+    assert file_result["file_type"] == "txt"
+    assert file_result["outcome"] == "success"
+    assert file_result["duration_seconds"] >= 0
+    assert file_result["error"] is None
     assert index.status_code == 200
     assert index.json()["signal"] == ResponseSignal.INSERT_INTO_VECTOR_DATABASE_SUCCESS.value
     assert search.status_code == 200
@@ -322,4 +329,149 @@ async def test_upload_process_index_search_and_answer_end_to_end(tmp_path):
     assert answer.status_code == 200
     assert answer.json()["answer"] == "The answer is 42."
     assert "full_prompt" in answer.json()
+    assert assets.assets[1].asset_status == AssetStatus.INDEXED.value
+
+
+@pytest.mark.asyncio
+async def test_csv_upload_process_index_and_search_returns_matching_row(
+    tmp_path,
+):
+    projects = InMemoryProjectRepository()
+    assets = InMemoryAssetRepository()
+    chunks = InMemoryChunkRepository()
+
+    # One CSV row per document makes row-level retrieval independently testable.
+    loader_registry = create_default_loader_registry(csv_rows_per_doc=1)
+    chunker_factory = create_default_chunker_factory()
+    vector_store = InMemoryVectorStore()
+
+    ingest_file = IngestFile(
+        loader_registry=loader_registry,
+        file_storage=LocalFileStorage(Path(tmp_path)),
+        project_repository=projects,
+        asset_repository=assets,
+        allowed_mime_types={"text/csv"},
+        max_size_bytes=1024 * 1024,
+        chunk_size=128,
+    )
+
+    process_asset = ProcessAsset(
+        file_resolver=LocalAssetFileResolver(Path(tmp_path)),
+        loader_registry=loader_registry,
+        chunker_factory=chunker_factory,
+        processing_repository=InMemoryAssetProcessingRepository(
+            assets,
+            chunks,
+        ),
+    )
+
+    process_project = ProcessProject(
+        project_repository=projects,
+        asset_repository=assets,
+        chunk_repository=chunks,
+        process_asset=process_asset,
+        loader_registry=loader_registry,
+        processing_semaphore=asyncio.Semaphore(2),
+    )
+
+    index_project = IndexProject(
+        project_repository=projects,
+        asset_repository=assets,
+        chunk_repository=chunks,
+        embedder=FakeEmbedder(),
+        vector_store=vector_store,
+    )
+
+    search_project = SearchProject(
+        project_repository=projects,
+        query_embedder=FakeQueryEmbedder(),
+        vector_store=vector_store,
+    )
+
+    app = FastAPI()
+    install_exception_handlers(app)
+
+    app.dependency_overrides[get_settings] = lambda: SimpleNamespace(
+        AUTH_ENABLED=False,
+        API_KEYS="",
+        AUTH_HEADER="X-API-Key",
+        METRICS_TOKEN=None,
+    )
+
+    app.include_router(data_router)
+    app.include_router(nlp_router)
+
+    app.dependency_overrides[get_ingest_file_use_case] = lambda: ingest_file
+    app.dependency_overrides[get_process_project_use_case] = (
+        lambda: process_project
+    )
+    app.dependency_overrides[get_index_project_use_case] = lambda: index_project
+    app.dependency_overrides[get_search_project_use_case] = lambda: search_project
+
+    csv_content = (
+        b"product,price,currency\n"
+        b"Keyboard,50,USD\n"
+        b"Mouse,25,USD\n"
+        b"Monitor,180,USD\n"
+    )
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        upload = await client.post(
+            "/api/v1/data/upload/42",
+            files={
+                "file": (
+                    "products.csv",
+                    csv_content,
+                    "text/csv",
+                )
+            },
+        )
+
+        process = await client.post(
+            "/api/v1/data/process/42",
+            json={"chunk_size": 128},
+        )
+
+        index = await client.post(
+            "/api/v1/nlp/index/push/42",
+            json={},
+        )
+
+        search = await client.post(
+            "/api/v1/nlp/index/search/42",
+            json={"text": "price of Mouse", "limit": 3},
+        )
+
+    assert upload.status_code == 200
+    assert process.status_code == 200
+    assert process.json()["no_files_success"] == 1
+    assert process.json()["no_records_added"] == 1
+
+    assert index.status_code == 200
+    assert index.json()["signal"] == (
+        ResponseSignal.INSERT_INTO_VECTOR_DATABASE_SUCCESS.value
+    )
+
+    assert search.status_code == 200
+
+    results = search.json()["result"]
+    assert len(results) <= 3
+
+    matching_rows = [
+        result["text"]
+        for result in results
+        if (
+            "product: Mouse" in result["text"]
+            and "price: 25" in result["text"]
+            and "currency: USD" in result["text"]
+        )
+    ]
+
+    assert matching_rows, (
+        "The search results did not contain the CSV row for Mouse."
+    )
+
     assert assets.assets[1].asset_status == AssetStatus.INDEXED.value
