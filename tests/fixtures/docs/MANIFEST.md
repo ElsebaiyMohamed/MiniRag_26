@@ -2,6 +2,12 @@
 
 | File                                                   | Format | Size (bytes) | Language                                     | Category | Purpose                                                           |
 |--------------------------------------------------------|-------:|-------------:|----------------------------------------------|----------|-------------------------------------------------------------------|
+| docs/docx/edge_cases/empty.docx | DOCX | 36563 | Empty | Edge | Valid empty Word document |
+| docs/docx/edge_cases/invalid_package.docx | DOCX | 27 | N/A | Edge | Invalid non-ZIP DOCX payload |
+| docs/docx/edge_cases/legacy_word_renamed.docx | DOCX | 19968 | English | Edge | Legacy binary `.doc` renamed to `.docx` |
+| docs/docx/edge_cases/password_protected.docx | DOCX | 23552 | English | Edge | Password-protected OOXML document (password: `fixture-password`) |
+| docs/docx/multilingual/arabic_rtl.docx | DOCX | 36756 | Arabic | Normal | Right-to-left Arabic text and heading metadata |
+| docs/docx/small/ordered_with_table.docx | DOCX | 36931 | English | Normal | Nested headings, list paragraphs, and an interleaved table |
 | docs/markdown/edge_cases/empty.md                      |     MD |            0 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for MD ingestion                      |
 | docs/markdown/edge_cases/html_comments_and_raw_html.md |     MD |          147 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for MD ingestion                      |
 | docs/markdown/edge_cases/unclosed_fence.md             |     MD |           72 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for MD ingestion                      |

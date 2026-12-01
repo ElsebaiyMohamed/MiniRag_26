@@ -31,12 +31,13 @@ It is now being developed beyond the course: new file formats, advanced chunking
 
 **Available today**
 
-- **Document ingestion:** upload `.txt`, `.md`, `.markdown`, `.pdf`, and `.csv` files.
+- **Document ingestion:** upload `.txt`, `.md`, `.markdown`, `.pdf`, `.csv`, and `.docx` files.
   - TXT, Markdown, and CSV support is always available.
-  - PDF support requires the optional `pdf` dependency extra.
+  - PDF support requires the optional `pdf` dependency extra; DOCX support requires `docx`.
   - TXT files use Python's standard library with UTF-8 encoding.
   - CSV files preserve column names in each row rendering, support comma, semicolon, and tab delimiters, and group rows into configurable documents.
   - PDFs are processed with PyMuPDF, extracting text page by page.
+  - DOCX files preserve paragraph/table reading order, heading-based section metadata, and table rows.
   - Markdown files preserve headings, lists, tables, and code blocks.
   - Markdown YAML front matter and HTML comments are removed during loading.
   - Optional format dependencies are installed through format-specific extras.
@@ -153,7 +154,7 @@ flowchart TB
 
     subgraph ingestion["Document ingestion"]
         registry["LoaderRegistry"]
-        loaders["Document loaders<br/>TxtLoader / PdfLoader / MarkdownLoader"]
+        loaders["Document loaders<br/>TxtLoader / PdfLoader / MarkdownLoader / CsvLoader / DocxLoader"]
         chunker["ChunkerFactory"]
         strategies["Chunking strategies"]
 
@@ -446,8 +447,8 @@ flowchart TB
 
     subgraph ingest["Ingestion pipeline"]
         direction LR
-        src["TXT, PDF, and Markdown upload<br/>Native loaders"]:::done
-        newsrc["MD, CSV, Excel, Word, EPUB<br/>URL ingestion"]:::planned
+        src["TXT, PDF, Markdown, CSV, and DOCX<br/>Native loaders"]:::done
+        newsrc["Excel, EPUB<br/>URL ingestion"]:::planned
         img["Images and embedded<br/>document images"]:::planned
         ocr["OCR"]:::planned
         chunk["Line-based chunking"]:::done
@@ -505,7 +506,7 @@ src/
 ├── routes/          # HTTP endpoints (base, data, nlp)
 ├── controllers/     # Existing controller workflows (NLP/RAG, projects)
 ├── ingestion/
-│   ├── loaders/     # DocumentLoader, LoaderRegistry, TxtLoader, PdfLoader, MarkdownLoader
+│   ├── loaders/     # DocumentLoader, LoaderRegistry, TXT/PDF/Markdown/CSV/DOCX loaders
 │   ├── chunkers/    # Chunker protocol, Chunk, strategies, and factory
 │   └── exceptions.py
 ├── models/          # SQLAlchemy models, Alembic migrations, schemas, enums
@@ -614,13 +615,18 @@ curl http://localhost:8000/
 **1. Install dependencies** (from the repository root)
 
 ```bash
-# Base installation: TXT and Markdown
+# Base installation: TXT, Markdown, and CSV
 uv sync
 ```
 
 ```bash
 # Include PDF support
 uv sync --extra pdf
+```
+
+```bash
+# Include DOCX support
+uv sync --extra docx
 ```
 
 ```bash
@@ -713,7 +719,7 @@ When the API runs **inside Docker**, `localhost` points at the container. Use `h
 Replace `1` with any project ID.
 
 ```bash
-# 1. Upload a file (.txt, .pdf, .md, or .markdown)
+# 1. Upload a file (.txt, .pdf, .md, .markdown, .csv, or .docx)
 curl -X POST http://localhost:8000/api/v1/data/upload/1 -F "file=@document.pdf"
 
 # 2. Chunk all files in the project
@@ -754,7 +760,7 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 
 | Area | Planned | Status |
 |---|---|---|
-| **File formats** | CSV, Excel, Word, EPUB | Planned |
+| **File formats** | Excel, EPUB | Planned |
 | | Ingest content from a URL / link | Planned |
 | **Chunking** | Additional chunking strategies, benchmarked for retrieval quality | Planned |
 | **Vision** | Image input | Planned |
@@ -767,7 +773,8 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 
 ## Known limitations
 
-- Supported formats are `.txt`, `.pdf`, `.md`, and `.markdown`; uploads must pass both MIME-type and filename-extension checks.
+- Supported formats are `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, and `.docx`; uploads must pass both MIME-type and filename-extension checks.
+- DOCX extraction preserves body paragraph/table order and heading-based section metadata. Headers, footers, comments, embedded images, and legacy `.doc` files are not processed. Encrypted Word documents are rejected.
 - TXT files are read as UTF-8. Markdown files support automatic encoding detection.
 - PDF extraction is text-based and page-by-page. Scanned or image-only PDFs do not undergo OCR and may produce empty extracted text.
 - Encrypted PDFs are not supported.

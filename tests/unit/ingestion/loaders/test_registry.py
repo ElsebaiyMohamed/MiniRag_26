@@ -67,16 +67,22 @@ def test_default_registry_reports_supported_and_disabled_extensions():
     registry = create_default_loader_registry()
 
     expected_supported = {".txt", ".md", ".markdown", ".csv"}
+    expected_disabled = {}
+
+    if find_spec("docx") is not None:
+        expected_supported.add(".docx")
+    else:
+        expected_disabled[".docx"] = (
+            "Missing optional dependency: python-docx"
+        )
 
     if find_spec("pymupdf") is not None:
         expected_supported.add(".pdf")
-        assert registry.disabled_extensions() == {}
     else:
-        assert registry.disabled_extensions() == {
-            ".pdf": "Missing optional dependency: pymupdf"
-        }
+        expected_disabled[".pdf"] = "Missing optional dependency: pymupdf"
 
     assert registry.supported_extensions() == expected_supported
+    assert registry.disabled_extensions() == expected_disabled
 
 
 def test_supported_mime_types():
@@ -93,4 +99,24 @@ def test_supported_mime_types():
     if find_spec("pymupdf") is not None:
         expected_mime_types.add("application/pdf")
 
+    if find_spec("docx") is not None:
+        expected_mime_types.add(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+
     assert registry.supported_mime_types() == expected_mime_types
+
+
+def test_default_registry_disables_docx_when_optional_dependency_is_missing(
+    monkeypatch,
+):
+    from ingestion import loaders
+
+    monkeypatch.setattr(loaders, "DocxLoader", None)
+
+    registry = loaders.create_default_loader_registry()
+
+    assert ".docx" not in registry.supported_extensions()
+    assert registry.disabled_extensions()[".docx"] == (
+        "Missing optional dependency: python-docx"
+    )

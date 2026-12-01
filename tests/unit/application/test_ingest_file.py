@@ -245,3 +245,33 @@ def test_ingest_file_removes_stored_file_when_asset_already_exists():
     assert storage.deleted_files == [
         (10, "stored_document.txt")
     ]
+
+
+def test_ingest_file_rejects_docx_when_optional_dependency_is_missing(
+    monkeypatch,
+):
+    from ingestion import loaders
+
+    monkeypatch.setattr(loaders, "DocxLoader", None)
+    use_case, storage, projects, assets = build_use_case(
+        allowed_mime_types={
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+    )
+    upload = FakeUpload(
+        filename="document.docx",
+        content_type=(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ),
+    )
+
+    with pytest.raises(UnsupportedUploadType):
+        asyncio.run(
+            use_case.execute(
+                IngestFileCommand(project_id=5, file=upload)
+            )
+        )
+
+    assert projects.calls == []
+    assert storage.calls == []
+    assert assets.assets == []

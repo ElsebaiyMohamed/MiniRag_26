@@ -11,6 +11,7 @@ class FakeLoaderResolver:
 
     def disabled_extensions(self) -> dict[str, str]:
         return {
+            ".docx": "Missing optional dependency: python-docx",
             ".pdf": "Missing optional dependency: pymupdf",
         }
 
@@ -26,13 +27,15 @@ def test_get_available_formats():
     assert result.supported == [".markdown", ".md", ".txt"]
     assert result.disabled == [
         DisabledFormat(
+            extension=".docx",
+            reason="Missing optional dependency: python-docx",
+        ),
+        DisabledFormat(
             extension=".pdf",
             reason="Missing optional dependency: pymupdf",
-        )
+        ),
     ]
     assert result.not_implemented == [
-        ".csv",
-        ".docx",
         ".epub",
         ".xlsx",
     ]

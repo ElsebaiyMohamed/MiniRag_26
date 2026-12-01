@@ -22,6 +22,26 @@ class DefaultChunker:
         for doc in documents:
             doc_text = doc.text or ""
             doc_metadata = doc.metadata or {}
+
+            # Keep DOCX sections in separate chunks so each chunk retains
+            # the section metadata of the content it represents. Other
+            # loaders do not emit this key, so their legacy behavior is unchanged.
+            if (
+                current_chunk_text
+                and "section" in doc_metadata
+                and doc_metadata.get("section")
+                != current_metadata.get("section")
+            ):
+                chunks.append(
+                    Chunk(
+                        text=current_chunk_text.strip(),
+                        order=order,
+                        metadata=current_metadata,
+                    )
+                )
+                order += 1
+                current_chunk_text = ""
+
             lines = doc_text.split("\n")
 
             for line in lines:

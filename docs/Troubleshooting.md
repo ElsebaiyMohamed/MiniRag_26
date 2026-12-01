@@ -30,7 +30,7 @@ The API returns a `signal` field describing the outcome. Use this table to ident
 
 | Signal                                  | Likely cause                                                   | Fix                                                                                                               |
 |-----------------------------------------|----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| `file type not supported`               | Unsupported MIME type or file extension                        | Use a supported `.txt`, `.pdf`, `.md`, or `.markdown` file. Set the multipart content type correctly. Check `FILE_ALLOWED_EXTENTIONS`. |
+| `file type not supported`               | Unsupported MIME type or file extension                        | Use a supported `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, or `.docx` file. Set the multipart content type correctly. Check `FILE_ALLOWED_EXTENTIONS`. |
 | `file size exceeded`                    | Uploaded file exceeds the configured limit                     | Reduce the file size or increase `FILE_MAX_SIZE_IN_MB`. Check the Nginx upload limit too.                         |
 | `file upload failed`                    | The API could not write the uploaded file                      | Check the API logs, project storage directory permissions, and available disk space.                              |
 | `asset already exists`                   | The generated stored filename collided with an existing asset name in the same project | Retry the upload. The API removes the newly written file when this database conflict is detected. |
@@ -150,7 +150,7 @@ The stack publishes these host ports: `80` (Nginx), `8000` (API), `5432` (Postgr
 2. If it is disabled, rebuild the application image with the corresponding extra. For example:
 
 ```bash
-EXTRAS=pdf docker compose build fastapi
+EXTRAS=pdf,docx docker compose build fastapi
 docker compose up -d fastapi
 ```
 3. If the format is not implemented, installing its dependency will not enable it. A loader implementation is required.
@@ -160,7 +160,7 @@ docker compose up -d fastapi
 **Cause:** the filename extension has no registered loader, the MIME type does not match the selected loader, or the
 MIME type is not included in `FILE_ALLOWED_EXTENTIONS`.
 
-**Fix:** use a supported extension and its matching MIME type. For example, `.pdf` requires `application/pdf`, `.txt` requires `text/plain`, and Markdown accepts `text/markdown`, `text/x-markdown`, or `text/plain`.
+**Fix:** use a supported extension and its matching MIME type. For example, `.pdf` requires `application/pdf`, `.docx` requires `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `.txt` requires `text/plain`, and Markdown accepts `text/markdown`, `text/x-markdown`, or `text/plain`.
 
 ### Upload returns `file size exceeded`
 
@@ -304,3 +304,9 @@ Make sure Ollama listens on an address reachable from the container, and that yo
 ## Still stuck?
 
 Open an issue and include: how you run the project (Docker or local), your provider and vector store settings (**without secrets**), the exact request, and the relevant log lines.
+
+### DOCX upload or processing fails
+
+**Cause:** DOCX support is disabled when the optional `python-docx` dependency is absent. Password-protected Word documents, legacy `.doc` files (including files renamed to `.docx`), and invalid DOCX packages are rejected.
+
+**Fix:** install the `docx` extra (or build with `EXTRAS=docx`) and upload an unencrypted, valid `.docx` file with the matching Office Open XML MIME type. Check `GET /formats` to confirm that `.docx` is listed as supported.

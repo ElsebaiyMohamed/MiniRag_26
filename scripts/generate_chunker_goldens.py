@@ -22,7 +22,7 @@ SUPPORTED_EXTENSIONS = LOADER_REGISTRY.supported_extensions()
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Generate characterization goldens for the legacy TXT/PDF chunker."
+        description="Generate characterization goldens for supported document loaders."
     )
     parser.add_argument("--chunk-size", type=int, default=100)
     parser.add_argument("--overlap-size", type=int, default=20)
@@ -183,7 +183,7 @@ def main() -> int:
     fixtures = discover_fixtures(docs_dir, args.include_stress)
 
     if not fixtures:
-        print(f"No supported TXT/PDF fixtures found under: {docs_dir}")
+        print(f"No supported document fixtures found under: {docs_dir}")
         return 0
 
     generated = 0

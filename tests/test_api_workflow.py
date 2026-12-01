@@ -254,11 +254,15 @@ async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_for
                 supported=[".markdown", ".md", ".txt"],
                 disabled=[
                     DisabledFormat(
+                        extension=".docx",
+                        reason="Missing optional dependency: python-docx",
+                    ),
+                    DisabledFormat(
                         extension=".pdf",
                         reason="Missing optional dependency: pymupdf",
-                    )
+                    ),
                 ],
-                not_implemented=[".csv", ".docx", ".epub", ".xlsx"],
+                not_implemented=[".epub", ".xlsx"],
             )
 
     app.dependency_overrides[get_available_formats_use_case] = (
@@ -276,11 +280,15 @@ async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_for
         "supported": [".markdown", ".md", ".txt"],
         "disabled": [
             {
+                "extension": ".docx",
+                "reason": "Missing optional dependency: python-docx",
+            },
+            {
                 "extension": ".pdf",
                 "reason": "Missing optional dependency: pymupdf",
-            }
+            },
         ],
-        "not_implemented": [".csv", ".docx", ".epub", ".xlsx"],
+        "not_implemented": [".epub", ".xlsx"],
     }
 
 def test_domain_error_mapping_covers_every_concrete_domain_error_once():
