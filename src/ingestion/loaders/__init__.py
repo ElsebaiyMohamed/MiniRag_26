@@ -1,10 +1,10 @@
 import logging
 
 from .base import DocumentLoader, LoadedDocument
+from .csv import CsvLoader
 from .markdown import MarkdownLoader
 from .registry import LoaderRegistry
 from .txt import TxtLoader
-
 
 logger = logging.getLogger(__name__)
 
@@ -22,25 +22,35 @@ except ModuleNotFoundError as exc:
     )
 
 
-def create_default_loader_registry() -> LoaderRegistry:
-    registry = LoaderRegistry()
-    registry.register(TxtLoader())
-    registry.register(MarkdownLoader())
-
+def create_default_loader_registry(
+    *,
+    csv_rows_per_doc: int = 20,
+    csv_max_rows: int = 100_000,
+) -> LoaderRegistry:
+    loader_registry = LoaderRegistry()
+    loader_registry.register(TxtLoader())
+    loader_registry.register(MarkdownLoader())
+    loader_registry.register(
+        CsvLoader(
+            rows_per_doc=csv_rows_per_doc,
+            max_rows=csv_max_rows,
+        )
+    )
     if PdfLoader is not None:
-        registry.register(PdfLoader())
+        loader_registry.register(PdfLoader())
     else:
-        registry.mark_disabled(".pdf", "Missing optional dependency: pymupdf")
+        loader_registry.mark_disabled(".pdf", "Missing optional dependency: pymupdf")
 
-    return registry
+    return loader_registry
 
 
 __all__ = [
+    "CsvLoader",
     "DocumentLoader",
     "LoadedDocument",
     "LoaderRegistry",
-    "TxtLoader",
     "MarkdownLoader",
+    "TxtLoader",
     "create_default_loader_registry",
 ]
 

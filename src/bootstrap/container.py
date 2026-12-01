@@ -8,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from application.use_cases.answer_question import AnswerQuestion
+from application.use_cases.get_available_formats import GetAvailableFormats
 from application.use_cases.index_project import IndexProject
 from application.use_cases.ingest_file import IngestFile
-from application.use_cases.get_available_formats import GetAvailableFormats
 from application.use_cases.process_asset import ProcessAsset
 from application.use_cases.process_project import ProcessProject
 from application.use_cases.search_project import SearchProject
@@ -133,7 +133,10 @@ async def build_container(settings: Settings | None = None) -> Container:
             class_=AsyncSession,
             expire_on_commit=False,
         )
-        loader_registry = create_default_loader_registry()
+        loader_registry = create_default_loader_registry(
+            csv_rows_per_doc=settings.CSV_ROWS_PER_DOC,
+            csv_max_rows=settings.CSV_MAX_ROWS,
+        )
 
         chunker_factory = create_default_chunker_factory()
         processing_semaphore = asyncio.Semaphore(

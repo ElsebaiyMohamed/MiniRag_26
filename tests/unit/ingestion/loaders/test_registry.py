@@ -66,7 +66,7 @@ def test_unknown_extension_raises_unsupported_file_type():
 def test_default_registry_reports_supported_and_disabled_extensions():
     registry = create_default_loader_registry()
 
-    expected_supported = {".txt", ".md", ".markdown"}
+    expected_supported = {".txt", ".md", ".markdown", ".csv"}
 
     if find_spec("pymupdf") is not None:
         expected_supported.add(".pdf")
@@ -86,6 +86,8 @@ def test_supported_mime_types():
         "text/plain",
         "text/markdown",
         "text/x-markdown",
+        "text/csv",
+        "application/vnd.ms-excel",
     }
 
     if find_spec("pymupdf") is not None:

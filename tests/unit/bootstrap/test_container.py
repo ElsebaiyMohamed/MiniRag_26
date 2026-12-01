@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 import bootstrap.container as container_module
+from ingestion.loaders import create_default_loader_registry
 
 
 class FakeLLMClient:
@@ -66,6 +67,8 @@ def make_settings():
         FILE_ALLOWED_EXTENTIONS=["text/plain"],
         FILE_MAX_SIZE_IN_MB=10,
         FILE_DEAFAULT_CHUNK_SIZE=1024,
+        CSV_ROWS_PER_DOC=20,
+        CSV_MAX_ROWS=100_000,
     )
 
 
@@ -101,6 +104,8 @@ def install_provider_fakes(monkeypatch, settings, vector_client):
 
 
 def patch_infrastructure(monkeypatch, engine, session_factory):
+    loader_registry = create_default_loader_registry()
+
     monkeypatch.setattr(
         container_module,
         "create_async_engine",
@@ -111,10 +116,11 @@ def patch_infrastructure(monkeypatch, engine, session_factory):
         "sessionmaker",
         Mock(return_value=session_factory),
     )
+
     monkeypatch.setattr(
         container_module,
         "create_default_loader_registry",
-        lambda: object(),
+        lambda **kwargs: loader_registry,
     )
     monkeypatch.setattr(
         container_module,

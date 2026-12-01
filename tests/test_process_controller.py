@@ -53,8 +53,7 @@ def test_get_file_content_loads_text_and_returns_none_for_missing_or_unsupported
         "first line\nsecond line"
     ]
     assert controller.get_file_content("missing.txt") is None
-    assert controller.get_file_content("unsupported.csv") is None
-
+    assert controller.get_file_content("unsupported.csv") == []
 
 def test_get_file_content_uses_pdf_loader(tmp_path):
     controller = make_controller(tmp_path)

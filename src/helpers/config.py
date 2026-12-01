@@ -3,7 +3,6 @@ import logging
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import List
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -33,6 +32,9 @@ class Settings(DatabaseSettings):
 
     FILE_ALLOWED_EXTENTIONS: list
     FILE_MAX_SIZE_IN_MB: int
+    CSV_ROWS_PER_DOC: int = Field(default=20, ge=1)
+    CSV_MAX_ROWS: int = Field(default=100_000, ge=1)
+
     FILE_DEAFAULT_CHUNK_SIZE: int
     PROCESSING_MAX_CONCURRENCY: int = Field(default=2, ge=1)
 
@@ -42,7 +44,7 @@ class Settings(DatabaseSettings):
     AUTH_PROTECT_DOCS: bool = True
     METRICS_TOKEN: str | None = None
 
-    VECTORDB_BACKEND_LITERAL: List[str] | None = None
+    VECTORDB_BACKEND_LITERAL: list[str] | None = None
     VECTORDB_BACKEND: str = ""
     VECTOR_DB_DISTANCE_METRIC: str = "cosine"
     VECTOR_DB_PGVEC_INDEX_THRESHOLD: int
