@@ -148,15 +148,15 @@ Returns the document formats available in the running application.
 
 The response distinguishes:
 
-- `supported`: formats with registered loaders, including `.docx` when the `docx` extra is installed.
-- `disabled`: implemented formats whose optional dependencies are unavailable (for example, `.docx` when `python-docx` is absent).
-- `not_implemented`: formats that do not yet have a loader implementation.
+- `supported`: formats with registered loaders, including `.docx` and `.xlsx` when their `docx` and `xlsx` extras are installed.
+- `disabled`: formats unavailable in this registry, either because an optional dependency is missing or because the format variant is explicitly unsupported (for example, `.xls` and `.xlsm`).
+- `not_implemented`: formats that are not implemented yet and remain on the roadmap.
 
 ```bash
 curl http://localhost:8000/formats
 ```
 
-**200** (example when the `docx` extra is not installed)
+**200** (example when the `docx` and `xlsx` extras are not installed)
 
 ```json
 {
@@ -165,9 +165,21 @@ curl http://localhost:8000/formats
     {
       "extension": ".docx",
       "reason": "Missing optional dependency: python-docx"
+    },
+    {
+      "extension": ".xls",
+      "reason": "Legacy XLS workbooks are not supported; convert to .xlsx."
+    },
+    {
+      "extension": ".xlsm",
+      "reason": "Macro-enabled workbooks are not supported; save as .xlsx."
+    },
+    {
+      "extension": ".xlsx",
+      "reason": "Missing optional dependency: openpyxl"
     }
   ],
-  "not_implemented": [".epub", ".xlsx"]
+  "not_implemented": [".epub"]
 }
 ```
 
@@ -179,7 +191,7 @@ Uploads one file as `multipart/form-data` with the field name `file`. The filena
 registered document loader, the MIME type must also be allowed by `FILE_ALLOWED_EXTENTIONS`, and the file must stay within
 `FILE_MAX_SIZE_IN_MB`. See [Configuration](Configuration.md).
 
-The accepted formats depend on the installed optional dependencies. TXT, Markdown, and CSV are always available. PDF requires the `pdf` extra; DOCX requires the `docx` extra. CSV uploads require a `.csv` filename extension and accept `text/csv`, `application/vnd.ms-excel`, or `text/plain`. DOCX uploads require the `.docx` extension and MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`. Use `GET /formats` to inspect the formats registered by the running application.
+The accepted formats depend on the installed optional dependencies. TXT, Markdown, and CSV are always available. PDF requires the `pdf` extra; DOCX requires the `docx` extra; XLSX requires the `xlsx` extra. CSV uploads require a `.csv` filename extension and accept `text/csv`, `application/vnd.ms-excel`, or `text/plain`. DOCX uploads require the `.docx` extension and MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`. XLSX uploads require the `.xlsx` extension and MIME type `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. Legacy `.xls` and macro-enabled `.xlsm` files are not supported. Use `GET /formats` to inspect the formats registered by the running application.
 
 DOCX extraction preserves paragraph/table order and records the current heading hierarchy in each loaded section's `section` metadata. Headers, footers, comments, and embedded images are ignored. Encrypted documents and legacy `.doc` files are not supported.
 
@@ -200,6 +212,12 @@ curl -X POST http://localhost:8000/api/v1/data/upload/1 \
 ```bash
 curl -X POST http://localhost:8000/api/v1/data/upload/1 \
   -F "file=@policy.docx;type=application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+```
+
+**xlsx example**
+```bash
+curl -X POST http://localhost:8000/api/v1/data/upload/1 \
+  -F "file=@workbook.xlsx;type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ```
 
 **200**
@@ -241,6 +259,12 @@ according to `CSV_ROWS_PER_DOC`; each resulting document includes `source`,
 
 Files exceeding `CSV_MAX_ROWS` or containing invalid CSV data produce a per-file
 processing failure rather than silently truncating the input.
+
+### XLSX processing
+
+Each workbook worksheet is processed independently in `openpyxl` read-only mode with `data_only=True`. The first non-empty row is used as that sheet's header. Each loaded document contains `Sheet` and `Columns` context and metadata for `source`, `sheet`, `row_start`, `row_end`, and `columns`. Data rows are grouped by `XLSX_ROWS_PER_DOC`; fully empty rows are skipped. Dates and times use ISO 8601 formatting. Hidden sheets are skipped by default and can be included with `XLSX_SKIP_HIDDEN_SHEETS=false`.
+
+Formula cells return their cached result. If the workbook has no cached formula result, the cell is empty; recalculate and save the workbook before upload. `XLSX_MAX_CELLS` limits the total cells streamed across processed sheets.
 
 **Body**
 

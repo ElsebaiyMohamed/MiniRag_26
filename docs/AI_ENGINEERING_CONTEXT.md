@@ -21,7 +21,7 @@ Python, uv, FastAPI, Uvicorn, Pydantic v2, Pydantic Settings, SQLAlchemy async, 
 - `src/infrastructure/adapters/`: local file storage and path resolution, SQLAlchemy repositories, document/query embedding adapters, prompt/generation adapters, and pgvector adapter.
 - `src/routes/`: base, data, and NLP HTTP routers. Routes do not read `request.app` or construct adapters/repositories.
 - `src/controllers/`: legacy controller classes; `NLPController` still contains collection-inspection helpers not exposed through the current HTTP routes.
-- `src/ingestion/loaders/`: DocumentLoader, LoaderRegistry, TXT/Markdown/CSV loaders, and optional PDF/DOCX loaders.
+- `src/ingestion/loaders/`: DocumentLoader, LoaderRegistry, TXT/Markdown/CSV loaders, and optional PDF/DOCX/XLSX loaders.
 - `src/ingestion/chunkers/`: Chunker protocol, default newline chunker, factory.
 - `src/models/`: data models, Pydantic schemas, enums, SQLAlchemy schemas and Alembic.
 - `src/stores/llm/`: LLMInterface, LLMProviderFactory, Cohere/OpenAI providers, prompt parser and EN/AR templates.
@@ -79,7 +79,7 @@ Domain errors currently include `UnsupportedUploadType`, `UploadTooLarge`, `File
 
 LLM generation and embedding backends are configured independently. Provider-specific SDK behavior belongs in provider implementations/adapters. pgvector is the only current vector-store implementation.
 
-Document loading uses a shared registry. TXT, Markdown, and CSV are always available; PDF and DOCX are registered only when their `pdf` and `docx` optional dependencies are installed. DOCX extraction preserves paragraph/table body order, records heading hierarchy in section metadata, and keeps chunks separated when section metadata changes. Chunking uses a strategy protocol/factory; the built-in default is newline-based. The overlap argument is accepted but not applied by the current default chunker.
+Document loading uses a shared registry. TXT, Markdown, and CSV are always available; PDF, DOCX, and XLSX are registered only when their `pdf`, `docx`, and `xlsx` optional dependencies are installed. DOCX extraction preserves paragraph/table body order, records heading hierarchy in section metadata, and keeps chunks separated when section metadata changes. XLSX workbooks are streamed in read-only mode, grouped independently by worksheet, and preserve worksheet/column context in each chunk. XLSX row grouping, the workbook cell limit, and hidden-sheet filtering use XLSX-specific settings independent of CSV. Chunking uses a strategy protocol/factory; the built-in default is newline-based. The overlap argument is accepted but not applied by the current default chunker.
 
 ## Tests and CI
 

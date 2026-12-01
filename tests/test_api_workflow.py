@@ -261,8 +261,20 @@ async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_for
                         extension=".pdf",
                         reason="Missing optional dependency: pymupdf",
                     ),
+                    DisabledFormat(
+                        extension=".xls",
+                        reason=(
+                            "Legacy XLS workbooks are not supported; convert to .xlsx."
+                        ),
+                    ),
+                    DisabledFormat(
+                        extension=".xlsm",
+                        reason=(
+                            "Macro-enabled workbooks are not supported; save as .xlsx."
+                        ),
+                    ),
                 ],
-                not_implemented=[".epub", ".xlsx"],
+                not_implemented=[".epub"],
             )
 
     app.dependency_overrides[get_available_formats_use_case] = (
@@ -287,8 +299,20 @@ async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_for
                 "extension": ".pdf",
                 "reason": "Missing optional dependency: pymupdf",
             },
+            {
+                "extension": ".xls",
+                "reason": (
+                    "Legacy XLS workbooks are not supported; convert to .xlsx."
+                ),
+            },
+            {
+                "extension": ".xlsm",
+                "reason": (
+                    "Macro-enabled workbooks are not supported; save as .xlsx."
+                ),
+            },
         ],
-        "not_implemented": [".epub", ".xlsx"],
+        "not_implemented": [".epub"],
     }
 
 def test_domain_error_mapping_covers_every_concrete_domain_error_once():

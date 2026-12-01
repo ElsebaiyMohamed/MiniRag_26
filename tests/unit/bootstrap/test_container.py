@@ -69,6 +69,9 @@ def make_settings():
         FILE_DEAFAULT_CHUNK_SIZE=1024,
         CSV_ROWS_PER_DOC=20,
         CSV_MAX_ROWS=100_000,
+        XLSX_ROWS_PER_DOC=20,
+        XLSX_MAX_CELLS=1_000_000,
+        XLSX_SKIP_HIDDEN_SHEETS=True,
     )
 
 

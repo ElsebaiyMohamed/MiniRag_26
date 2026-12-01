@@ -2,10 +2,13 @@ APP_NAME="MiniRag_26"
 APP_DESCRIPTION="Question Answering System"
 
 
-FILE_ALLOWED_EXTENTIONS=["application/pdf","text/plain","text/markdown","text/x-markdown", "text/csv", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
+FILE_ALLOWED_EXTENTIONS=["application/pdf","text/plain","text/markdown","text/x-markdown", "text/csv", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]
 FILE_MAX_SIZE_IN_MB=10
 CSV_ROWS_PER_DOC=20
 CSV_MAX_ROWS=100000
+XLSX_ROWS_PER_DOC=20
+XLSX_MAX_CELLS=1000000
+XLSX_SKIP_HIDDEN_SHEETS=true
 FILE_DEAFAULT_CHUNK_SIZE=256000
 PROCESSING_MAX_CONCURRENCY=2
 

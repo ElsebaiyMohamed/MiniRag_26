@@ -126,3 +126,57 @@ def test_flushes_chunks_when_docx_section_metadata_changes(processor):
         "Operations",
         "Operations > Controls",
     ]
+
+
+def test_flushes_chunks_when_xlsx_sheet_metadata_changes(processor):
+    documents = [
+        LoadedDocument(
+            text="Sheet: Sales\nColumns: Region, Revenue\nNorth: 100",
+            metadata={
+                "sheet": "Sales",
+                "columns": ["Region", "Revenue"],
+            },
+        ),
+        LoadedDocument(
+            text="Sheet: Costs\nColumns: Category, Amount\nTravel: 50",
+            metadata={
+                "sheet": "Costs",
+                "columns": ["Category", "Amount"],
+            },
+        ),
+    ]
+
+    chunks = processor.process_file_content(
+        documents,
+        chunk_size=10_000,
+        overlap_size=0,
+    )
+
+    assert len(chunks) == 2
+    assert [chunk.metadata["sheet"] for chunk in chunks] == [
+        "Sales",
+        "Costs",
+    ]
+
+
+def test_repeats_xlsx_sheet_and_column_context_in_every_chunk(processor):
+    document = LoadedDocument(
+        text=(
+            "Sheet: Sales\nColumns: Region, Revenue\n"
+            "North: 100\nSouth: 200\nWest: 300"
+        ),
+        metadata={"sheet": "Sales", "columns": ["Region", "Revenue"]},
+    )
+
+    chunks = processor.process_file_content(
+        [document],
+        chunk_size=35,
+        overlap_size=0,
+    )
+
+    assert len(chunks) > 1
+    assert all(
+        chunk.text.startswith("Sheet: Sales\nColumns: Region, Revenue")
+        for chunk in chunks
+    )
+    assert all(chunk.metadata["sheet"] == "Sales" for chunk in chunks)

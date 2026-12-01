@@ -30,7 +30,7 @@ The API returns a `signal` field describing the outcome. Use this table to ident
 
 | Signal                                  | Likely cause                                                   | Fix                                                                                                               |
 |-----------------------------------------|----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| `file type not supported`               | Unsupported MIME type or file extension                        | Use a supported `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, or `.docx` file. Set the multipart content type correctly. Check `FILE_ALLOWED_EXTENTIONS`. |
+| `file type not supported`               | Unsupported MIME type or file extension                        | Use a supported `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, `.docx`, or `.xlsx` file. Legacy `.xls` and macro-enabled `.xlsm` files are not supported; convert them to `.xlsx`. Set the multipart content type correctly. Check `FILE_ALLOWED_EXTENTIONS`. |
 | `file size exceeded`                    | Uploaded file exceeds the configured limit                     | Reduce the file size or increase `FILE_MAX_SIZE_IN_MB`. Check the Nginx upload limit too.                         |
 | `file upload failed`                    | The API could not write the uploaded file                      | Check the API logs, project storage directory permissions, and available disk space.                              |
 | `asset already exists`                   | The generated stored filename collided with an existing asset name in the same project | Retry the upload. The API removes the newly written file when this database conflict is detected. |
@@ -310,3 +310,10 @@ Open an issue and include: how you run the project (Docker or local), your provi
 **Cause:** DOCX support is disabled when the optional `python-docx` dependency is absent. Password-protected Word documents, legacy `.doc` files (including files renamed to `.docx`), and invalid DOCX packages are rejected.
 
 **Fix:** install the `docx` extra (or build with `EXTRAS=docx`) and upload an unencrypted, valid `.docx` file with the matching Office Open XML MIME type. Check `GET /formats` to confirm that `.docx` is listed as supported.
+
+
+### XLSX processing fails
+
+**Cause:** The workbook is invalid, exceeds `XLSX_MAX_CELLS`, or contains no non-empty data rows after its header. A worksheet may also be skipped because it is hidden.
+
+**Fix:** Open and resave the workbook as `.xlsx`, check the configured cell limit, and set `XLSX_SKIP_HIDDEN_SHEETS=false` if hidden worksheets should be ingested. Formula cells are read using cached values; recalculate and save the workbook in Excel or another spreadsheet application if formula results are missing. `.xls` and `.xlsm` files must be converted to a non-macro-enabled `.xlsx` workbook. See [Configuration](Configuration.md#document-processing).

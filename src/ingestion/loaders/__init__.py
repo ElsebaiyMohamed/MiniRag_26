@@ -34,11 +34,27 @@ except ModuleNotFoundError as exc:
         "is not installed."
     )
 
+try:
+    from .xlsx import XlsxLoader
+except ModuleNotFoundError as exc:
+    if exc.name != "openpyxl":
+        raise
+
+    XlsxLoader = None
+
+    logger.info(
+        "XLSX format disabled: optional dependency 'openpyxl' "
+        "is not installed."
+    )
+
 
 def create_default_loader_registry(
     *,
     csv_rows_per_doc: int = 20,
     csv_max_rows: int = 100_000,
+    xlsx_rows_per_doc: int = 20,
+    xlsx_max_cells: int = 1_000_000,
+    xlsx_skip_hidden_sheets: bool = True,
 ) -> LoaderRegistry:
     loader_registry = LoaderRegistry()
     loader_registry.register(TxtLoader())
@@ -61,6 +77,26 @@ def create_default_loader_registry(
             ".docx", "Missing optional dependency: python-docx"
         )
 
+    if XlsxLoader is not None:
+        loader_registry.register(
+            XlsxLoader(
+                rows_per_doc=xlsx_rows_per_doc,
+                max_cells=xlsx_max_cells,
+                skip_hidden_sheets=xlsx_skip_hidden_sheets,
+            )
+        )
+    else:
+        loader_registry.mark_disabled(
+            ".xlsx", "Missing optional dependency: openpyxl"
+        )
+
+    loader_registry.mark_disabled(
+        ".xls", "Legacy XLS workbooks are not supported; convert to .xlsx."
+    )
+    loader_registry.mark_disabled(
+        ".xlsm", "Macro-enabled workbooks are not supported; save as .xlsx."
+    )
+
     return loader_registry
 
 
@@ -78,3 +114,5 @@ if PdfLoader is not None:
     __all__.append("PdfLoader")
 if DocxLoader is not None:
     __all__.append("DocxLoader")
+if XlsxLoader is not None:
+    __all__.append("XlsxLoader")

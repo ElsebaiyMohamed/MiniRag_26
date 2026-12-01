@@ -67,7 +67,10 @@ def test_default_registry_reports_supported_and_disabled_extensions():
     registry = create_default_loader_registry()
 
     expected_supported = {".txt", ".md", ".markdown", ".csv"}
-    expected_disabled = {}
+    expected_disabled = {
+        ".xls": "Legacy XLS workbooks are not supported; convert to .xlsx.",
+        ".xlsm": "Macro-enabled workbooks are not supported; save as .xlsx.",
+    }
 
     if find_spec("docx") is not None:
         expected_supported.add(".docx")
@@ -80,6 +83,11 @@ def test_default_registry_reports_supported_and_disabled_extensions():
         expected_supported.add(".pdf")
     else:
         expected_disabled[".pdf"] = "Missing optional dependency: pymupdf"
+
+    if find_spec("openpyxl") is not None:
+        expected_supported.add(".xlsx")
+    else:
+        expected_disabled[".xlsx"] = "Missing optional dependency: openpyxl"
 
     assert registry.supported_extensions() == expected_supported
     assert registry.disabled_extensions() == expected_disabled
@@ -104,6 +112,11 @@ def test_supported_mime_types():
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         )
 
+    if find_spec("openpyxl") is not None:
+        expected_mime_types.add(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+
     assert registry.supported_mime_types() == expected_mime_types
 
 
@@ -120,3 +133,33 @@ def test_default_registry_disables_docx_when_optional_dependency_is_missing(
     assert registry.disabled_extensions()[".docx"] == (
         "Missing optional dependency: python-docx"
     )
+
+
+def test_default_registry_disables_xlsx_when_optional_dependency_is_missing(
+    monkeypatch,
+):
+    from ingestion import loaders
+
+    monkeypatch.setattr(loaders, "XlsxLoader", None)
+
+    registry = loaders.create_default_loader_registry()
+
+    assert ".xlsx" not in registry.supported_extensions()
+    assert registry.disabled_extensions()[".xlsx"] == (
+        "Missing optional dependency: openpyxl"
+    )
+
+
+def test_default_registry_applies_xlsx_specific_settings():
+    pytest.importorskip("openpyxl")
+    registry = create_default_loader_registry(
+        xlsx_rows_per_doc=7,
+        xlsx_max_cells=1234,
+        xlsx_skip_hidden_sheets=False,
+    )
+
+    loader = registry.for_path(Path("workbook.xlsx"))
+
+    assert loader.rows_per_doc == 7
+    assert loader.max_cells == 1234
+    assert loader.skip_hidden_sheets is False

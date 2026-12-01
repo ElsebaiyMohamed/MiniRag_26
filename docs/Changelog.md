@@ -6,8 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+
 ### Added
 
+- Add optional XLSX workbook ingestion with independent sheet-aware row grouping, streaming reads, formula cached-value handling, ISO 8601 date formatting, configurable hidden-sheet filtering, and a workbook cell limit (`#74`).
+- Add XLSX loader fixtures and unit coverage for multiple sheets, header detection, hidden/empty sheets, formulas, merged cells, dates, Arabic content, cell limits, and 50,000-row peak-RSS measurement (`#74`).
 - Add optional DOCX ingestion with paragraph/table reading-order preservation, heading-based section metadata, and table row rendering (`#73`).
 - Preserve DOCX section metadata through chunking by flushing chunks when the section path changes (`#73`).
 - Add DOCX loader fixtures and tests for interleaved tables, nested headings, Arabic text, empty documents, encrypted files, legacy `.doc` files, and invalid packages (`#73`).
@@ -18,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Register XLSX when the optional `xlsx` extra is installed and report unsupported `.xls` and `.xlsm` formats with explicit reasons (`#74`).
 - Register DOCX only when the optional `python-docx` dependency is installed; report the format as disabled otherwise (`#73`).
 - Keep `GET /formats`'s not-implemented list limited to formats without loaders; CSV and DOCX are reported as supported or disabled instead (`#73`).
 - Update README, API, configuration, and troubleshooting documentation for DOCX support and its extraction limitations (`#73`).
