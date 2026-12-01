@@ -84,7 +84,7 @@ Give the printed API key to the client once. Store only the printed SHA-256 hash
 
 | Variable | Required | Description |
 |---|---|---|
-| `FILE_ALLOWED_EXTENTIONS` | yes | Additional allowlist of accepted upload MIME types. A MIME type must be allowed by this setting and must match the loader registered for the filename extension. |
+| `FILE_ALLOWED_EXTENTIONS` | yes | Additional allowlist of accepted upload MIME types. A MIME type must be allowed by this setting and must match the loader registered for the filename extension. Include `application/vnd.openxmlformats-officedocument.wordprocessingml.document` when enabling DOCX uploads. |
 | `FILE_MAX_SIZE_IN_MB` | yes | Maximum upload size in megabytes |
 | `FILE_DEAFAULT_CHUNK_SIZE` | yes | Bytes read per iteration while streaming an upload to disk (for example `256000`) |
 

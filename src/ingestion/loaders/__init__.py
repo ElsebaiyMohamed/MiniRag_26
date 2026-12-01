@@ -21,6 +21,19 @@ except ModuleNotFoundError as exc:
         "is not installed."
     )
 
+try:
+    from .docx import DocxLoader
+except ModuleNotFoundError as exc:
+    if exc.name != "docx":
+        raise
+
+    DocxLoader = None
+
+    logger.info(
+        "DOCX format disabled: optional dependency 'python-docx' "
+        "is not installed."
+    )
+
 
 def create_default_loader_registry(
     *,
@@ -41,6 +54,13 @@ def create_default_loader_registry(
     else:
         loader_registry.mark_disabled(".pdf", "Missing optional dependency: pymupdf")
 
+    if DocxLoader is not None:
+        loader_registry.register(DocxLoader())
+    else:
+        loader_registry.mark_disabled(
+            ".docx", "Missing optional dependency: python-docx"
+        )
+
     return loader_registry
 
 
@@ -56,3 +76,5 @@ __all__ = [
 
 if PdfLoader is not None:
     __all__.append("PdfLoader")
+if DocxLoader is not None:
+    __all__.append("DocxLoader")

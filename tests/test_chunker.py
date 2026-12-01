@@ -102,3 +102,27 @@ def test_process_file_content_overlap_has_no_effect(processor):
     chunks_with_overlap = processor.process_file_content(documents, chunk_size=1000, overlap_size=50)
 
     assert [c.text for c in chunks_no_overlap] == [c.text for c in chunks_with_overlap]
+
+
+def test_flushes_chunks_when_docx_section_metadata_changes(processor):
+    documents = [
+        LoadedDocument(
+            text="First section content",
+            metadata={"section": "Operations"},
+        ),
+        LoadedDocument(
+            text="Second section content",
+            metadata={"section": "Operations > Controls"},
+        ),
+    ]
+
+    chunks = processor.process_file_content(documents, chunk_size=1000)
+
+    assert [chunk.text for chunk in chunks] == [
+        "First section content",
+        "Second section content",
+    ]
+    assert [chunk.metadata["section"] for chunk in chunks] == [
+        "Operations",
+        "Operations > Controls",
+    ]

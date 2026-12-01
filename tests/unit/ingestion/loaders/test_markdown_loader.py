@@ -172,6 +172,9 @@ def test_default_registry_registers_markdown_loader():
     if find_spec("pymupdf") is not None:
         expected_extensions.add(".pdf")
 
+    if find_spec("docx") is not None:
+        expected_extensions.add(".docx")
+
     assert registry.supported_extensions() == expected_extensions
 
     assert isinstance(

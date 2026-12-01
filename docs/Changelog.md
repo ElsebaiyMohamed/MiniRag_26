@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add optional DOCX ingestion with paragraph/table reading-order preservation, heading-based section metadata, and table row rendering (`#73`).
+- Preserve DOCX section metadata through chunking by flushing chunks when the section path changes (`#73`).
+- Add DOCX loader fixtures and tests for interleaved tables, nested headings, Arabic text, empty documents, encrypted files, legacy `.doc` files, and invalid packages (`#73`).
 - Add CSV ingestion with delimiter detection, encoding fallback, row-oriented documents that retain column names, configurable row grouping, row metadata, and maximum-row validation (`#72`).
 - Add CSV loader unit tests and an end-to-end upload, processing, indexing, and search workflow test (`#72`).
 - Add optional dependency extras for PDF, DOCX, XLSX, and EPUB formats, with an explicit `all` dependency group (`#76`).
@@ -15,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Register DOCX only when the optional `python-docx` dependency is installed; report the format as disabled otherwise (`#73`).
+- Keep `GET /formats`'s not-implemented list limited to formats without loaders; CSV and DOCX are reported as supported or disabled instead (`#73`).
+- Update README, API, configuration, and troubleshooting documentation for DOCX support and its extraction limitations (`#73`).
 - Update README, API, configuration, and troubleshooting documentation for CSV ingestion and its settings (`#72`).
 - Make optional document-format dependencies independently installable to keep the default installation slim (`#76`).
 - Update Docker builds to select optional format dependencies through the `EXTRAS` build argument (`#76`).

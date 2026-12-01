@@ -148,21 +148,26 @@ Returns the document formats available in the running application.
 
 The response distinguishes:
 
-- `supported`: formats with registered loaders.
-- `disabled`: formats whose optional dependencies are unavailable.
+- `supported`: formats with registered loaders, including `.docx` when the `docx` extra is installed.
+- `disabled`: implemented formats whose optional dependencies are unavailable (for example, `.docx` when `python-docx` is absent).
 - `not_implemented`: formats that do not yet have a loader implementation.
 
 ```bash
 curl http://localhost:8000/formats
 ```
 
-**200**
+**200** (example when the `docx` extra is not installed)
 
 ```json
 {
-  "supported": ['txt', ],
-  "disabled": {'pdf': 'pymupdf not installed'},
-  "not_implemented": ['docs', ]
+  "supported": [".csv", ".markdown", ".md", ".pdf", ".txt"],
+  "disabled": [
+    {
+      "extension": ".docx",
+      "reason": "Missing optional dependency: python-docx"
+    }
+  ],
+  "not_implemented": [".epub", ".xlsx"]
 }
 ```
 
@@ -174,7 +179,9 @@ Uploads one file as `multipart/form-data` with the field name `file`. The filena
 registered document loader, the MIME type must also be allowed by `FILE_ALLOWED_EXTENTIONS`, and the file must stay within
 `FILE_MAX_SIZE_IN_MB`. See [Configuration](Configuration.md).
 
-The accepted formats depend on the installed optional dependencies. TXT, Markdown, and CSV are always available. PDF requires the `pdf` extra. CSV uploads require a `.csv` filename extension and accept `text/csv`, `application/vnd.ms-excel`, or `text/plain`. Use `GET /formats` to inspect the formats registered by the running application.
+The accepted formats depend on the installed optional dependencies. TXT, Markdown, and CSV are always available. PDF requires the `pdf` extra; DOCX requires the `docx` extra. CSV uploads require a `.csv` filename extension and accept `text/csv`, `application/vnd.ms-excel`, or `text/plain`. DOCX uploads require the `.docx` extension and MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`. Use `GET /formats` to inspect the formats registered by the running application.
+
+DOCX extraction preserves paragraph/table order and records the current heading hierarchy in each loaded section's `section` metadata. Headers, footers, comments, and embedded images are ignored. Encrypted documents and legacy `.doc` files are not supported.
 
 
 **pdf example**
@@ -187,6 +194,12 @@ curl -X POST http://localhost:8000/api/v1/data/upload/1 \
 ```bash
 curl -X POST http://localhost:8000/api/v1/data/upload/1 \
   -F "file=@products.csv;type=text/csv"
+```
+
+**docx example**
+```bash
+curl -X POST http://localhost:8000/api/v1/data/upload/1 \
+  -F "file=@policy.docx;type=application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 ```
 
 **200**
