@@ -2,8 +2,10 @@ APP_NAME="MiniRag_26"
 APP_DESCRIPTION="Question Answering System"
 
 
-FILE_ALLOWED_EXTENTIONS=["application/pdf","text/plain","text/markdown","text/x-markdown"]
+FILE_ALLOWED_EXTENTIONS=["application/pdf","text/plain","text/markdown","text/x-markdown", "text/csv", "application/vnd.ms-excel"]
 FILE_MAX_SIZE_IN_MB=10
+CSV_ROWS_PER_DOC=20
+CSV_MAX_ROWS=100000
 FILE_DEAFAULT_CHUNK_SIZE=256000
 PROCESSING_MAX_CONCURRENCY=2
 

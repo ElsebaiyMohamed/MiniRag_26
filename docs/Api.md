@@ -174,12 +174,19 @@ Uploads one file as `multipart/form-data` with the field name `file`. The filena
 registered document loader, the MIME type must also be allowed by `FILE_ALLOWED_EXTENTIONS`, and the file must stay within
 `FILE_MAX_SIZE_IN_MB`. See [Configuration](Configuration.md).
 
-The accepted formats depend on the installed optional dependencies. TXT and Markdown are always available. PDF requires the `pdf` extra. Use `GET /formats` to inspect the formats registered by the running application.
+The accepted formats depend on the installed optional dependencies. TXT, Markdown, and CSV are always available. PDF requires the `pdf` extra. CSV uploads require a `.csv` filename extension and accept `text/csv`, `application/vnd.ms-excel`, or `text/plain`. Use `GET /formats` to inspect the formats registered by the running application.
 
 
+**pdf example**
 ```bash
 curl -X POST http://localhost:8000/api/v1/data/upload/1 \
   -F "file=@document.pdf;type=application/pdf"
+```
+
+**csv example**
+```bash
+curl -X POST http://localhost:8000/api/v1/data/upload/1 \
+  -F "file=@products.csv;type=text/csv"
 ```
 
 **200**
@@ -211,6 +218,16 @@ curl -X POST http://localhost:8000/api/v1/data/upload/1 \
 The endpoint returns `200` with `PROCESSING_SUCCESS` after processing attempts. Check `no_files_success` and `no_records_added` to determine the outcome. Files that produce no chunks are counted as unsuccessful.
 
 `PROCESSING_FAILED` remains declared in `ResponseSignal`, but this endpoint preserves the existing aggregate `PROCESSING_SUCCESS` response and reports per-file failures through `no_files_success` and `no_records_added`.
+
+### CSV processing
+
+CSV files are loaded as row-oriented documents. Each non-empty cell is rendered as
+`<column>: <value>`, keeping the column name alongside its value. Rows are grouped
+according to `CSV_ROWS_PER_DOC`; each resulting document includes `source`,
+`row_start`, `row_end`, and `columns` metadata.
+
+Files exceeding `CSV_MAX_ROWS` or containing invalid CSV data produce a per-file
+processing failure rather than silently truncating the input.
 
 **Body**
 

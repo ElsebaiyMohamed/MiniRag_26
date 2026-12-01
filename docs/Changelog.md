@@ -8,11 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add CSV ingestion with delimiter detection, encoding fallback, row-oriented documents that retain column names, configurable row grouping, row metadata, and maximum-row validation (`#72`).
+- Add CSV loader unit tests and an end-to-end upload, processing, indexing, and search workflow test (`#72`).
 - Add optional dependency extras for PDF, DOCX, XLSX, and EPUB formats, with an explicit `all` dependency group (`#76`).
 - Add `GET /formats` to report supported, disabled, and not-yet-implemented document formats (`#76`).
 
 ### Changed
 
+- Update README, API, configuration, and troubleshooting documentation for CSV ingestion and its settings (`#72`).
 - Make optional document-format dependencies independently installable to keep the default installation slim (`#76`).
 - Update Docker builds to select optional format dependencies through the `EXTRAS` build argument (`#76`).
 - Update README, Docker, API, and troubleshooting documentation for optional format dependencies and format discovery (`#76`).

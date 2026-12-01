@@ -192,6 +192,14 @@ MIME type is not included in `FILE_ALLOWED_EXTENTIONS`.
 
 **Fix:** pass an explicit `chunk_size`, for example a few hundred to about a thousand characters, and tune it by checking search results.
 
+### CSV processing fails
+
+**Cause:** The CSV file is malformed, cannot be decoded, or exceeds `CSV_MAX_ROWS`.
+
+**Fix:** Check the file encoding and CSV structure. Confirm that the first row contains
+the expected column headers, and increase `CSV_MAX_ROWS` if the file legitimately
+contains more rows. See [Configuration](Configuration.md#document-processing).
+
 ## Indexing
 
 ### Push fails with a dimension error

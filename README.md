@@ -31,10 +31,11 @@ It is now being developed beyond the course: new file formats, advanced chunking
 
 **Available today**
 
-- **Document ingestion:** upload `.txt`, `.md`, `.markdown`, and `.pdf` files.
-  - TXT and Markdown support is always available.
+- **Document ingestion:** upload `.txt`, `.md`, `.markdown`, `.pdf`, and `.csv` files.
+  - TXT, Markdown, and CSV support is always available.
   - PDF support requires the optional `pdf` dependency extra.
   - TXT files use Python's standard library with UTF-8 encoding.
+  - CSV files preserve column names in each row rendering, support comma, semicolon, and tab delimiters, and group rows into configurable documents.
   - PDFs are processed with PyMuPDF, extracting text page by page.
   - Markdown files preserve headings, lists, tables, and code blocks.
   - Markdown YAML front matter and HTML comments are removed during loading.
