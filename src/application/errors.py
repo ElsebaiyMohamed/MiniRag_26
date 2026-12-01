@@ -4,6 +4,8 @@
 class DomainError(Exception):
     """Base class for errors with an HTTP-facing application contract."""
 
+class DocumentLoadError(Exception):
+    """A document could not be decoded or parsed during processing."""
 
 class IngestFileError(DomainError):
     """Base exception for file ingestion failures."""

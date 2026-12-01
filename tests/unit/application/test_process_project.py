@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from application.errors import ProjectNotFound
+from application.errors import DocumentLoadError, ProjectNotFound
 from application.ports import ProjectAsset
 from application.use_cases.process_asset import ProcessAssetResult
 from application.use_cases.process_project import (
@@ -111,6 +111,8 @@ async def test_process_project_processes_only_uploaded_assets(build_use_case):
     assert processor.calls[0].asset_id == 1
     assert result.file_results[0].file_type == "txt"
     assert result.file_results[0].outcome == "success"
+    assert result.file_results[0].file_name == "one.txt"
+    assert result.file_results[0].error is None
 
 
 @pytest.mark.asyncio
@@ -197,3 +199,50 @@ async def test_process_project_rejects_unknown_project(build_use_case):
 
     with pytest.raises(ProjectNotFound):
         await use_case.execute(ProcessProjectCommand(project_id=7))
+
+@pytest.mark.asyncio
+async def test_process_project_exposes_document_load_error(build_use_case):
+    assets = [
+        asset(1, "broken.csv", AssetStatus.UPLOADED.value),
+        asset(2, "valid.txt", AssetStatus.UPLOADED.value),
+    ]
+    use_case, *_ = build_use_case(
+        assets,
+        {
+            1: DocumentLoadError("CSV file is malformed."),
+            2: ProcessAssetResult(success=True, chunk_count=2),
+        },
+    )
+
+    result = await use_case.execute(ProcessProjectCommand(project_id=7))
+
+    assert result.no_files_proceeds == 2
+    assert result.no_files_success == 1
+
+    failed_file, successful_file = result.file_results
+
+    assert failed_file.file_name == "broken.csv"
+    assert failed_file.outcome == "failure"
+    assert failed_file.error == "CSV file is malformed."
+
+    assert successful_file.file_name == "valid.txt"
+    assert successful_file.outcome == "success"
+    assert successful_file.error is None
+
+
+@pytest.mark.asyncio
+async def test_process_project_hides_unexpected_exception_details(
+    build_use_case,
+):
+    assets = [
+        asset(1, "broken.txt", AssetStatus.UPLOADED.value),
+    ]
+    use_case, *_ = build_use_case(
+        assets,
+        {1: RuntimeError("database password leaked")},
+    )
+
+    result = await use_case.execute(ProcessProjectCommand(project_id=7))
+
+    assert result.file_results[0].error == "File processing failed."
+    assert "database password leaked" not in result.file_results[0].error

@@ -167,7 +167,7 @@ def test_preserves_horizontal_rule_without_front_matter(loader, tmp_path):
 def test_default_registry_registers_markdown_loader():
     registry = create_default_loader_registry()
 
-    expected_extensions = {".txt", ".md", ".markdown"}
+    expected_extensions = {".txt", ".md", ".markdown", ".csv"}
 
     if find_spec("pymupdf") is not None:
         expected_extensions.add(".pdf")

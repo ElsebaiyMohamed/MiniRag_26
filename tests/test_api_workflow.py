@@ -97,7 +97,7 @@ async def test_routers_use_dependency_overrides_and_preserve_success_contracts()
             no_files_proceeds=1,
             no_files_success=1,
             no_records_added=2,
-            file_results=[ProcessedFile("txt", "success", 0.01)],
+            file_results=[ProcessedFile("x_document.txt", "txt", "success", 0.01)],
         )
     )
     index = FakeUseCase(
@@ -173,6 +173,15 @@ async def test_routers_use_dependency_overrides_and_preserve_success_contracts()
         "no_files_proceeds": 1,
         "no_files_success": 1,
         "no_records_added": 2,
+        "file_results": [
+            {
+                "file_name": "x_document.txt",
+                "file_type": "txt",
+                "outcome": "success",
+                "duration_seconds": 0.01,
+                "error": None,
+            }
+        ],
     }
     assert index_response.status_code == 200
     assert index_response.json()["signal"] == (

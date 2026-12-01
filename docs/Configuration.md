@@ -96,9 +96,11 @@ If you run behind the bundled Nginx, its own upload limit also applies. See [Dep
 
 ### Document processing
 
-| Variable                     | Required | Default | Description                                                                                                        |
-|------------------------------|----------|---------|--------------------------------------------------------------------------------------------------------------------|
-| `PROCESSING_MAX_CONCURRENCY` | no       | `2`     | Maximum number of documents being loaded and split concurrently per application worker. Must be greater than zero. |
+| Variable                     | Required | Default  | Description                                                                                                        |
+|------------------------------|----------|----------|--------------------------------------------------------------------------------------------------------------------|
+| `PROCESSING_MAX_CONCURRENCY` | no       | `2`      | Maximum number of documents being loaded and split concurrently per application worker. Must be greater than zero. |
+| `CSV_ROWS_PER_DOC`           | no       | `20`     | Number of CSV data rows grouped into each loaded document. Must be greater than zero.                              |
+| `CSV_MAX_ROWS`               | no       | `100000` | Maximum number of CSV data rows accepted per file. Files exceeding the limit are rejected.                         |
 
 Document loading and chunking run in worker threads using `asyncio.to_thread()`.
 An asyncio semaphore limits concurrent processing operations.
