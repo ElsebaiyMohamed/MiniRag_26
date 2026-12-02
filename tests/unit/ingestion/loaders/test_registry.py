@@ -89,6 +89,22 @@ def test_default_registry_reports_supported_and_disabled_extensions():
     else:
         expected_disabled[".xlsx"] = "Missing optional dependency: openpyxl"
 
+    epub_dependencies = (
+        ("ebooklib", "ebooklib"),
+        ("bs4", "beautifulsoup4"),
+        ("lxml", "lxml"),
+    )
+    missing_epub_dependency = next(
+        (package for module, package in epub_dependencies if find_spec(module) is None),
+        None,
+    )
+    if missing_epub_dependency is None:
+        expected_supported.add(".epub")
+    else:
+        expected_disabled[".epub"] = (
+            f"Missing optional dependency: {missing_epub_dependency}"
+        )
+
     assert registry.supported_extensions() == expected_supported
     assert registry.disabled_extensions() == expected_disabled
 
@@ -116,6 +132,9 @@ def test_supported_mime_types():
         expected_mime_types.add(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
+
+    if all(find_spec(module) is not None for module in ("ebooklib", "bs4", "lxml")):
+        expected_mime_types.add("application/epub+zip")
 
     assert registry.supported_mime_types() == expected_mime_types
 
@@ -163,3 +182,29 @@ def test_default_registry_applies_xlsx_specific_settings():
     assert loader.rows_per_doc == 7
     assert loader.max_cells == 1234
     assert loader.skip_hidden_sheets is False
+
+
+def test_default_registry_disables_epub_when_optional_loader_is_unavailable(
+    monkeypatch,
+):
+    from ingestion import loaders
+
+    monkeypatch.setattr(loaders, "EpubLoader", None)
+
+    registry = loaders.create_default_loader_registry()
+
+    assert ".epub" not in registry.supported_extensions()
+    assert registry.disabled_extensions()[".epub"].startswith(
+        "Missing optional dependency:"
+    )
+
+
+def test_default_registry_applies_epub_character_limit():
+    from ingestion import loaders
+
+    if loaders.EpubLoader is None:
+        pytest.skip("EPUB loader optional dependencies are not installed")
+
+    registry = loaders.create_default_loader_registry(epub_max_chars=1234)
+
+    assert registry.for_path(Path("book.epub")).max_chars == 1234

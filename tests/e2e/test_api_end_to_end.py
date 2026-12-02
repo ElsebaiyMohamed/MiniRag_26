@@ -632,3 +632,89 @@ async def test_docx_upload_returns_unsupported_signal_without_extra(
         ResponseSignal.FILE_TYPE_NOT_SUPPORTED.value
     )
     assert projects.projects == set()
+
+
+@pytest.mark.asyncio
+async def test_epub_upload_and_processing_end_to_end(tmp_path):
+    pytest.importorskip(
+        "ebooklib",
+        reason="EPUB end-to-end test requires the optional 'epub' extra",
+    )
+    pytest.importorskip("bs4", reason="EPUB end-to-end test requires the 'epub' extra")
+    pytest.importorskip("lxml", reason="EPUB end-to-end test requires the 'epub' extra")
+
+    fixture_path = (
+        Path(__file__).resolve().parents[1]
+        / "fixtures"
+        / "docs"
+        / "epub"
+        / "small"
+        / "alice_public_domain.epub"
+    )
+    projects = InMemoryProjectRepository()
+    assets = InMemoryAssetRepository()
+    chunks = InMemoryChunkRepository()
+    loader_registry = create_default_loader_registry()
+    chunker_factory = create_default_chunker_factory()
+    mime_type = "application/epub+zip"
+
+    ingest_file = IngestFile(
+        loader_registry=loader_registry,
+        file_storage=LocalFileStorage(Path(tmp_path)),
+        project_repository=projects,
+        asset_repository=assets,
+        allowed_mime_types={mime_type},
+        max_size_bytes=1024 * 1024,
+        chunk_size=64,
+    )
+    process_asset = ProcessAsset(
+        file_resolver=LocalAssetFileResolver(Path(tmp_path)),
+        loader_registry=loader_registry,
+        chunker_factory=chunker_factory,
+        processing_repository=InMemoryAssetProcessingRepository(assets, chunks),
+    )
+    process_project = ProcessProject(
+        project_repository=projects,
+        asset_repository=assets,
+        chunk_repository=chunks,
+        process_asset=process_asset,
+        loader_registry=loader_registry,
+        processing_semaphore=asyncio.Semaphore(2),
+    )
+
+    app = FastAPI()
+    install_exception_handlers(app)
+    app.dependency_overrides[get_settings] = lambda: SimpleNamespace(
+        AUTH_ENABLED=False,
+        API_KEYS="",
+        AUTH_HEADER="X-API-Key",
+        METRICS_TOKEN=None,
+    )
+    app.include_router(data_router)
+    app.dependency_overrides[get_ingest_file_use_case] = lambda: ingest_file
+    app.dependency_overrides[get_process_project_use_case] = lambda: process_project
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        upload = await client.post(
+            "/api/v1/data/upload/75",
+            files={"file": (fixture_path.name, fixture_path.read_bytes(), mime_type)},
+        )
+        process = await client.post(
+            "/api/v1/data/process/75",
+            json={"chunk_size": 5000},
+        )
+
+    assert upload.status_code == 200
+    assert upload.json()["signal"] == ResponseSignal.FILE_UPLOAD_SUCCESS.value
+    assert process.status_code == 200
+    assert process.json()["no_files_success"] == 1
+    assert chunks.chunks
+    assert any("Alice was beginning" in chunk.text for chunk in chunks.chunks)
+    assert any("Curiouser and curiouser" in chunk.text for chunk in chunks.chunks)
+    assert {chunk.metadata["chapter_title"] for chunk in chunks.chunks} == {
+        "Down the Rabbit-Hole",
+        "The Pool of Tears",
+    }

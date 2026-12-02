@@ -12,6 +12,7 @@ class FakeLoaderResolver:
     def disabled_extensions(self) -> dict[str, str]:
         return {
             ".docx": "Missing optional dependency: python-docx",
+            ".epub": "Missing optional dependency: ebooklib",
             ".pdf": "Missing optional dependency: pymupdf",
             ".xls": "Legacy XLS workbooks are not supported; convert to .xlsx.",
             ".xlsm": "Macro-enabled workbooks are not supported; save as .xlsx.",
@@ -33,6 +34,10 @@ def test_get_available_formats():
             reason="Missing optional dependency: python-docx",
         ),
         DisabledFormat(
+            extension=".epub",
+            reason="Missing optional dependency: ebooklib",
+        ),
+        DisabledFormat(
             extension=".pdf",
             reason="Missing optional dependency: pymupdf",
         ),
@@ -45,6 +50,4 @@ def test_get_available_formats():
             reason="Macro-enabled workbooks are not supported; save as .xlsx.",
         ),
     ]
-    assert result.not_implemented == [
-        ".epub",
-    ]
+    assert result.not_implemented == []

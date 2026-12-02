@@ -1,7 +1,7 @@
 # MiniRag_26 ingestion fixtures
 
 This archive contains a deterministic fixture corpus for the currently implemented ingestion formats:
-**TXT, PDF, Markdown, and DOCX**.
+**TXT, PDF, Markdown, DOCX, and EPUB**.
 
 ## Layout
 
@@ -9,6 +9,7 @@ This archive contains a deterministic fixture corpus for the currently implement
 - `docs/pdf/`: extractable, multilingual, multipage, edge-case, and stress PDFs
 - `docs/markdown/`: Markdown structures, multilingual content, and size variants
 - `docs/docx/`: heading/list/table order, Arabic right-to-left text, empty, encrypted, legacy, and invalid Word documents
+- `docs/epub/`: public-domain English chapters, Arabic right-to-left text, image-only content, and an encryption metadata package
 - `golden/`: reserved directories for issue #100. No golden outputs are included.
 
 
@@ -34,7 +35,8 @@ This archive contains a deterministic fixture corpus for the currently implement
 - Arabic PDF glyph rendering depends on the PDF library/font environment. The Arabic TXT and Markdown fixtures are the reliable Unicode source fixtures.
 - Stress files are intentionally sizable. Tests should not load every stress fixture in every fast unit-test run; mark heavy tests separately where appropriate.
 - DOCX fixtures include interleaved paragraphs and tables, nested heading levels, Arabic text, an empty package, an encrypted OOXML file, a legacy binary `.doc` renamed to `.docx`, and an invalid package.
-- All content is synthetic and contains no personal data.
+- EPUB fixtures include a short excerpt from the public-domain *Alice's Adventures in Wonderland* with manifest order intentionally different from spine order, an Arabic RTL book, an image-only chapter, and a package containing `META-INF/encryption.xml`.
+- Except for the identified public-domain English excerpt, fixture content is synthetic and contains no personal data.
 
 ## Regeneration
 

@@ -178,6 +178,9 @@ def test_default_registry_registers_markdown_loader():
     if find_spec("openpyxl") is not None:
         expected_extensions.add(".xlsx")
 
+    if all(find_spec(module) is not None for module in ("ebooklib", "bs4", "lxml")):
+        expected_extensions.add(".epub")
+
     assert registry.supported_extensions() == expected_extensions
 
     assert isinstance(

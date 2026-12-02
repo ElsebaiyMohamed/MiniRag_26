@@ -258,6 +258,10 @@ async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_for
                         reason="Missing optional dependency: python-docx",
                     ),
                     DisabledFormat(
+                        extension=".epub",
+                        reason="Missing optional dependency: ebooklib",
+                    ),
+                    DisabledFormat(
                         extension=".pdf",
                         reason="Missing optional dependency: pymupdf",
                     ),
@@ -274,7 +278,7 @@ async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_for
                         ),
                     ),
                 ],
-                not_implemented=[".epub"],
+                not_implemented=[],
             )
 
     app.dependency_overrides[get_available_formats_use_case] = (
@@ -296,6 +300,10 @@ async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_for
                 "reason": "Missing optional dependency: python-docx",
             },
             {
+                "extension": ".epub",
+                "reason": "Missing optional dependency: ebooklib",
+            },
+            {
                 "extension": ".pdf",
                 "reason": "Missing optional dependency: pymupdf",
             },
@@ -312,7 +320,7 @@ async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_for
                 ),
             },
         ],
-        "not_implemented": [".epub"],
+        "not_implemented": [],
     }
 
 def test_domain_error_mapping_covers_every_concrete_domain_error_once():
