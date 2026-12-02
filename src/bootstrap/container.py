@@ -139,6 +139,7 @@ async def build_container(settings: Settings | None = None) -> Container:
             xlsx_rows_per_doc=settings.XLSX_ROWS_PER_DOC,
             xlsx_max_cells=settings.XLSX_MAX_CELLS,
             xlsx_skip_hidden_sheets=settings.XLSX_SKIP_HIDDEN_SHEETS,
+            epub_max_chars=settings.EPUB_MAX_CHARS,
         )
 
         chunker_factory = create_default_chunker_factory()

@@ -24,8 +24,8 @@ class DefaultChunker:
             doc_text = doc.text or ""
             doc_metadata = doc.metadata or {}
 
-            # Keep DOCX sections and XLSX worksheets in separate chunks so
-            # metadata remains aligned with the content represented.
+            # Keep DOCX sections, XLSX worksheets, and EPUB chapters in
+            # separate chunks so metadata remains aligned with the content.
             section_changed = (
                 "section" in doc_metadata
                 and doc_metadata.get("section")
@@ -38,7 +38,19 @@ class DefaultChunker:
                 or doc_metadata.get("columns") != current_metadata.get("columns")
                 or doc_metadata.get("source") != current_metadata.get("source")
             )
-            if current_chunk_text and (section_changed or sheet_context_changed):
+            chapter_context_changed = (
+                "chapter_index" in doc_metadata
+                or "chapter_index" in current_metadata
+            ) and (
+                doc_metadata.get("chapter_index")
+                != current_metadata.get("chapter_index")
+                or doc_metadata.get("source") != current_metadata.get("source")
+            )
+            if current_chunk_text and (
+                section_changed
+                or sheet_context_changed
+                or chapter_context_changed
+            ):
                 chunks.append(
                     Chunk(
                         text=current_chunk_text.strip(),

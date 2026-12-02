@@ -37,6 +37,7 @@ class Settings(DatabaseSettings):
     XLSX_ROWS_PER_DOC: int = Field(default=20, ge=1)
     XLSX_MAX_CELLS: int = Field(default=1_000_000, ge=1)
     XLSX_SKIP_HIDDEN_SHEETS: bool = True
+    EPUB_MAX_CHARS: int = Field(default=5_000_000, ge=1)
 
     FILE_DEAFAULT_CHUNK_SIZE: int
     PROCESSING_MAX_CONCURRENCY: int = Field(default=2, ge=1)
