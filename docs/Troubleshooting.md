@@ -30,7 +30,7 @@ The API returns a `signal` field describing the outcome. Use this table to ident
 
 | Signal                                  | Likely cause                                                   | Fix                                                                                                               |
 |-----------------------------------------|----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| `file type not supported`               | Unsupported MIME type or file extension                        | Use a supported `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, `.docx`, or `.xlsx` file. Legacy `.xls` and macro-enabled `.xlsm` files are not supported; convert them to `.xlsx`. Set the multipart content type correctly. Check `FILE_ALLOWED_EXTENTIONS`. |
+| `file type not supported`               | Unsupported MIME type or file extension                        | Use a supported `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, `.docx`, `.xlsx`, or `.epub` file. Legacy `.xls` and macro-enabled `.xlsm` files are not supported; convert them to `.xlsx`. Set the multipart content type correctly. Check `FILE_ALLOWED_EXTENTIONS`. |
 | `file size exceeded`                    | Uploaded file exceeds the configured limit                     | Reduce the file size or increase `FILE_MAX_SIZE_IN_MB`. Check the Nginx upload limit too.                         |
 | `file upload failed`                    | The API could not write the uploaded file                      | Check the API logs, project storage directory permissions, and available disk space.                              |
 | `asset already exists`                   | The generated stored filename collided with an existing asset name in the same project | Retry the upload. The API removes the newly written file when this database conflict is detected. |
@@ -150,7 +150,7 @@ The stack publishes these host ports: `80` (Nginx), `8000` (API), `5432` (Postgr
 2. If it is disabled, rebuild the application image with the corresponding extra. For example:
 
 ```bash
-EXTRAS=pdf,docx docker compose build fastapi
+EXTRAS=pdf,docx,xlsx,epub docker compose build fastapi
 docker compose up -d fastapi
 ```
 3. If the format is not implemented, installing its dependency will not enable it. A loader implementation is required.
@@ -160,7 +160,7 @@ docker compose up -d fastapi
 **Cause:** the filename extension has no registered loader, the MIME type does not match the selected loader, or the
 MIME type is not included in `FILE_ALLOWED_EXTENTIONS`.
 
-**Fix:** use a supported extension and its matching MIME type. For example, `.pdf` requires `application/pdf`, `.docx` requires `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `.txt` requires `text/plain`, and Markdown accepts `text/markdown`, `text/x-markdown`, or `text/plain`.
+**Fix:** use a supported extension and its matching MIME type. For example, `.pdf` requires `application/pdf`, `.docx` requires `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `.txt` requires `text/plain`, `.epub` requires `application/epub+zip`, and Markdown accepts `text/markdown`, `text/x-markdown`, or `text/plain`.
 
 ### Upload returns `file size exceeded`
 
@@ -317,3 +317,10 @@ Open an issue and include: how you run the project (Docker or local), your provi
 **Cause:** The workbook is invalid, exceeds `XLSX_MAX_CELLS`, or contains no non-empty data rows after its header. A worksheet may also be skipped because it is hidden.
 
 **Fix:** Open and resave the workbook as `.xlsx`, check the configured cell limit, and set `XLSX_SKIP_HIDDEN_SHEETS=false` if hidden worksheets should be ingested. Formula cells are read using cached values; recalculate and save the workbook in Excel or another spreadsheet application if formula results are missing. `.xls` and `.xlsm` files must be converted to a non-macro-enabled `.xlsx` workbook. See [Configuration](Configuration.md#document-processing).
+
+
+### EPUB upload or processing fails
+
+**Cause:** EPUB support is disabled when one of the optional `ebooklib`, `beautifulsoup4`, or `lxml` dependencies is absent. The loader also rejects malformed packages, EPUBs containing `META-INF/encryption.xml`, and books whose extracted text or decompressed EPUB package content exceeds the configured safety limits. Image-only chapters contain no extractable text.
+
+**Fix:** install the `epub` extra (or build with `EXTRAS=epub`), check `GET /formats`, and upload a valid, unencrypted `.epub` file with MIME type `application/epub+zip`. Increase `EPUB_MAX_CHARS` only when the book is trusted and the worker has sufficient memory. Scanned or image-only content requires OCR, which is not provided by this loader.

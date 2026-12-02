@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add optional EPUB ingestion in spine reading order, with one document per XHTML chapter and chapter/book/language metadata (`#75`).
+- Add EPUB fixtures for a public-domain English excerpt, Arabic RTL text, image-only content, and DRM metadata, plus tests for reading order, metadata, HTML sanitization, extraction limits, and encrypted-package rejection (`#75`).
 - Add optional XLSX workbook ingestion with independent sheet-aware row grouping, streaming reads, formula cached-value handling, ISO 8601 date formatting, configurable hidden-sheet filtering, and a workbook cell limit (`#74`).
 - Add XLSX loader fixtures and unit coverage for multiple sheets, header detection, hidden/empty sheets, formulas, merged cells, dates, Arabic content, cell limits, and 50,000-row peak-RSS measurement (`#74`).
 - Add optional DOCX ingestion with paragraph/table reading-order preservation, heading-based section metadata, and table row rendering (`#73`).
@@ -21,9 +23,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Register EPUB only when the `epub` extra is installed, report `.epub` as disabled when dependencies are missing, and enforce extracted-text and decompressed-content limits (`#75`).
+- Update README, API, configuration, troubleshooting, environment examples, and engineering context for EPUB support (`#75`).
 - Register XLSX when the optional `xlsx` extra is installed and report unsupported `.xls` and `.xlsm` formats with explicit reasons (`#74`).
 - Register DOCX only when the optional `python-docx` dependency is installed; report the format as disabled otherwise (`#73`).
-- Keep `GET /formats`'s not-implemented list limited to formats without loaders; CSV and DOCX are reported as supported or disabled instead (`#73`).
+- Keep `GET /formats`'s not-implemented list limited to formats without loaders; CSV, DOCX, and EPUB are reported as supported or disabled instead (`#73`, `#75`).
 - Update README, API, configuration, and troubleshooting documentation for DOCX support and its extraction limitations (`#73`).
 - Update README, API, configuration, and troubleshooting documentation for CSV ingestion and its settings (`#72`).
 - Make optional document-format dependencies independently installable to keep the default installation slim (`#76`).
