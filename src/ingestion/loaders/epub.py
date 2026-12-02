@@ -306,6 +306,9 @@ class EpubLoader:
                     total_decompressed_bytes += len(content)
 
                     text, heading_title = _extract_html(content)
+                    # Neutralize CDATA terminator to prevent prompt-wrapper breakout
+                    # when this untrusted content is embedded downstream.
+                    text = text.replace("]]>", "]]&gt;")
                     total_chars += len(text)
                     if total_chars > self.max_chars:
                         raise DocumentLoadError(
