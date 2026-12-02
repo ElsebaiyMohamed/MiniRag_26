@@ -90,8 +90,8 @@ def test_default_registry_reports_supported_and_disabled_extensions():
         expected_disabled[".xlsx"] = "Missing optional dependency: openpyxl"
 
     epub_dependencies = (
-        ("ebooklib", "ebooklib"),
         ("bs4", "beautifulsoup4"),
+        ("ebooklib", "ebooklib"),
         ("lxml", "lxml"),
     )
     missing_epub_dependency = next(
