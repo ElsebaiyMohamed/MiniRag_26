@@ -19,7 +19,7 @@ class AvailableFormatsResult:
 class GetAvailableFormats:
     """Reports supported, disabled, and not-yet-implemented formats."""
 
-    NOT_IMPLEMENTED_FORMATS = (".epub",)
+    NOT_IMPLEMENTED_FORMATS: tuple[str, ...] = ()
 
     def __init__(self, loader_resolver: LoaderResolver):
         self.loader_resolver = loader_resolver

@@ -72,6 +72,7 @@ def make_settings():
         XLSX_ROWS_PER_DOC=20,
         XLSX_MAX_CELLS=1_000_000,
         XLSX_SKIP_HIDDEN_SHEETS=True,
+        EPUB_MAX_CHARS=5_000_000,
     )
 
 

@@ -47,6 +47,25 @@ except ModuleNotFoundError as exc:
         "is not installed."
     )
 
+try:
+    from .epub import EpubLoader
+except ModuleNotFoundError as exc:
+    _EPUB_DEPENDENCIES = {
+        "ebooklib": "ebooklib",
+        "bs4": "beautifulsoup4",
+        "lxml": "lxml",
+    }
+    if exc.name not in _EPUB_DEPENDENCIES:
+        raise
+
+    EpubLoader = None
+    _EPUB_DISABLED_REASON = (
+        "Missing optional dependency: " + _EPUB_DEPENDENCIES[exc.name]
+    )
+    logger.info("EPUB format disabled: %s.", _EPUB_DISABLED_REASON)
+else:
+    _EPUB_DISABLED_REASON = "Missing optional dependency: EPUB dependencies"
+
 
 def create_default_loader_registry(
     *,
@@ -55,6 +74,7 @@ def create_default_loader_registry(
     xlsx_rows_per_doc: int = 20,
     xlsx_max_cells: int = 1_000_000,
     xlsx_skip_hidden_sheets: bool = True,
+    epub_max_chars: int = 5_000_000,
 ) -> LoaderRegistry:
     loader_registry = LoaderRegistry()
     loader_registry.register(TxtLoader())
@@ -90,6 +110,11 @@ def create_default_loader_registry(
             ".xlsx", "Missing optional dependency: openpyxl"
         )
 
+    if EpubLoader is not None:
+        loader_registry.register(EpubLoader(max_chars=epub_max_chars))
+    else:
+        loader_registry.mark_disabled(".epub", _EPUB_DISABLED_REASON)
+
     loader_registry.mark_disabled(
         ".xls", "Legacy XLS workbooks are not supported; convert to .xlsx."
     )
@@ -116,3 +141,5 @@ if DocxLoader is not None:
     __all__.append("DocxLoader")
 if XlsxLoader is not None:
     __all__.append("XlsxLoader")
+if EpubLoader is not None:
+    __all__.append("EpubLoader")

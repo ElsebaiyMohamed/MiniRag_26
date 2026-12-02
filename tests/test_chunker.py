@@ -180,3 +180,35 @@ def test_repeats_xlsx_sheet_and_column_context_in_every_chunk(processor):
         for chunk in chunks
     )
     assert all(chunk.metadata["sheet"] == "Sales" for chunk in chunks)
+
+
+def test_flushes_chunks_when_epub_chapter_metadata_changes(processor):
+    documents = [
+        LoadedDocument(
+            text="First chapter content",
+            metadata={
+                "source": "book.epub",
+                "chapter_index": 0,
+                "chapter_title": "First chapter",
+            },
+        ),
+        LoadedDocument(
+            text="Second chapter content",
+            metadata={
+                "source": "book.epub",
+                "chapter_index": 1,
+                "chapter_title": "Second chapter",
+            },
+        ),
+    ]
+
+    chunks = processor.process_file_content(documents, chunk_size=1000)
+
+    assert [chunk.text for chunk in chunks] == [
+        "First chapter content",
+        "Second chapter content",
+    ]
+    assert [chunk.metadata["chapter_title"] for chunk in chunks] == [
+        "First chapter",
+        "Second chapter",
+    ]

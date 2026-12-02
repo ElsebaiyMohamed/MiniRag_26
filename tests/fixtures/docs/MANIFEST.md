@@ -8,6 +8,10 @@
 | docs/docx/edge_cases/password_protected.docx | DOCX | 23552 | English | Edge | Password-protected OOXML document (password: `fixture-password`) |
 | docs/docx/multilingual/arabic_rtl.docx | DOCX | 36756 | Arabic | Normal | Right-to-left Arabic text and heading metadata |
 | docs/docx/small/ordered_with_table.docx | DOCX | 36931 | English | Normal | Nested headings, list paragraphs, and an interleaved table |
+| docs/epub/edge_cases/encrypted.epub | EPUB | 1595 | English | Edge | Package includes `META-INF/encryption.xml` and must be rejected |
+| docs/epub/edge_cases/image_only.epub | EPUB | 1617 | English | Edge | XHTML chapter contains an image but no extractable text |
+| docs/epub/multilingual/arabic_rtl.epub | EPUB | 1652 | Arabic | Normal | Arabic RTL chapter with language and TOC metadata |
+| docs/epub/small/alice_public_domain.epub | EPUB | 1984 | English | Normal | Public-domain Alice excerpt; manifest order differs from spine reading order |
 | docs/markdown/edge_cases/empty.md                      |     MD |            0 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for MD ingestion                      |
 | docs/markdown/edge_cases/html_comments_and_raw_html.md |     MD |          147 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for MD ingestion                      |
 | docs/markdown/edge_cases/unclosed_fence.md             |     MD |           72 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for MD ingestion                      |
