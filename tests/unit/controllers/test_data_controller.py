@@ -186,3 +186,54 @@ async def test_validate_accepts_uppercase_extension(controller):
 
     assert is_valid is True
     assert signal == ResponseSignal.FILE_VALIDATED_SUCCESS.value
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "content_type",
+    ["TEXT/PLAIN", "text/plain; charset=utf-8"],
+)
+async def test_validate_normalizes_mime_type_before_comparison(
+    controller,
+    content_type,
+):
+    file = _make_upload_file("notes.txt", content_type, size=1024)
+
+    is_valid, signal = await controller.validate(file)
+
+    assert is_valid is True
+    assert signal == ResponseSignal.FILE_VALIDATED_SUCCESS.value
+
+
+@pytest.mark.asyncio
+async def test_validate_accepts_file_at_exact_size_limit(controller):
+    maximum_size = controller.app_settings.FILE_MAX_SIZE_IN_MB * controller.size_scale
+    file = _make_upload_file("notes.txt", "text/plain", size=maximum_size)
+
+    is_valid, signal = await controller.validate(file)
+
+    assert is_valid is True
+    assert signal == ResponseSignal.FILE_VALIDATED_SUCCESS.value
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("filename", "content_type"),
+    [
+        ("notes.txt", None),
+        ("", "text/plain"),
+        (None, "text/plain"),
+    ],
+)
+async def test_validate_rejects_missing_mime_type_or_filename(
+    controller,
+    filename,
+    content_type,
+):
+    file = _make_upload_file(filename, content_type, size=1024)
+
+    is_valid, signal = await controller.validate(file)
+
+    assert is_valid is False
+    assert signal == ResponseSignal.FILE_TYPE_NOT_SUPPORTED.value
