@@ -20,6 +20,7 @@ if str(SRC) not in sys.path:
 
 from controllers.ProcessController import ProcessController
 from scripts.generate_chunker_goldens import (
+    SUPPORTED_EXTENSIONS,
     discover_fixtures,
     load_fixture,
     normalize_metadata,
@@ -41,6 +42,21 @@ def _is_stress_enabled() -> bool:
 # Module-level constant controlling stress inclusion
 INCLUDE_STRESS = _is_stress_enabled()
 
+def _is_supported_golden(path: Path) -> bool:
+    """Only validate goldens for loaders available in this environment.
+
+    Optional document loaders are deliberately disabled when their extra is
+    not installed. Their checked-in fixture corpus may still have local golden
+    files generated on a machine with ``[all]`` installed; those files must
+    not make a minimal installation's test suite fail.
+    """
+    golden = read_golden(path)
+    source = golden.get("source")
+    if not isinstance(source, str):
+        raise AssertionError(f"Golden has no valid source path: {path}")
+    return Path(source).suffix.lower() in SUPPORTED_EXTENSIONS
+
+
 def test_every_supported_fixture_has_a_golden():
     fixtures = discover_fixtures(DOCS_DIR, include_stress=INCLUDE_STRESS)
 
@@ -49,6 +65,7 @@ def test_every_supported_fixture_has_a_golden():
         path
         for path in GOLDEN_DIR.rglob("*.json")
         if path.name not in {"MANIFEST.json", "README.json"}
+        and _is_supported_golden(path)
     } if GOLDEN_DIR.exists() else set()
 
     if not INCLUDE_STRESS:
@@ -67,6 +84,7 @@ def _get_golden_files() -> list[Path]:
         path
         for path in GOLDEN_DIR.rglob("*.json")
         if path.name not in {"MANIFEST.json", "README.json"}
+        and _is_supported_golden(path)
     )
     if not INCLUDE_STRESS:
         return [f for f in all_files if "stress" not in f.parts and "stress" not in f.name.lower()]
