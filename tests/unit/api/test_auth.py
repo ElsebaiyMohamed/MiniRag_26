@@ -259,3 +259,23 @@ async def test_metrics_token_does_not_authorize_application_routes():
             headers={"Authorization": "Bearer prometheus-secret"},
         )
     assert response.status_code == 401
+
+
+
+@pytest.mark.asyncio
+async def test_configured_authorization_header_accepts_bearer_key():
+    digest = hashlib.sha256(b"client-secret").hexdigest()
+    app = make_test_app(
+        make_settings(api_keys=digest, header_name="Authorization")
+    )
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        response = await client.get(
+            "/version",
+            headers={"Authorization": "Bearer client-secret"},
+        )
+
+    assert response.status_code == 200
