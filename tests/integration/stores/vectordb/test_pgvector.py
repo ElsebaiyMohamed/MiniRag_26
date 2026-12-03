@@ -7,6 +7,7 @@ from stores.vectordb.providers.PgVector import PgVector
 
 
 @pytest.mark.asyncio
+@pytest.mark.integration
 async def test_pgvector_collection_insert_search_and_asset_delete(pgvector_session_factory):
     collection_name = f"issue30_{uuid4().hex[:12]}"
 

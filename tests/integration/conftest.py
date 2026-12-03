@@ -23,6 +23,10 @@ async def pgvector_database():
     database_url = os.getenv("PGVECTOR_TEST_DATABASE_URL")
     if not database_url:
         pytest.skip("Set PGVECTOR_TEST_DATABASE_URL to run PostgreSQL integration tests")
+    pytest.importorskip(
+        "asyncpg",
+        reason="asyncpg is required to run PostgreSQL/pgvector integration tests",
+    )
 
     schema_name = f"test_{uuid4().hex}"
     admin_engine = create_async_engine(database_url)
