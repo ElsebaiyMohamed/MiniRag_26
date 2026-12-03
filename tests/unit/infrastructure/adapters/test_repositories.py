@@ -112,3 +112,53 @@ async def test_project_repository_exists(monkeypatch):
 
     assert await repository.exists(10) is True
     assert await repository.exists(11) is False
+
+
+@pytest.mark.asyncio
+async def test_project_repository_get_or_create_returns_project_id(monkeypatch):
+    project = SimpleNamespace(project_id=25)
+    calls = []
+
+    async def fake_get_project_or_create_one(project_id):
+        calls.append(project_id)
+        return project
+
+    monkeypatch.setattr(
+        repositories,
+        "ProjectDataModel",
+        lambda db_client: SimpleNamespace(
+            get_project_or_create_one=fake_get_project_or_create_one,
+        ),
+    )
+
+    repository = repositories.SqlAlchemyProjectRepository(object())
+
+    assert await repository.get_or_create(25) == 25
+    assert calls == [25]
+
+
+@pytest.mark.asyncio
+async def test_asset_repository_create_maps_new_asset(monkeypatch):
+    captured = []
+    created_asset = SimpleNamespace(asset_name="stored-document.txt")
+
+    async def fake_create_asset(asset):
+        captured.append(asset)
+        return created_asset
+
+    monkeypatch.setattr(
+        repositories,
+        "AssetDataModel",
+        lambda db_client: SimpleNamespace(create_asset=fake_create_asset),
+    )
+
+    repository = repositories.SqlAlchemyAssetRepository(object())
+    result = await repository.create(build_asset())
+
+    assert result.asset_name == "stored-document.txt"
+    assert len(captured) == 1
+    assert captured[0].asset_project_id == 1
+    assert captured[0].asset_type == "text/plain"
+    assert captured[0].asset_name == "document.txt"
+    assert captured[0].asset_size == 100
+    assert captured[0].asset_status == 0

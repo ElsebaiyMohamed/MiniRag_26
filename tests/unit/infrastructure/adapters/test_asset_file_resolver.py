@@ -56,3 +56,19 @@ def test_rejects_invalid_asset_names(tmp_path, asset_name):
             project_id=10,
             asset_name=asset_name,
         )
+
+def test_rejects_symlink_that_escapes_project_directory(tmp_path):
+    resolver = LocalAssetFileResolver(tmp_path)
+    project_dir = tmp_path / "assets" / "files" / "10"
+    project_dir.mkdir(parents=True)
+    outside_file = tmp_path / "outside.txt"
+    outside_file.write_text("outside")
+    link = project_dir / "linked.txt"
+
+    try:
+        link.symlink_to(outside_file)
+    except (NotImplementedError, OSError) as exc:
+        pytest.skip(f"Symlinks are unavailable in this environment: {exc}")
+
+    with pytest.raises(ValueError, match="escapes project directory"):
+        resolver.resolve(project_id=10, asset_name="linked.txt")

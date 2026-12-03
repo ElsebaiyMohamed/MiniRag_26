@@ -78,3 +78,18 @@ async def test_store_generates_unique_sanitized_filename(
 
     assert (project_dir / first_filename).read_bytes() == b"first"
     assert (project_dir / second_filename).read_bytes() == b"second"
+
+
+@pytest.mark.asyncio
+async def test_delete_removes_existing_file_and_is_idempotent(tmp_path: Path):
+    storage = LocalFileStorage(base_dir=tmp_path)
+    project_dir = tmp_path / "assets" / "files" / "10"
+    project_dir.mkdir(parents=True)
+    stored_file = project_dir / "stored_document.txt"
+    stored_file.write_text("content")
+
+    await storage.delete(10, stored_file.name)
+    assert not stored_file.exists()
+
+    # Deleting an already absent stored file is intentionally harmless.
+    await storage.delete(10, stored_file.name)
