@@ -1,6 +1,5 @@
 from helpers import Settings
 from models.enums import LLMEnum
-from .providers import OpenAiProvider, CohereProvider
 
 
 class LLMProviderFactory:
@@ -9,6 +8,8 @@ class LLMProviderFactory:
 
     def create(self, provider: str):
         if provider == LLMEnum.OPENAI.value:
+            from .providers.OpenAiProvider import OpenAiProvider
+
             return OpenAiProvider(
                 api_key=self.config.OPENAI_API_KEY,
                 api_url=self.config.OPENAI_API_URL,
@@ -18,6 +19,8 @@ class LLMProviderFactory:
                 request_timeout_sec=self.config.LLM_REQUEST_TIMEOUT_SEC
             )
         elif provider == LLMEnum.COHERE.value:
+            from .providers.CohereProvider import CohereProvider
+
             return CohereProvider(
                 api_key=self.config.COHERE_API_KEY,
                 default_max_char=self.config.INPUT_DEFAULT_MAX_CHAR,

@@ -2,6 +2,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+# This legacy combined suite constructs both SDK clients. The provider-specific
+# suites test each SDK independently and skip only the unavailable provider.
+pytest.importorskip("cohere", reason="Cohere provider tests require the Cohere SDK")
+pytest.importorskip("openai", reason="OpenAI provider tests require the OpenAI SDK")
 
 from helpers import get_settings
 from models.enums import LLMEnum
