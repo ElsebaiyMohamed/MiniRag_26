@@ -485,7 +485,7 @@ async def test_docx_upload_and_processing_end_to_end(tmp_path):
     )
 
     fixture_path = (
-        Path(__file__).resolve().parents[1]
+        Path(__file__).resolve().parents[3]
         / "fixtures"
         / "docs"
         / "docx"
@@ -644,7 +644,7 @@ async def test_epub_upload_and_processing_end_to_end(tmp_path):
     pytest.importorskip("lxml", reason="EPUB end-to-end test requires the 'epub' extra")
 
     fixture_path = (
-        Path(__file__).resolve().parents[1]
+        Path(__file__).resolve().parents[3]
         / "fixtures"
         / "docs"
         / "epub"

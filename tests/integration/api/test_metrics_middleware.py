@@ -1,5 +1,3 @@
-import os
-import sys
 from types import SimpleNamespace
 
 import httpx
@@ -8,7 +6,6 @@ from fastapi import FastAPI
 
 from helpers import get_settings
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
 
 from utils.metrics import setup_metrics
 

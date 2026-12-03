@@ -46,7 +46,7 @@ def test_50k_row_workbook_stays_within_memory_budget(tmp_path: Path):
             "PATH": os.environ.get("PATH", ""),
             "HOME": os.environ.get("HOME", str(tmp_path)),
             "PYTHONNOUSERSITE": "1",
-            "PYTHONPATH": str(Path(__file__).resolve().parents[4] / "src"),
+            "PYTHONPATH": str(Path(__file__).resolve().parents[3] / "src"),
         },
     )
 

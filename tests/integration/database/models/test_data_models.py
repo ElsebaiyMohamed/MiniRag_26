@@ -1,11 +1,7 @@
 import importlib
-import os
-import sys
 from types import SimpleNamespace
 
 import pytest
-
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
 
 from models import AssetDataModel, ChunkDataModel, ProjectDataModel
 from models.db_schemas import Asset, DataChunk, Project

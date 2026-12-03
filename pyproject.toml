@@ -61,7 +61,16 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
+testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "unit: isolated tests for one component or function",
+    "integration: tests for interactions between real components or infrastructure",
+    "contract: tests that verify an implementation against a shared contract",
+    "e2e: tests of complete user-facing workflows through public interfaces",
+    "performance: tests for latency, throughput, memory, and concurrency characteristics",
+    "slow: tests intentionally excluded from fast feedback loops",
+]
 
 [build-system]
 requires = ["setuptools>=69"]

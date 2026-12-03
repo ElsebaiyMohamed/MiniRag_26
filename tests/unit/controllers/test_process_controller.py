@@ -1,9 +1,6 @@
 import importlib
-import os
-import sys
 from unittest.mock import Mock
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
 
 from controllers.ProcessController import ProcessController
 from ingestion.chunkers import Chunk, create_default_chunker_factory

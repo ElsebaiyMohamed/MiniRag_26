@@ -34,6 +34,10 @@
 | docs/pdf/small/single_page_report.pdf                  |    PDF |        22857 | English (unless content indicates otherwise) | Normal   | small scenario fixture for PDF ingestion                          |
 | docs/pdf/stress/stress_300_pages.pdf                   |    PDF |       430819 | English (unless content indicates otherwise) | Stress   | stress scenario fixture for PDF ingestion                         |
 | docs/pdf/tiny/single_page_tiny.pdf                     |    PDF |        22587 | English (unless content indicates otherwise) | Normal   | tiny scenario fixture for PDF ingestion                           |
+| docs/txt/chunking/long_word.txt | TXT | 137 | English | Chunking | Verifies that an oversized token is not split |
+| docs/txt/chunking/long_single_line.txt | TXT | 163 | English | Chunking | Verifies that a line longer than the configured chunk size is not split |
+| docs/txt/chunking/short_lines.txt | TXT | 57 | English | Chunking | Short lines and blank lines for chunk accumulation |
+| docs/txt/chunking/single_character_lines.txt | TXT | 34 | English | Chunking | Verifies removal of blank and one-character lines |
 | docs/txt/edge_cases/crlf_lines.txt                     |    TXT |           49 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for TXT ingestion                     |
 | docs/txt/edge_cases/empty.txt                          |    TXT |            0 | English (unless content indicates otherwise) | Edge     | Required #99 empty TXT edge case                                  |
 | docs/txt/edge_cases/long_single_line.txt               |    TXT |        75630 | English (unless content indicates otherwise) | Edge     | Required #99 very long uninterrupted line                         |

@@ -4,7 +4,7 @@ from pathlib import Path
 from main import app
 from models.enums import ResponseSignal
 
-API_DOC_PATH = Path(__file__).resolve().parents[1] / "docs" / "Api.md"
+API_DOC_PATH = Path(__file__).resolve().parents[3] / "docs" / "Api.md"
 
 
 def _assert_documented(items: set[str], documentation: str, item_type: str):

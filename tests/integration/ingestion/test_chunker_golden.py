@@ -7,7 +7,7 @@ import pytest
 
 from ingestion.chunkers import create_default_chunker_factory
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "src"
 DOCS_DIR = ROOT / "tests" / "fixtures" / "docs"
 GOLDEN_DIR = ROOT / "tests" / "fixtures" / "golden"

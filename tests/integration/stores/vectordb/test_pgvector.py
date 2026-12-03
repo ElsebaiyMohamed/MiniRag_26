@@ -1,10 +1,6 @@
-import os
-import sys
 from uuid import uuid4
 
 import pytest
-
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
 
 from models.db_schemas import Asset, DataChunk, Project
 from stores.vectordb.providers.PgVector import PgVector
