@@ -275,3 +275,29 @@ def test_ingest_file_rejects_docx_when_optional_dependency_is_missing(
     assert projects.calls == []
     assert storage.calls == []
     assert assets.assets == []
+
+
+def test_ingest_file_preserves_duplicate_error_when_cleanup_fails(caplog):
+    use_case, storage, _projects, assets = build_use_case()
+
+    async def duplicate_asset(asset):
+        raise AssetAlreadyExists("duplicate asset")
+
+    async def fail_delete(project_id, stored_filename):
+        raise OSError("disk unavailable")
+
+    assets.create = duplicate_asset
+    storage.delete = fail_delete
+
+    with pytest.raises(AssetAlreadyExists, match="duplicate asset"):
+        asyncio.run(
+            use_case.execute(
+                IngestFileCommand(
+                    project_id=5,
+                    file=FakeUpload(),
+                )
+            )
+        )
+
+    assert "Failed to remove duplicate upload file" in caplog.text
+    assert len(storage.calls) == 1

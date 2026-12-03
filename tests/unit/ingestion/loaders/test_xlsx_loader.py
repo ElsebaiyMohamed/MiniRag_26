@@ -205,3 +205,38 @@ def test_uses_cached_formula_results_when_present(tmp_path):
     documents = XlsxLoader().load(temporary_path)
 
     assert "Calculated: 8" in documents[0].text
+
+
+def test_groups_rows_into_documents_at_configured_batch_size(tmp_path: Path):
+    path = tmp_path / "batched_rows.xlsx"
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = "Records"
+    worksheet.append(["ID", "Value"])
+    worksheet.append([1, "one"])
+    worksheet.append([2, "two"])
+    worksheet.append([None, None])
+    worksheet.append([3, "three"])
+    worksheet.append([4, "four"])
+    worksheet.append([5, "five"])
+    workbook.save(path)
+    workbook.close()
+
+    documents = XlsxLoader(rows_per_doc=2).load(path)
+
+    assert [document.metadata["row_start"] for document in documents] == [
+        2,
+        5,
+        7,
+    ]
+    assert [document.metadata["row_end"] for document in documents] == [
+        3,
+        6,
+        7,
+    ]
+    assert [document.text.count("ID:") for document in documents] == [2, 2, 1]
+    assert "ID: 1" in documents[0].text
+    assert "ID: 2" in documents[0].text
+    assert "ID: 3" in documents[1].text
+    assert "ID: 4" in documents[1].text
+    assert "ID: 5" in documents[2].text

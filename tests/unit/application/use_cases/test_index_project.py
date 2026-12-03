@@ -507,3 +507,111 @@ def test_index_project_rejects_missing_project_before_repository_access():
         asyncio.run(use_case.execute(IndexProjectCommand(project_id=999)))
 
     assert asset_repository.calls == []
+
+
+def test_index_project_returns_collection_error_when_reset_creation_fails():
+    assets = [
+        ProjectAsset(
+            asset_id=20,
+            asset_name="document.txt",
+            asset_status=AssetStatus.INDEXED.value,
+        )
+    ]
+
+    (
+        use_case,
+        asset_repository,
+        chunk_repository,
+        embedder,
+        vector_store,
+    ) = build_use_case(assets, {}, collection_result=False)
+
+    result = asyncio.run(
+        use_case.execute(
+            IndexProjectCommand(project_id=10, do_reset=True)
+        )
+    )
+
+    assert result.outcome == "collection_error"
+    assert result.call_status == {
+        "file_success": 0,
+        "file_failed": 0,
+        "chunk_success": 0,
+        "chunk_failed": 0,
+    }
+    assert asset_repository.status_updates == [
+        (20, AssetStatus.CHUNKED.value)
+    ]
+    assert vector_store.collection_calls == [(10, 3, True)]
+    assert vector_store.delete_calls == []
+    assert chunk_repository.calls == []
+    assert embedder.calls == []
+
+
+def test_index_project_reset_requires_chunking_for_uploaded_assets():
+    assets = [
+        ProjectAsset(
+            asset_id=20,
+            asset_name="document.txt",
+            asset_status=AssetStatus.UPLOADED.value,
+        )
+    ]
+
+    (
+        use_case,
+        asset_repository,
+        chunk_repository,
+        embedder,
+        vector_store,
+    ) = build_use_case(assets, {})
+
+    result = asyncio.run(
+        use_case.execute(
+            IndexProjectCommand(project_id=10, do_reset=True)
+        )
+    )
+
+    assert result.outcome == "needs_chunking"
+    assert result.project_status_before_run["uploaded_files"] == 1
+    assert asset_repository.status_updates == []
+    assert vector_store.collection_calls == [(10, 3, True)]
+    assert vector_store.delete_calls == []
+    assert chunk_repository.calls == []
+    assert embedder.calls == []
+
+
+def test_index_project_cleans_up_vectors_when_insert_raises():
+    assets = [
+        ProjectAsset(
+            asset_id=20,
+            asset_name="document.txt",
+            asset_status=AssetStatus.CHUNKED.value,
+        )
+    ]
+    pages = {(20, 1): [make_chunk(1)]}
+    (
+        use_case,
+        asset_repository,
+        _chunk_repository,
+        _embedder,
+        vector_store,
+    ) = build_use_case(assets, pages)
+
+    async def fail_insert(**kwargs):
+        raise RuntimeError("vector store unavailable")
+
+    vector_store.insert_many = fail_insert
+
+    result = asyncio.run(
+        use_case.execute(IndexProjectCommand(project_id=10))
+    )
+
+    assert result.outcome == "failed"
+    assert result.call_status == {
+        "file_success": 0,
+        "file_failed": 1,
+        "chunk_success": 0,
+        "chunk_failed": 1,
+    }
+    assert vector_store.delete_calls == [(10, 20), (10, 20)]
+    assert asset_repository.status_updates == []
