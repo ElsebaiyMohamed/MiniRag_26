@@ -69,6 +69,36 @@ async def test_create_translates_duplicate_asset_constraint(
 
 
 @pytest.mark.asyncio
+async def test_create_translates_asyncpg_duplicate_asset_constraint(
+    monkeypatch,
+):
+    integrity_error = build_integrity_error(None)
+    asyncpg_error = Exception("duplicate key value violates unique constraint")
+    asyncpg_error.constraint_name = "uq_assets_project_asset_name"
+    integrity_error.orig.__cause__ = asyncpg_error
+
+    async def fake_create_asset(asset):
+        raise integrity_error
+
+    monkeypatch.setattr(
+        repositories,
+        "AssetDataModel",
+        lambda db_client: SimpleNamespace(
+            create_asset=fake_create_asset
+        ),
+    )
+
+    repository = repositories.SqlAlchemyAssetRepository(
+        db_client=object()
+    )
+
+    with pytest.raises(AssetAlreadyExists) as exc_info:
+        await repository.create(build_asset())
+
+    assert exc_info.value.__cause__ is integrity_error
+
+
+@pytest.mark.asyncio
 async def test_create_reraises_unrelated_integrity_error(
     monkeypatch,
 ):
