@@ -108,25 +108,7 @@ def test_settings_load_from_env_file_and_environment_overrides_it(
 ):
     env_file = tmp_path / ".env.app"
     env_file.write_text(
-        "\n".join(
-            [
-                'POSTGRES_USERNAME="file-user"',
-                'POSTGRES_PASSWORD="file-password"',
-                'POSTGRES_HOST="file-host"',
-                "POSTGRES_PORT=5433",
-                'POSTGRES_MAIN_DATABASE="file-db"',
-                'APP_NAME="File app"',
-                'APP_DESCRIPTION="File description"',
-                'FILE_ALLOWED_EXTENTIONS=["text/plain"]',
-                "FILE_MAX_SIZE_IN_MB=5",
-                "FILE_DEAFAULT_CHUNK_SIZE=2048",
-                "VECTOR_DB_PGVEC_INDEX_THRESHOLD=1000",
-                'GENERATION_BACKEND="LOCAL"',
-                'EMBEDDING_BACKEND="LOCAL"',
-                'OPENAI_API_KEY=""',
-                'COHERE_API_KEY=""',
-            ]
-        ),
+        'POSTGRES_USERNAME="file-user"\nPOSTGRES_PASSWORD="file-password"\nPOSTGRES_HOST="file-host"\nPOSTGRES_PORT=5433\nPOSTGRES_MAIN_DATABASE="file-db"\nAPP_NAME="File app"\nAPP_DESCRIPTION="File description"\nFILE_ALLOWED_EXTENTIONS=["text/plain"]\nFILE_MAX_SIZE_IN_MB=5\nFILE_DEAFAULT_CHUNK_SIZE=2048\nVECTOR_DB_PGVEC_INDEX_THRESHOLD=1000\nGENERATION_BACKEND="LOCAL"\nEMBEDDING_BACKEND="LOCAL"\nOPENAI_API_KEY=""\nCOHERE_API_KEY=""',
         encoding="utf-8",
     )
     monkeypatch.setenv("APP_NAME", "Environment app")
@@ -142,16 +124,7 @@ def test_settings_load_from_env_file_and_environment_overrides_it(
 def test_database_settings_reads_the_same_configured_env_file(tmp_path):
     env_file = tmp_path / ".env.database"
     env_file.write_text(
-        "\n".join(
-            [
-                'POSTGRES_USERNAME="file-user"',
-                'POSTGRES_PASSWORD="file-password"',
-                'POSTGRES_HOST="db-host"',
-                "POSTGRES_PORT=5434",
-                'POSTGRES_MAIN_DATABASE="file-db"',
-                'APP_NAME="ignored extra setting"',
-            ]
-        ),
+        'POSTGRES_USERNAME="file-user"\nPOSTGRES_PASSWORD="file-password"\nPOSTGRES_HOST="db-host"\nPOSTGRES_PORT=5434\nPOSTGRES_MAIN_DATABASE="file-db"\nAPP_NAME="ignored extra setting"',
         encoding="utf-8",
     )
 

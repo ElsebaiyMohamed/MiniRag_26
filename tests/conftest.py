@@ -1,10 +1,8 @@
-from types import SimpleNamespace
-
 import os
 import sys
+from types import SimpleNamespace
 
 import pytest
-
 
 # Keep imports stable when pytest is invoked directly from a source checkout.
 SRC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../src"))

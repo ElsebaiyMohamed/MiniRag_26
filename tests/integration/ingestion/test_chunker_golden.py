@@ -53,7 +53,7 @@ def _is_supported_golden(path: Path) -> bool:
     golden = read_golden(path)
     source = golden.get("source")
     if not isinstance(source, str):
-        raise AssertionError(f"Golden has no valid source path: {path}")
+        raise TypeError(f"Golden has no valid source path: {path}")
     return Path(source).suffix.lower() in SUPPORTED_EXTENSIONS
 
 

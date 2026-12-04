@@ -11,7 +11,6 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-
 ROOT = Path(__file__).resolve().parents[2]
 ALEMBIC_CONFIG_PATH = (
     ROOT / "src/models/db_schemas/minirag26/alembic.ini.example"

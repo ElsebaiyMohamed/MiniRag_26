@@ -2,8 +2,8 @@ from importlib import import_module
 
 import pytest
 
-import stores.llm as llm
-import stores.llm.templates as templates
+from stores import llm
+from stores.llm import templates
 
 
 @pytest.mark.parametrize(

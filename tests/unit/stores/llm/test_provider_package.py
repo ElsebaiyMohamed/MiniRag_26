@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import stores.llm.providers as providers
+from stores.llm import providers
 
 
 def test_provider_package_declares_lazy_public_exports():
@@ -41,4 +41,4 @@ def test_provider_package_resolves_exports_lazily(
 
 def test_provider_package_rejects_unknown_attributes():
     with pytest.raises(AttributeError, match="UnknownProvider"):
-        providers.UnknownProvider
+        _ = providers.UnknownProvider

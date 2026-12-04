@@ -1,7 +1,7 @@
 """Direct tests for immutable application DTOs and port declarations."""
 
-from dataclasses import FrozenInstanceError, asdict, is_dataclass
 import inspect
+from dataclasses import FrozenInstanceError, asdict, is_dataclass
 from typing import get_type_hints
 
 import pytest

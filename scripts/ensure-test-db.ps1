@@ -192,7 +192,7 @@ Write-Host "Test database connection configured (password hidden): ${hostAddress
 
 # Run the existing connectivity preflight from the repository root.
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$preflightTest = Join-Path $repoRoot "tests\integration\test_postgres_connection.py"
+$preflightTest = Join-Path $repoRoot "tests/integration/database/test_postgres_connection.py"
 if (-not (Test-Path $preflightTest)) {
     throw "Could not find the connection preflight test at '$preflightTest'."
 }

@@ -4,7 +4,6 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from api.handlers import install_exception_handlers
 from api.deps import (
     get_answer_question_use_case,
     get_index_project_use_case,
@@ -12,6 +11,7 @@ from api.deps import (
     get_process_project_use_case,
     get_search_project_use_case,
 )
+from api.handlers import install_exception_handlers
 from application.ports import (
     EmbeddingTelemetry,
     GenerationTelemetry,
@@ -24,9 +24,9 @@ from application.use_cases.index_project import (
 )
 from application.use_cases.ingest_file import IngestFileCommand, IngestFileResult
 from application.use_cases.process_project import (
+    ProcessedFile,
     ProcessProjectCommand,
     ProcessProjectResult,
-    ProcessedFile,
 )
 from application.use_cases.search_project import (
     SearchProjectCommand,

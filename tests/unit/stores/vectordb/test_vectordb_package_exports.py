@@ -2,8 +2,8 @@ from importlib import import_module
 
 import pytest
 
-import stores.vectordb as vectordb
-import stores.vectordb.providers as providers
+from stores import vectordb
+from stores.vectordb import providers
 
 
 @pytest.mark.parametrize(

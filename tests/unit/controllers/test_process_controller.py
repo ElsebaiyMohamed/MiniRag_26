@@ -1,8 +1,6 @@
 import importlib
 import os
-import importlib
 from unittest.mock import Mock
-
 
 from controllers.ProcessController import ProcessController
 from ingestion.chunkers import Chunk, create_default_chunker_factory

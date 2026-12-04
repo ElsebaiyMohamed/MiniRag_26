@@ -3,7 +3,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-
 from controllers.DataController import DataController
 from ingestion.loaders import create_default_loader_registry
 from models.enums import ResponseSignal

@@ -4,8 +4,8 @@ import pytest
 
 from application.errors import (
     AssetAlreadyExists,
-    DomainError,
     DocumentLoadError,
+    DomainError,
     FileStorageError,
     IngestFileError,
     ProjectNotFound,
