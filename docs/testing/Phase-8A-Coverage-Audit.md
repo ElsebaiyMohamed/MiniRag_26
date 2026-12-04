@@ -55,3 +55,18 @@ Do not create parallel unit suites for these areas unless the audit identifies p
 - Checked existing test references against the repository tree after updating owner paths. All existing test references resolve. Future test owners are marked `Planned` rather than being treated as existing files.
 - `git diff --check` passed.
 - No pytest command was run because this phase changes test documentation only; no executable test behavior changed.
+
+
+## Phase 8D/8E disposition
+
+Phase 8D closed the API-key generation, LLM interface/factory, lazy provider export, real locale-template, package-export, metrics, bootstrap cleanup, and ProjectController audit items. Phase 8E completed the remaining behavior review for the API dependencies/responses/authentication, legacy controllers, route adapters, ORM schema declarations, application version fallback, and Alembic environment. Current evidence is recorded in `Test-Coverage-Matrix.md`.
+
+The Phase 8E test additions are:
+
+- `tests/unit/utils/test_version.py`: missing-`pyproject.toml` failure behavior.
+- `tests/unit/models/test_db_schema_contracts.py`: metadata registration, asset uniqueness/status constraints, foreign-key cascades, indexes, and ORM delete-orphan relationships.
+- `tests/integration/database/migrations/test_alembic_offline.py`: offline SQL generation through the initial migration, both with an explicit URL and with settings-derived URL configuration.
+
+The offline migration test deliberately stops at the initial schema revision. The later hardening revision queries existing data during preflight and creates concurrent indexes, so it requires a live PostgreSQL connection and cannot be fully rendered as offline SQL. The existing PostgreSQL integration tests remain the authority for the online migration path and are environment-gated.
+
+The Cohere and OpenAI provider implementation rows remain `Partial`: their SDK-backed tests cover basic generation/embedding success and generation exceptions, but do not yet exercise malformed/empty responses, embedding exceptions, missing client/model configuration, and all token-usage variants. The suites also use `importorskip`, so SDK-specific coverage is absent when the corresponding SDK is unavailable. Do not mark those rows verified based only on SDK-independent interface/factory coverage.
