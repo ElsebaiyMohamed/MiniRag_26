@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-04
+
 
 ### Added
 
@@ -20,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add CSV loader unit tests and an end-to-end upload, processing, indexing, and search workflow test (`#72`).
 - Add optional dependency extras for PDF, DOCX, XLSX, and EPUB formats, with an explicit `all` dependency group (`#76`).
 - Add `GET /formats` to report supported, disabled, and not-yet-implemented document formats (`#76`).
+- Add a documented test architecture and reorganize tests by verification responsibility across unit, integration, contract, end-to-end, and performance suites.
+- Add broad regression coverage for API contracts and middleware, application use cases, application startup and shutdown, database models and migrations, ingestion loaders and chunkers, package exports, and version handling.
+- Add Cohere and OpenAI provider-adapter tests for request mapping, chat-history preservation, malformed responses, missing models and clients, provider exceptions, batch embeddings, dimension validation, and token-usage handling.
+- Add chunker edge-case fixtures for long lines, long words, short lines, and single-character lines, alongside XLSX memory and ingestion performance coverage.
 
 ### Changed
 
@@ -33,6 +39,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Make optional document-format dependencies independently installable to keep the default installation slim (`#76`).
 - Update Docker builds to select optional format dependencies through the `EXTRAS` build argument (`#76`).
 - Update README, Docker, API, and troubleshooting documentation for optional format dependencies and format discovery (`#76`).
+
+### Supported formats
+
+| Format | Extensions | Dependency extra | Availability |
+|---|---|---|---|
+| Plain text | `.txt` | Built in | Available in the base installation |
+| Markdown | `.md`, `.markdown` | Built in | Available in the base installation |
+| CSV | `.csv` | Built in | Available in the base installation |
+| PDF | `.pdf` | `pdf` | Install the `pdf` extra |
+| Word document | `.docx` | `docx` | Install the `docx` extra |
+| Excel workbook | `.xlsx` | `xlsx` | Install the `xlsx` extra |
+| EPUB | `.epub` | `epub` | Install the `epub` extra |
+
+Legacy `.xls` and macro-enabled `.xlsm` files are not supported. Install the `all` extra to enable every optional format loader. Docker builds accept the `EXTRAS` build argument; the Dockerfile defaults to `pdf`, while the Compose configuration defaults `EXTRAS` to `all`.
+
+### Upgrade notes
+
+- Back up the database and uploaded-file volume before upgrading.
+- Install the optional format dependencies required by the deployment. For Python environments, select `pdf`, `docx`, `xlsx`, `epub`, or `all`; for Docker, set `EXTRAS` to the desired comma-separated extras or `all`.
+- The new CSV, XLSX, and EPUB loader settings have safe defaults and are present in both application and Docker example environment files. Existing deployments do not need to add them unless they want to override those defaults.
+- Run `alembic upgrade head` as part of the deployment procedure. This release adds no database migrations, so the Alembic head remains unchanged from v1.4.0 and no data re-indexing is required.
+- To roll back, redeploy the v1.4.0 image. Because v1.5.0 introduces no schema migration, there is no downgrade step to run before starting the previous image.
 
 
 ## [1.4.0] - 2026-11-29
