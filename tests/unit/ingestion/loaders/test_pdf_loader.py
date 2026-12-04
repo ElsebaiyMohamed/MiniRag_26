@@ -8,7 +8,7 @@ pymupdf = pytest.importorskip(
 )
 
 from ingestion.exceptions import UnsupportedFile
-from ingestion.loaders.pdf import PdfLoader
+from ingestion.loaders.pdf import PdfLoader, _normalize_pdf_date
 
 PDF_FIXTURE_ROOT = (
     Path(__file__).resolve().parents[3]
@@ -102,3 +102,48 @@ def test_image_only_pdf_returns_empty_text_without_ocr():
 
     assert documents
     assert all(document.text == "" for document in documents)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (
+            "D:20261116051340+05'30'",
+            "2026-11-16T05:13:40+05:30",
+        ),
+        (
+            "D:20261116051340-08'00'",
+            "2026-11-16T05:13:40-08:00",
+        ),
+        (
+            "D:20261116051340",
+            "2026-11-16T05:13:40+00:00",
+        ),
+        ("not-a-pdf-date", "not-a-pdf-date"),
+        ("D:invalid", "D:invalid"),
+    ],
+)
+def test_normalizes_pdf_metadata_dates(value: str, expected: str):
+    assert _normalize_pdf_date(value) == expected
+
+
+def test_exposes_normalized_creation_and_modification_dates(tmp_path: Path):
+    path = tmp_path / "metadata_dates.pdf"
+    document = pymupdf.open()
+    document.new_page()
+    document.set_metadata(
+        {
+            "creationDate": "D:20261116051340+05'30'",
+            "modDate": "D:20261117091500-04'00'",
+        }
+    )
+    document.save(path)
+    document.close()
+
+    loaded = PdfLoader().load(path)
+
+    assert len(loaded) == 1
+    assert loaded[0].metadata["creationdate"] == (
+        "2026-11-16T05:13:40+05:30"
+    )
+    assert loaded[0].metadata["moddate"] == "2026-11-17T09:15:00-04:00"

@@ -68,3 +68,15 @@ async def test_get_or_create_creates_missing_project(pgvector_session_factory):
     assert persisted_project is not None
     assert persisted_project.project_uuid == original_uuid
     assert count == 1
+
+
+@pytest.mark.asyncio
+async def test_exists_reports_project_presence(pgvector_session_factory):
+    async with pgvector_session_factory() as session:
+        session.add(Project(project_id=44))
+        await session.commit()
+
+    repository = SqlAlchemyProjectRepository(pgvector_session_factory)
+
+    assert await repository.exists(44) is True
+    assert await repository.exists(-1) is False

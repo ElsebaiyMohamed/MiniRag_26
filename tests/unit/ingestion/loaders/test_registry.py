@@ -56,6 +56,41 @@ def test_duplicate_extension_registration_raises_error():
         )
 
 
+def test_multi_extension_registration_is_atomic_on_existing_extension():
+    registry = LoaderRegistry()
+    existing_loader = FakeLoader((".txt",), ("text/plain",))
+    registry.register(existing_loader)
+
+    candidate = FakeLoader((".md", ".TXT"), ("text/markdown",))
+
+    with pytest.raises(ValueError, match="already registered"):
+        registry.register(candidate)
+
+    assert registry.supported_extensions() == {".txt"}
+    with pytest.raises(UnsupportedUploadType):
+        registry.for_path(Path("document.md"))
+
+
+def test_registration_rejects_duplicate_extensions_within_one_loader():
+    registry = LoaderRegistry()
+    candidate = FakeLoader((".md", ".MD"), ("text/markdown",))
+
+    with pytest.raises(ValueError, match="same extension twice"):
+        registry.register(candidate)
+
+    assert registry.supported_extensions() == set()
+
+
+def test_registration_rejects_an_extension_marked_disabled():
+    registry = LoaderRegistry()
+    registry.mark_disabled(".pdf", "optional dependency missing")
+
+    with pytest.raises(ValueError, match="disabled extension"):
+        registry.register(FakeLoader((".PDF",), ("application/pdf",)))
+
+    assert registry.supported_extensions() == set()
+
+
 def test_unknown_extension_raises_unsupported_file_type():
     registry = LoaderRegistry()
 

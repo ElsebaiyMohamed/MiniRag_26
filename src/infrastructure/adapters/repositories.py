@@ -50,8 +50,24 @@ class SqlAlchemyAssetRepository(AssetRepository):
         try:
             created_asset = await self.model.create_asset(db_asset)
         except IntegrityError as exc:
-            diagnostics = getattr(exc.orig, "diag", None)
-            constraint_name = getattr(diagnostics, "constraint_name", None)
+            # Drivers expose constraint metadata differently. Psycopg places it
+            # under ``orig.diag``; asyncpg exposes it on the underlying
+            # exception chained by SQLAlchemy. Inspect the exception chain so
+            # the application error contract is consistent across drivers.
+            error = exc.orig
+            constraint_name = None
+            seen_errors = set()
+            while error is not None and id(error) not in seen_errors:
+                seen_errors.add(id(error))
+                diagnostics = getattr(error, "diag", None)
+                constraint_name = (
+                    getattr(diagnostics, "constraint_name", None)
+                    or getattr(error, "constraint_name", None)
+                )
+                if constraint_name is not None:
+                    break
+                error = error.__cause__ or error.__context__
+
             if constraint_name == "uq_assets_project_asset_name":
                 raise AssetAlreadyExists from exc
             raise

@@ -1,0 +1,265 @@
+import logging
+
+import pytest
+from pydantic import ValidationError
+
+from helpers import config
+from helpers.config import (
+    DatabaseSettings,
+    Settings,
+    get_database_settings,
+    get_settings,
+)
+
+
+@pytest.fixture
+def settings_values():
+    return {
+        "POSTGRES_USERNAME": "test-user",
+        "POSTGRES_PASSWORD": "test-password",
+        "POSTGRES_HOST": "localhost",
+        "POSTGRES_PORT": 5432,
+        "POSTGRES_MAIN_DATABASE": "test-db",
+        "APP_NAME": "MiniRag test",
+        "APP_DESCRIPTION": "Configuration test",
+        "FILE_ALLOWED_EXTENTIONS": ["text/plain", "text/markdown"],
+        "FILE_MAX_SIZE_IN_MB": 10,
+        "FILE_DEAFAULT_CHUNK_SIZE": 4096,
+        "VECTOR_DB_PGVEC_INDEX_THRESHOLD": 1500,
+        "GENERATION_BACKEND": "LOCAL",
+        "EMBEDDING_BACKEND": "LOCAL",
+        "OPENAI_API_KEY": "",
+        "COHERE_API_KEY": "",
+    }
+
+
+def make_settings(settings_values, **overrides):
+    return Settings(_env_file=None, **(settings_values | overrides))
+
+
+def test_settings_load_required_values_and_preserve_declared_defaults(settings_values):
+    settings = make_settings(settings_values)
+
+    assert settings.APP_NAME == "MiniRag test"
+    assert settings.POSTGRES_PORT == 5432
+    assert settings.FILE_ALLOWED_EXTENTIONS == ["text/plain", "text/markdown"]
+    assert settings.CSV_ROWS_PER_DOC == 20
+    assert settings.CSV_MAX_ROWS == 100_000
+    assert settings.XLSX_ROWS_PER_DOC == 20
+    assert settings.XLSX_MAX_CELLS == 1_000_000
+    assert settings.XLSX_SKIP_HIDDEN_SHEETS is True
+    assert settings.EPUB_MAX_CHARS == 5_000_000
+    assert settings.PROCESSING_MAX_CONCURRENCY == 2
+    assert settings.AUTH_ENABLED is False
+    assert settings.API_KEYS == ""
+    assert settings.AUTH_HEADER == "X-API-Key"
+    assert settings.AUTH_PROTECT_DOCS is True
+    assert settings.METRICS_TOKEN is None
+    assert settings.VECTORDB_BACKEND == ""
+    assert settings.VECTOR_DB_DISTANCE_METRIC == "cosine"
+    assert settings.LLM_REQUEST_TIMEOUT_SEC == 60
+    assert settings.PRIMARY_LANG == "en"
+    assert settings.DEFAULT_LANG == "en"
+    assert settings.OPENAI_API_URL is None
+    assert settings.GENERATION_MODEL_ID is None
+    assert settings.EMBEDDING_MODEL_ID is None
+    assert settings.EMBEDDING_MODEL_SIZE is None
+    assert settings.INPUT_DEFAULT_MAX_CHAR == 2048
+    assert settings.DEAFAULT_MAX_OUTPUT_TOKENS == 2048
+    assert settings.GENERATION_DEFAULT_TEMPERATURE == 0.001
+
+
+def test_settings_reject_missing_required_fields(settings_values):
+    settings_values.pop("APP_NAME")
+
+    with pytest.raises(ValidationError, match="APP_NAME"):
+        make_settings(settings_values)
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value"),
+    [
+        ("CSV_ROWS_PER_DOC", 0),
+        ("CSV_MAX_ROWS", 0),
+        ("XLSX_ROWS_PER_DOC", 0),
+        ("XLSX_MAX_CELLS", 0),
+        ("EPUB_MAX_CHARS", 0),
+        ("PROCESSING_MAX_CONCURRENCY", 0),
+    ],
+)
+def test_positive_processing_limits_reject_zero(settings_values, field, invalid_value):
+    with pytest.raises(ValidationError):
+        make_settings(settings_values, **{field: invalid_value})
+
+
+def test_database_settings_loads_only_database_fields(settings_values):
+    database_settings = DatabaseSettings(_env_file=None, **settings_values)
+
+    assert database_settings.POSTGRES_USERNAME == "test-user"
+    assert database_settings.POSTGRES_PASSWORD == "test-password"
+    assert database_settings.POSTGRES_HOST == "localhost"
+    assert database_settings.POSTGRES_PORT == 5432
+    assert database_settings.POSTGRES_MAIN_DATABASE == "test-db"
+    assert not hasattr(database_settings, "APP_NAME")
+
+
+def test_settings_load_from_env_file_and_environment_overrides_it(
+    tmp_path, monkeypatch
+):
+    env_file = tmp_path / ".env.app"
+    env_file.write_text(
+        'POSTGRES_USERNAME="file-user"\nPOSTGRES_PASSWORD="file-password"\nPOSTGRES_HOST="file-host"\nPOSTGRES_PORT=5433\nPOSTGRES_MAIN_DATABASE="file-db"\nAPP_NAME="File app"\nAPP_DESCRIPTION="File description"\nFILE_ALLOWED_EXTENTIONS=["text/plain"]\nFILE_MAX_SIZE_IN_MB=5\nFILE_DEAFAULT_CHUNK_SIZE=2048\nVECTOR_DB_PGVEC_INDEX_THRESHOLD=1000\nGENERATION_BACKEND="LOCAL"\nEMBEDDING_BACKEND="LOCAL"\nOPENAI_API_KEY=""\nCOHERE_API_KEY=""',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("APP_NAME", "Environment app")
+
+    settings = Settings(_env_file=env_file)
+
+    assert settings.APP_NAME == "Environment app"
+    assert settings.APP_DESCRIPTION == "File description"
+    assert settings.POSTGRES_HOST == "file-host"
+    assert settings.POSTGRES_PORT == 5433
+
+
+def test_database_settings_reads_the_same_configured_env_file(tmp_path):
+    env_file = tmp_path / ".env.database"
+    env_file.write_text(
+        'POSTGRES_USERNAME="file-user"\nPOSTGRES_PASSWORD="file-password"\nPOSTGRES_HOST="db-host"\nPOSTGRES_PORT=5434\nPOSTGRES_MAIN_DATABASE="file-db"\nAPP_NAME="ignored extra setting"',
+        encoding="utf-8",
+    )
+
+    settings = DatabaseSettings(_env_file=env_file)
+
+    assert settings.POSTGRES_HOST == "db-host"
+    assert settings.POSTGRES_PORT == 5434
+
+
+
+@pytest.mark.parametrize("api_keys", ["plaintext", "abc", "g" * 64, "a" * 63])
+def test_api_keys_reject_non_sha256_hex_digests(settings_values, api_keys):
+    with pytest.raises(ValidationError, match="SHA-256 hex digests"):
+        make_settings(settings_values, API_KEYS=api_keys)
+
+
+def test_api_keys_accept_multiple_hashes_with_surrounding_whitespace(settings_values):
+    first = "a" * 64
+    second = "B" * 64
+
+    settings = make_settings(settings_values, API_KEYS=f" {first}, ,{second} ")
+
+    assert settings.API_KEYS == f" {first}, ,{second} "
+
+
+def test_authentication_requires_at_least_one_api_key(settings_values):
+    with pytest.raises(ValidationError, match="at least one SHA-256 hash"):
+        make_settings(settings_values, AUTH_ENABLED=True)
+
+
+def test_authentication_accepts_hashes_when_enabled(settings_values):
+    settings = make_settings(settings_values, AUTH_ENABLED=True, API_KEYS="a" * 64)
+
+    assert settings.AUTH_ENABLED is True
+
+
+@pytest.mark.parametrize("header", ["invalid header", "bad:name", "", "two words"])
+def test_auth_header_rejects_invalid_http_token_names(settings_values, header):
+    with pytest.raises(ValidationError, match="valid HTTP header name"):
+        make_settings(settings_values, AUTH_HEADER=header)
+
+
+@pytest.mark.parametrize(
+    "header",
+    ["X-API-Key", "Authorization", "X_Custom.Token", "X!#$%&'*+.^_`|~09"],
+)
+def test_auth_header_accepts_valid_http_token_names(settings_values, header):
+    assert make_settings(settings_values, AUTH_HEADER=header).AUTH_HEADER == header
+
+
+@pytest.mark.parametrize(
+    ("backend_field", "api_key_field", "backend"),
+    [
+        ("GENERATION_BACKEND", "OPENAI_API_KEY", "OPENAI"),
+        ("EMBEDDING_BACKEND", "OPENAI_API_KEY", "OPENAI"),
+        ("GENERATION_BACKEND", "COHERE_API_KEY", "COHERE"),
+        ("EMBEDDING_BACKEND", "COHERE_API_KEY", "COHERE"),
+    ],
+)
+def test_provider_backend_requires_its_api_key(
+    settings_values, backend_field, api_key_field, backend
+):
+    with pytest.raises(ValidationError, match=f"{api_key_field} is required"):
+        make_settings(settings_values, **{backend_field: backend})
+
+
+@pytest.mark.parametrize(
+    ("backend_field", "api_key_field", "backend"),
+    [
+        ("GENERATION_BACKEND", "OPENAI_API_KEY", "OPENAI"),
+        ("EMBEDDING_BACKEND", "OPENAI_API_KEY", "OPENAI"),
+        ("GENERATION_BACKEND", "COHERE_API_KEY", "COHERE"),
+        ("EMBEDDING_BACKEND", "COHERE_API_KEY", "COHERE"),
+    ],
+)
+def test_provider_backend_accepts_its_api_key(
+    settings_values, backend_field, api_key_field, backend
+):
+    settings = make_settings(
+        settings_values,
+        **{backend_field: backend, api_key_field: "test-provider-key"},
+    )
+
+    assert getattr(settings, api_key_field) == "test-provider-key"
+
+
+def test_deprecated_app_version_is_ignored_with_warning(settings_values, caplog):
+    caplog.set_level(logging.WARNING, logger="helpers.config")
+
+    settings = make_settings(settings_values, APP_VERSION="9.9.9")
+
+    assert not hasattr(settings, "APP_VERSION")
+    assert "APP_VERSION is deprecated and ignored" in caplog.text
+    assert "pyproject.toml" in caplog.text
+
+
+def test_get_settings_returns_cached_instance(monkeypatch):
+    sentinel = object()
+    monkeypatch.setattr(config, "Settings", lambda: sentinel)
+    get_settings.cache_clear()
+    try:
+        assert get_settings() is sentinel
+        assert get_settings() is sentinel
+    finally:
+        get_settings.cache_clear()
+
+
+def test_get_database_settings_returns_cached_instance(monkeypatch):
+    sentinel = object()
+    monkeypatch.setattr(config, "DatabaseSettings", lambda: sentinel)
+    get_database_settings.cache_clear()
+    try:
+        assert get_database_settings() is sentinel
+        assert get_database_settings() is sentinel
+    finally:
+        get_database_settings.cache_clear()
+
+
+def test_settings_accessors_can_be_cleared_to_reload_configuration(monkeypatch):
+    instances = iter([object(), object()])
+    monkeypatch.setattr(config, "Settings", lambda: next(instances))
+    get_settings.cache_clear()
+    try:
+        first = get_settings()
+        assert get_settings() is first
+
+        get_settings.cache_clear()
+        assert get_settings() is not first
+    finally:
+        get_settings.cache_clear()
+
+
+def test_settings_and_database_settings_share_anchored_env_file_configuration():
+    assert Settings.model_config["env_file"] == config.ENV_FILE
+    assert DatabaseSettings.model_config["env_file"] == config.ENV_FILE
+    assert Settings.model_config["env_file_encoding"] == "utf-8"
+    assert Settings.model_config["case_sensitive"] is True
+    assert Settings.model_config["extra"] == "ignore"
