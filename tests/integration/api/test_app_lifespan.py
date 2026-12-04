@@ -128,3 +128,24 @@ async def test_container_close_disposes_database_even_if_vector_disconnect_fails
     generation_client.close.assert_awaited_once_with()
     embedding_client.close.assert_awaited_once_with()
     engine.dispose.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_application_lifespan_does_not_expose_container_when_startup_fails(
+    monkeypatch,
+):
+    startup_error = RuntimeError("container startup failed")
+    build_container = AsyncMock(side_effect=startup_error)
+    monkeypatch.setattr(main, "build_container", build_container)
+    monkeypatch.setattr(
+        main, "get_settings", lambda: SimpleNamespace(AUTH_ENABLED=False)
+    )
+
+    app = FastAPI()
+    with pytest.raises(RuntimeError, match="container startup failed") as raised:
+        async with main.lifespan(app):
+            pytest.fail("lifespan must not yield after startup failure")
+
+    assert raised.value is startup_error
+    build_container.assert_awaited_once_with()
+    assert not hasattr(app.state, "container")

@@ -38,3 +38,42 @@ def test_root_endpoint_uses_canonical_version():
 
     assert response.status_code == 200
     assert response.json()["version"] == test_app.version
+
+
+def test_formats_endpoint_returns_supported_disabled_and_unimplemented_formats():
+    from api.deps import get_available_formats_use_case
+    from application.use_cases.get_available_formats import (
+        AvailableFormatsResult,
+        DisabledFormat,
+    )
+
+    test_app = build_version_test_app()
+
+    class FakeFormatsUseCase:
+        def execute(self):
+            return AvailableFormatsResult(
+                supported=[".txt", ".md"],
+                disabled=[
+                    DisabledFormat(".pdf", "Missing optional dependency")
+                ],
+                not_implemented=[".rtf"],
+            )
+
+    test_app.dependency_overrides[get_available_formats_use_case] = (
+        lambda: FakeFormatsUseCase()
+    )
+
+    with TestClient(test_app) as client:
+        response = client.get("/formats")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "supported": [".txt", ".md"],
+        "disabled": [
+            {
+                "extension": ".pdf",
+                "reason": "Missing optional dependency",
+            }
+        ],
+        "not_implemented": [".rtf"],
+    }
