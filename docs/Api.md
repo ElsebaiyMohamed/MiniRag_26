@@ -106,6 +106,7 @@ Normal processing handles only `UPLOADED` assets; normal indexing handles only `
 | `GET`  | `/`                                     | App name, version, description                 |
 | `GET`  | `/version`                              | version                                        |
 | `GET`  | `/metrics`                              | Prometheus metrics (not in the OpenAPI schema) |
+| `GET`  | `/formats` | Available, disabled, and not-yet-implemented document formats |
 | `POST` | `/api/v1/data/upload/{project_id}`      | Upload a file                                  |
 | `POST` | `/api/v1/data/process/{project_id}`     | Chunk the project's files                      |
 | `POST` | `/api/v1/nlp/index/push/{project_id}` | Paginated project indexing: embed chunks and store vectors |
@@ -141,6 +142,51 @@ Returns the canonical application version declared in `pyproject.toml`.
 }
 ```
 
+## `GET /formats`
+
+Returns the document formats available in the running application.
+
+The response distinguishes:
+
+- `supported`: formats with registered loaders, including `.docx`, `.xlsx`, and `.epub` when their matching extras are installed.
+- `disabled`: formats unavailable in this registry, either because an optional dependency is missing or because the format variant is explicitly unsupported (for example, `.xls` and `.xlsm`).
+- `not_implemented`: formats that are not implemented yet and remain on the roadmap.
+
+```bash
+curl http://localhost:8000/formats
+```
+
+**200** (example when the `docx`, `xlsx`, and `epub` extras are not installed)
+
+```json
+{
+  "supported": [".csv", ".markdown", ".md", ".pdf", ".txt"],
+  "disabled": [
+    {
+      "extension": ".docx",
+      "reason": "Missing optional dependency: python-docx"
+    },
+    {
+      "extension": ".epub",
+      "reason": "Missing optional dependency: ebooklib"
+    },
+    {
+      "extension": ".xls",
+      "reason": "Legacy XLS workbooks are not supported; convert to .xlsx."
+    },
+    {
+      "extension": ".xlsm",
+      "reason": "Macro-enabled workbooks are not supported; save as .xlsx."
+    },
+    {
+      "extension": ".xlsx",
+      "reason": "Missing optional dependency: openpyxl"
+    }
+  ],
+  "not_implemented": []
+}
+```
+
 ---
 
 ## `POST /api/v1/data/upload/{project_id}`
@@ -149,9 +195,41 @@ Uploads one file as `multipart/form-data` with the field name `file`. The filena
 registered document loader, the MIME type must also be allowed by `FILE_ALLOWED_EXTENTIONS`, and the file must stay within
 `FILE_MAX_SIZE_IN_MB`. See [Configuration](Configuration.md).
 
+The accepted formats depend on the installed optional dependencies. TXT, Markdown, and CSV are always available. PDF requires the `pdf` extra; DOCX requires the `docx` extra; XLSX requires the `xlsx` extra; EPUB requires the `epub` extra. CSV uploads require a `.csv` filename extension and accept `text/csv`, `application/vnd.ms-excel`, or `text/plain`. DOCX uploads require the `.docx` extension and MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`. XLSX uploads require the `.xlsx` extension and MIME type `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. EPUB uploads require the `.epub` extension and MIME type `application/epub+zip`. Legacy `.xls` and macro-enabled `.xlsm` files are not supported. Use `GET /formats` to inspect the formats registered by the running application.
+
+DOCX extraction preserves paragraph/table order and records the current heading hierarchy in each loaded section's `section` metadata. Headers, footers, comments, and embedded images are ignored. Encrypted documents and legacy `.doc` files are not supported.
+
+EPUB extraction follows the spine order and emits one loaded document per XHTML chapter. Each document records `source`, zero-based `chapter_index`, `chapter_title`, `book_title`, and `language`. Chapter titles use the navigation TOC when available and otherwise the first HTML heading. Script, style, and navigation elements are removed while paragraph breaks and Unicode text are preserved. `EPUB_MAX_CHARS` limits total extracted text, and decompressed EPUB package content is bounded during reading. Files containing `META-INF/encryption.xml` are rejected; image-only chapters produce empty-text documents and are not OCR-processed.
+
+
+**pdf example**
 ```bash
 curl -X POST http://localhost:8000/api/v1/data/upload/1 \
   -F "file=@document.pdf;type=application/pdf"
+```
+
+**csv example**
+```bash
+curl -X POST http://localhost:8000/api/v1/data/upload/1 \
+  -F "file=@products.csv;type=text/csv"
+```
+
+**docx example**
+```bash
+curl -X POST http://localhost:8000/api/v1/data/upload/1 \
+  -F "file=@policy.docx;type=application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+```
+
+**xlsx example**
+```bash
+curl -X POST http://localhost:8000/api/v1/data/upload/1 \
+  -F "file=@workbook.xlsx;type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+```
+
+**epub example**
+```bash
+curl -X POST http://localhost:8000/api/v1/data/upload/1 \
+  -F "file=@book.epub;type=application/epub+zip"
 ```
 
 **200**
@@ -183,6 +261,26 @@ curl -X POST http://localhost:8000/api/v1/data/upload/1 \
 The endpoint returns `200` with `PROCESSING_SUCCESS` after processing attempts. Check `no_files_success` and `no_records_added` to determine the outcome. Files that produce no chunks are counted as unsuccessful.
 
 `PROCESSING_FAILED` remains declared in `ResponseSignal`, but this endpoint preserves the existing aggregate `PROCESSING_SUCCESS` response and reports per-file failures through `no_files_success` and `no_records_added`.
+
+### CSV processing
+
+CSV files are loaded as row-oriented documents. Each non-empty cell is rendered as
+`<column>: <value>`, keeping the column name alongside its value. Rows are grouped
+according to `CSV_ROWS_PER_DOC`; each resulting document includes `source`,
+`row_start`, `row_end`, and `columns` metadata.
+
+Files exceeding `CSV_MAX_ROWS` or containing invalid CSV data produce a per-file
+processing failure rather than silently truncating the input.
+
+### XLSX processing
+
+Each workbook worksheet is processed independently in `openpyxl` read-only mode with `data_only=True`. The first non-empty row is used as that sheet's header. Each loaded document contains `Sheet` and `Columns` context and metadata for `source`, `sheet`, `row_start`, `row_end`, and `columns`. Data rows are grouped by `XLSX_ROWS_PER_DOC`; fully empty rows are skipped. Dates and times use ISO 8601 formatting. Hidden sheets are skipped by default and can be included with `XLSX_SKIP_HIDDEN_SHEETS=false`.
+
+Formula cells return their cached result. If the workbook has no cached formula result, the cell is empty; recalculate and save the workbook before upload. `XLSX_MAX_CELLS` limits the total cells streamed across processed sheets.
+
+### EPUB processing
+
+The loader follows the EPUB spine rather than manifest order and emits one document per XHTML chapter. The navigation TOC supplies `chapter_title` when available; otherwise the first heading is used. Metadata includes `source`, zero-based `chapter_index`, `chapter_title`, `book_title`, and `language`. Script, style, and navigation elements are removed, while paragraph breaks and Arabic Unicode are preserved. `EPUB_MAX_CHARS` limits the total extracted text; decompressed EPUB package reads also have a bounded byte budget. EPUBs containing `META-INF/encryption.xml` are rejected. Image-only chapters produce an empty-text document because OCR is not performed.
 
 **Body**
 

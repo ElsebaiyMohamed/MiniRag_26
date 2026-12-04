@@ -5,6 +5,8 @@ services:
     build:
       context: ..
       dockerfile: docker/minirag/DockerFile
+      args:
+        EXTRAS: ${EXTRAS-all}
     container_name: fastapi
     ports:
       - "8000:8000"

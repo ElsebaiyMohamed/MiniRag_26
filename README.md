@@ -31,12 +31,18 @@ It is now being developed beyond the course: new file formats, advanced chunking
 
 **Available today**
 
-- **Document ingestion:** upload `.txt`, `.pdf`, `.md`, and `.markdown` files (max 10 MB, configurable).
-  - TXT files are read directly using Python's standard library with UTF-8 encoding.
-  - PDFs are processed directly with PyMuPDF, extracting text page by page.
-  - Markdown files are loaded as a single document, preserving headings, lists, tables, and code blocks.
+- **Document ingestion:** upload `.txt`, `.md`, `.markdown`, `.pdf`, `.csv`, `.docx`, `.xlsx`, and `.epub` files.
+  - TXT, Markdown, and CSV support is always available. PDF, DOCX, XLSX, and EPUB require their matching optional extras.
+  - TXT files use Python's standard library with UTF-8 encoding.
+  - CSV files preserve column names in each row rendering, support comma, semicolon, and tab delimiters, and group rows into configurable documents.
+  - PDFs are processed with PyMuPDF, extracting text page by page.
+  - DOCX files preserve paragraph/table reading order, heading-based section metadata, and table rows.
+  - XLSX workbooks are streamed sheet by sheet, skip hidden sheets by default, preserve sheet/column context, and group rows independently of CSV. Formula cells use cached values; legacy `.xls` and macro-enabled `.xlsm` files are not supported.
+  - EPUB books are read in spine order, with one document per XHTML chapter and metadata for chapter title, book title, and language. Scripts, styles, and navigation are removed; DRM-protected books are rejected.
+  - Markdown files preserve headings, lists, tables, and code blocks.
   - Markdown YAML front matter and HTML comments are removed during loading.
-  - No external document-loading framework is required.
+  - Optional format dependencies are installed through format-specific extras.
+  - `GET /formats` reports supported, disabled, and not-yet-implemented formats.
 - **Project-based isolation:** each `project_id` has its own files, chunks and vector collection.
 - **Chunking:** a strategy-based interface with a registered `default` newline-based chunker and configurable chunk size.
 - **Project indexing:** paginated chunk retrieval, batched embedding generation, and pgvector insertion through an application-level use case.
@@ -149,7 +155,7 @@ flowchart TB
 
     subgraph ingestion["Document ingestion"]
         registry["LoaderRegistry"]
-        loaders["Document loaders<br/>TxtLoader / PdfLoader / MarkdownLoader"]
+        loaders["Document loaders<br/>TxtLoader / PdfLoader / MarkdownLoader / CsvLoader / DocxLoader"]
         chunker["ChunkerFactory"]
         strategies["Chunking strategies"]
 
@@ -242,7 +248,6 @@ flowchart TB
     container -.-> llm_interface
     container -.-> embedding
     container -.-> vector_interface
-
 ```
 
 ### Ingestion flow
@@ -329,14 +334,14 @@ sequenceDiagram
         PU ->> CF: get_chunker(name)
         CF -->> PU: Configured chunker
 
-        Note over PU,CH: Chunking runs in a worker thread
+        Note over PU, CH: Chunking runs in a worker thread
         PU ->> CH: chunk(documents, chunk_size, chunk_overlap)
         CH -->> PU: Generated chunks
 
         PU ->> RR: persist(asset_id, chunks)
         RR ->> DB: Insert chunks and update asset status
 
-        Note over RR,DB: Single database transaction
+        Note over RR, DB: Single database transaction
 
         DB -->> RR: Commit or rollback
         RR -->> PU: Persisted chunk count
@@ -443,8 +448,8 @@ flowchart TB
 
     subgraph ingest["Ingestion pipeline"]
         direction LR
-        src["TXT, PDF, and Markdown upload<br/>Native loaders"]:::done
-        newsrc["MD, CSV, Excel, Word, EPUB<br/>URL ingestion"]:::planned
+        src["TXT, PDF, Markdown, CSV, DOCX, XLSX, and EPUB<br/>Native loaders"]:::done
+        newsrc["EPUB<br/>URL ingestion"]:::planned
         img["Images and embedded<br/>document images"]:::planned
         ocr["OCR"]:::planned
         chunk["Line-based chunking"]:::done
@@ -502,7 +507,7 @@ src/
 ├── routes/          # HTTP endpoints (base, data, nlp)
 ├── controllers/     # Existing controller workflows (NLP/RAG, projects)
 ├── ingestion/
-│   ├── loaders/     # DocumentLoader, LoaderRegistry, TxtLoader, PdfLoader, MarkdownLoader
+│   ├── loaders/     # DocumentLoader, LoaderRegistry, TXT/PDF/Markdown/CSV/DOCX/XLSX/EPUB loaders
 │   ├── chunkers/    # Chunker protocol, Chunk, strategies, and factory
 │   └── exceptions.py
 ├── models/          # SQLAlchemy models, Alembic migrations, schemas, enums
@@ -553,12 +558,12 @@ cp envv/.env.example.grafana              envv/.env.grafana
 
 **3. Edit them.** Keep the PostgreSQL credentials consistent between the database, application, and exporter:
 
-| File | Set |
-|---|---|
-| `envv/.env.postgres` | `POSTGRES_USER=postgres`, `POSTGRES_PASSWORD=<password>`, `POSTGRES_DB=minirag26` |
-| `envv/.env.postgresexporter` | `DATA_SOURCE_USER=postgres`, `DATA_SOURCE_PASS=<password>` |
-| `envv/.env.app` | `POSTGRES_USERNAME=postgres`, `POSTGRES_PASSWORD=<password>`, `POSTGRES_HOST=pgvector`, `POSTGRES_PORT=5432`, `POSTGRES_MAIN_DATABASE=minirag26`, plus your LLM settings (see [Configuration](#configuration)) |
-| `envv/.env.grafana` | Change the admin password |
+| File                         | Set                                                                                                                                                                                                            |
+|------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `envv/.env.postgres`         | `POSTGRES_USER=postgres`, `POSTGRES_PASSWORD=<password>`, `POSTGRES_DB=minirag26`                                                                                                                              |
+| `envv/.env.postgresexporter` | `DATA_SOURCE_USER=postgres`, `DATA_SOURCE_PASS=<password>`                                                                                                                                                     |
+| `envv/.env.app`              | `POSTGRES_USERNAME=postgres`, `POSTGRES_PASSWORD=<password>`, `POSTGRES_HOST=pgvector`, `POSTGRES_PORT=5432`, `POSTGRES_MAIN_DATABASE=minirag26`, plus your LLM settings (see [Configuration](#configuration)) |
+| `envv/.env.grafana`          | Change the admin password                                                                                                                                                                                      |
 
 **4. Start the stack**
 
@@ -568,26 +573,76 @@ docker compose up -d --build
 
 Database migrations run automatically when the `fastapi` container starts. Alembic uses the PostgreSQL settings from `envv/.env.app`; the Docker image copies the tracked `minirag/alembic.example.ini` into the image, so no host-side Alembic INI file is needed.
 
+### Optional document format dependencies
+
+The default Docker image includes PDF support (`EXTRAS=pdf`).
+
+You can select additional dependency groups during the build:
+
+```bash
+# Default: PDF support
+docker compose up -d --build
+
+# All optional dependencies
+EXTRAS=all docker compose up -d --build
+
+# DOCX, XLSX, and EPUB dependencies
+EXTRAS=docx,xlsx,epub docker compose up -d --build
+
+# Slim image: TXT and Markdown only
+EXTRAS="" docker compose build fastapi
+```
+**Available extras**: `pdf`, `docx`, `xlsx`, `epub`, and `all`.
+
+Use `GET /formats` to check which formats are actually supported by the running application. Installing a dependency does not make an unimplemented loader available.
+
+
 **5. Check it**
 
 ```bash
 curl http://localhost:8000/
 ```
 
-| Service | URL |
-|---|---|
-| API (direct) | http://localhost:8000 |
-| API (via Nginx) | http://localhost |
+| Service              | URL                        |
+|----------------------|----------------------------|
+| API (direct)         | http://localhost:8000      |
+| API (via Nginx)      | http://localhost           |
 | Interactive API docs | http://localhost:8000/docs |
-| Grafana | http://localhost:3000 |
-| Prometheus | http://localhost:9090 |
+| Grafana              | http://localhost:3000      |
+| Prometheus           | http://localhost:9090      |
 
 ## Local development (uv)
 
 **1. Install dependencies** (from the repository root)
 
 ```bash
+# Base installation: TXT, Markdown, and CSV
 uv sync
+```
+
+```bash
+# Include PDF support
+uv sync --extra pdf
+```
+
+```bash
+# Include DOCX support
+uv sync --extra docx
+```
+
+```bash
+# Include XLSX support
+uv sync --extra xlsx
+```
+
+```bash
+# Include EPUB support
+uv sync --extra epub
+```
+
+```bash
+# Include all optional dependency groups
+uv sync --extra all
 ```
 
 **2. Create the app config from the example**
@@ -629,9 +684,11 @@ All settings are environment variables (`.env.app`).
 | Variable | Description |
 |---|---|
 | `APP_NAME`, `APP_DESCRIPTION` | Shown at `GET /` |
-| `FILE_ALLOWED_EXTENTIONS` | Allowed upload MIME types, e.g. `["application/pdf", "text/plain", "text/markdown", "text/x-markdown"]`. The MIME type must also match the registered loader for the filename extension. |
+| `FILE_ALLOWED_EXTENTIONS` | Allowed upload MIME types, e.g. `["application/pdf", "text/plain", "text/markdown", "text/x-markdown", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/epub+zip"]`. The MIME type must also match the registered loader for the filename extension. |
 | `FILE_MAX_SIZE_IN_MB` | Maximum upload size (default example: `10`) |
 | `FILE_DEAFAULT_CHUNK_SIZE` | Read size in bytes when streaming uploads to disk |
+| `XLSX_ROWS_PER_DOC`, `XLSX_MAX_CELLS`, `XLSX_SKIP_HIDDEN_SHEETS` | XLSX row grouping, total workbook cell limit, and hidden-sheet handling |
+| `EPUB_MAX_CHARS` | Maximum total extracted EPUB chapter text characters (default `5000000`); decompressed EPUB package content also has a bounded read budget |
 | `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_MAIN_DATABASE` | PostgreSQL connection |
 | `VECTORDB_BACKEND` | `PGVECTOR` |
 | `VECTOR_DB_DISTANCE_METRIC` | `cosine` or `dot` |
@@ -675,7 +732,7 @@ When the API runs **inside Docker**, `localhost` points at the container. Use `h
 Replace `1` with any project ID.
 
 ```bash
-# 1. Upload a file (.txt, .pdf, .md, or .markdown)
+# 1. Upload a file (.txt, .pdf, .md, .markdown, .csv, .docx, .xlsx, or .epub)
 curl -X POST http://localhost:8000/api/v1/data/upload/1 -F "file=@document.pdf"
 
 # 2. Chunk all files in the project
@@ -716,7 +773,7 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 
 | Area | Planned | Status |
 |---|---|---|
-| **File formats** | CSV, Excel, Word, EPUB | Planned |
+| **File formats** | EPUB | Planned |
 | | Ingest content from a URL / link | Planned |
 | **Chunking** | Additional chunking strategies, benchmarked for retrieval quality | Planned |
 | **Vision** | Image input | Planned |
@@ -729,7 +786,10 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 
 ## Known limitations
 
-- Supported formats are `.txt`, `.pdf`, `.md`, and `.markdown`; uploads must pass both MIME-type and filename-extension checks.
+- Supported formats are `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, `.docx`, `.xlsx`, and `.epub` when their optional dependencies are installed; uploads must pass both MIME-type and filename-extension checks.
+- XLSX extraction uses `openpyxl` read-only mode, detects the first non-empty row as each sheet header, skips hidden sheets by default, and stores sheet, row-range, and column metadata. Formula cells without cached results are empty; `.xls` and `.xlsm` are unsupported.
+- EPUB extraction follows the package spine order, emits one document per XHTML chapter, preserves Arabic Unicode, and records `chapter_index`, `chapter_title`, `book_title`, and `language`. Script, style, and navigation elements are removed. `EPUB_MAX_CHARS` limits total extracted text; decompressed EPUB package content is also bounded. EPUBs containing `META-INF/encryption.xml` are rejected. Image-only chapters produce empty-text chapter documents; OCR is not performed.
+- DOCX extraction preserves body paragraph/table order and heading-based section metadata. Headers, footers, comments, embedded images, and legacy `.doc` files are not processed. Encrypted Word documents are rejected.
 - TXT files are read as UTF-8. Markdown files support automatic encoding detection.
 - PDF extraction is text-based and page-by-page. Scanned or image-only PDFs do not undergo OCR and may produce empty extracted text.
 - Encrypted PDFs are not supported.

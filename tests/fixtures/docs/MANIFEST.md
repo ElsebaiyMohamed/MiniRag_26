@@ -2,6 +2,16 @@
 
 | File                                                   | Format | Size (bytes) | Language                                     | Category | Purpose                                                           |
 |--------------------------------------------------------|-------:|-------------:|----------------------------------------------|----------|-------------------------------------------------------------------|
+| docs/docx/edge_cases/empty.docx | DOCX | 36563 | Empty | Edge | Valid empty Word document |
+| docs/docx/edge_cases/invalid_package.docx | DOCX | 27 | N/A | Edge | Invalid non-ZIP DOCX payload |
+| docs/docx/edge_cases/legacy_word_renamed.docx | DOCX | 19968 | English | Edge | Legacy binary `.doc` renamed to `.docx` |
+| docs/docx/edge_cases/password_protected.docx | DOCX | 23552 | English | Edge | Password-protected OOXML document (password: `fixture-password`) |
+| docs/docx/multilingual/arabic_rtl.docx | DOCX | 36756 | Arabic | Normal | Right-to-left Arabic text and heading metadata |
+| docs/docx/small/ordered_with_table.docx | DOCX | 36931 | English | Normal | Nested headings, list paragraphs, and an interleaved table |
+| docs/epub/edge_cases/encrypted.epub | EPUB | 1595 | English | Edge | Package includes `META-INF/encryption.xml` and must be rejected |
+| docs/epub/edge_cases/image_only.epub | EPUB | 1617 | English | Edge | XHTML chapter contains an image but no extractable text |
+| docs/epub/multilingual/arabic_rtl.epub | EPUB | 1652 | Arabic | Normal | Arabic RTL chapter with language and TOC metadata |
+| docs/epub/small/alice_public_domain.epub | EPUB | 1984 | English | Normal | Public-domain Alice excerpt; manifest order differs from spine reading order |
 | docs/markdown/edge_cases/empty.md                      |     MD |            0 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for MD ingestion                      |
 | docs/markdown/edge_cases/html_comments_and_raw_html.md |     MD |          147 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for MD ingestion                      |
 | docs/markdown/edge_cases/unclosed_fence.md             |     MD |           72 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for MD ingestion                      |
@@ -24,6 +34,10 @@
 | docs/pdf/small/single_page_report.pdf                  |    PDF |        22857 | English (unless content indicates otherwise) | Normal   | small scenario fixture for PDF ingestion                          |
 | docs/pdf/stress/stress_300_pages.pdf                   |    PDF |       430819 | English (unless content indicates otherwise) | Stress   | stress scenario fixture for PDF ingestion                         |
 | docs/pdf/tiny/single_page_tiny.pdf                     |    PDF |        22587 | English (unless content indicates otherwise) | Normal   | tiny scenario fixture for PDF ingestion                           |
+| docs/txt/chunking/long_word.txt | TXT | 137 | English | Chunking | Verifies that an oversized token is not split |
+| docs/txt/chunking/long_single_line.txt | TXT | 163 | English | Chunking | Verifies that a line longer than the configured chunk size is not split |
+| docs/txt/chunking/short_lines.txt | TXT | 57 | English | Chunking | Short lines and blank lines for chunk accumulation |
+| docs/txt/chunking/single_character_lines.txt | TXT | 34 | English | Chunking | Verifies removal of blank and one-character lines |
 | docs/txt/edge_cases/crlf_lines.txt                     |    TXT |           49 | English (unless content indicates otherwise) | Edge     | edge_cases scenario fixture for TXT ingestion                     |
 | docs/txt/edge_cases/empty.txt                          |    TXT |            0 | English (unless content indicates otherwise) | Edge     | Required #99 empty TXT edge case                                  |
 | docs/txt/edge_cases/long_single_line.txt               |    TXT |        75630 | English (unless content indicates otherwise) | Edge     | Required #99 very long uninterrupted line                         |

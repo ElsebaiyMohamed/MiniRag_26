@@ -6,6 +6,63 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-04
+
+
+### Added
+
+- Add optional EPUB ingestion in spine reading order, with one document per XHTML chapter and chapter/book/language metadata (`#75`).
+- Add EPUB fixtures for a public-domain English excerpt, Arabic RTL text, image-only content, and DRM metadata, plus tests for reading order, metadata, HTML sanitization, extraction limits, and encrypted-package rejection (`#75`).
+- Add optional XLSX workbook ingestion with independent sheet-aware row grouping, streaming reads, formula cached-value handling, ISO 8601 date formatting, configurable hidden-sheet filtering, and a workbook cell limit (`#74`).
+- Add XLSX loader fixtures and unit coverage for multiple sheets, header detection, hidden/empty sheets, formulas, merged cells, dates, Arabic content, cell limits, and 50,000-row peak-RSS measurement (`#74`).
+- Add optional DOCX ingestion with paragraph/table reading-order preservation, heading-based section metadata, and table row rendering (`#73`).
+- Preserve DOCX section metadata through chunking by flushing chunks when the section path changes (`#73`).
+- Add DOCX loader fixtures and tests for interleaved tables, nested headings, Arabic text, empty documents, encrypted files, legacy `.doc` files, and invalid packages (`#73`).
+- Add CSV ingestion with delimiter detection, encoding fallback, row-oriented documents that retain column names, configurable row grouping, row metadata, and maximum-row validation (`#72`).
+- Add CSV loader unit tests and an end-to-end upload, processing, indexing, and search workflow test (`#72`).
+- Add optional dependency extras for PDF, DOCX, XLSX, and EPUB formats, with an explicit `all` dependency group (`#76`).
+- Add `GET /formats` to report supported, disabled, and not-yet-implemented document formats (`#76`).
+- Add a documented test architecture and reorganize tests by verification responsibility across unit, integration, contract, end-to-end, and performance suites.
+- Add broad regression coverage for API contracts and middleware, application use cases, application startup and shutdown, database models and migrations, ingestion loaders and chunkers, package exports, and version handling.
+- Add Cohere and OpenAI provider-adapter tests for request mapping, chat-history preservation, malformed responses, missing models and clients, provider exceptions, batch embeddings, dimension validation, and token-usage handling.
+- Add chunker edge-case fixtures for long lines, long words, short lines, and single-character lines, alongside XLSX memory and ingestion performance coverage.
+
+### Changed
+
+- Register EPUB only when the `epub` extra is installed, report `.epub` as disabled when dependencies are missing, and enforce extracted-text and decompressed-content limits (`#75`).
+- Update README, API, configuration, troubleshooting, environment examples, and engineering context for EPUB support (`#75`).
+- Register XLSX when the optional `xlsx` extra is installed and report unsupported `.xls` and `.xlsm` formats with explicit reasons (`#74`).
+- Register DOCX only when the optional `python-docx` dependency is installed; report the format as disabled otherwise (`#73`).
+- Keep `GET /formats`'s not-implemented list limited to formats without loaders; CSV, DOCX, and EPUB are reported as supported or disabled instead (`#73`, `#75`).
+- Update README, API, configuration, and troubleshooting documentation for DOCX support and its extraction limitations (`#73`).
+- Update README, API, configuration, and troubleshooting documentation for CSV ingestion and its settings (`#72`).
+- Make optional document-format dependencies independently installable to keep the default installation slim (`#76`).
+- Update Docker builds to select optional format dependencies through the `EXTRAS` build argument (`#76`).
+- Update README, Docker, API, and troubleshooting documentation for optional format dependencies and format discovery (`#76`).
+
+### Supported formats
+
+| Format | Extensions | Dependency extra | Availability |
+|---|---|---|---|
+| Plain text | `.txt` | Built in | Available in the base installation |
+| Markdown | `.md`, `.markdown` | Built in | Available in the base installation |
+| CSV | `.csv` | Built in | Available in the base installation |
+| PDF | `.pdf` | `pdf` | Install the `pdf` extra |
+| Word document | `.docx` | `docx` | Install the `docx` extra |
+| Excel workbook | `.xlsx` | `xlsx` | Install the `xlsx` extra |
+| EPUB | `.epub` | `epub` | Install the `epub` extra |
+
+Legacy `.xls` and macro-enabled `.xlsm` files are not supported. Install the `all` extra to enable every optional format loader. Docker builds accept the `EXTRAS` build argument; the Dockerfile defaults to `pdf`, while the Compose configuration defaults `EXTRAS` to `all`.
+
+### Upgrade notes
+
+- Back up the database and uploaded-file volume before upgrading.
+- Install the optional format dependencies required by the deployment. For Python environments, select `pdf`, `docx`, `xlsx`, `epub`, or `all`; for Docker, set `EXTRAS` to the desired comma-separated extras or `all`.
+- The new CSV, XLSX, and EPUB loader settings have safe defaults and are present in both application and Docker example environment files. Existing deployments do not need to add them unless they want to override those defaults.
+- Run `alembic upgrade head` as part of the deployment procedure. This release adds no database migrations, so the Alembic head remains unchanged from v1.4.0 and no data re-indexing is required.
+- To roll back, redeploy the v1.4.0 image. Because v1.5.0 introduces no schema migration, there is no downgrade step to run before starting the previous image.
+
+
 ## [1.4.0] - 2026-11-29
 
 ### Security

@@ -84,7 +84,7 @@ Give the printed API key to the client once. Store only the printed SHA-256 hash
 
 | Variable | Required | Description |
 |---|---|---|
-| `FILE_ALLOWED_EXTENTIONS` | yes | Additional allowlist of accepted upload MIME types. A MIME type must be allowed by this setting and must match the loader registered for the filename extension. |
+| `FILE_ALLOWED_EXTENTIONS` | yes | Additional allowlist of accepted upload MIME types. A MIME type must be allowed by this setting and must match the loader registered for the filename extension. Include `application/vnd.openxmlformats-officedocument.wordprocessingml.document` for DOCX, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` for XLSX, and `application/epub+zip` for EPUB uploads. |
 | `FILE_MAX_SIZE_IN_MB` | yes | Maximum upload size in megabytes |
 | `FILE_DEAFAULT_CHUNK_SIZE` | yes | Bytes read per iteration while streaming an upload to disk (for example `256000`) |
 
@@ -96,9 +96,19 @@ If you run behind the bundled Nginx, its own upload limit also applies. See [Dep
 
 ### Document processing
 
-| Variable                     | Required | Default | Description                                                                                                        |
-|------------------------------|----------|---------|--------------------------------------------------------------------------------------------------------------------|
-| `PROCESSING_MAX_CONCURRENCY` | no       | `2`     | Maximum number of documents being loaded and split concurrently per application worker. Must be greater than zero. |
+| Variable                     | Required | Default  | Description                                                                                                        |
+|------------------------------|----------|----------|--------------------------------------------------------------------------------------------------------------------|
+| `PROCESSING_MAX_CONCURRENCY` | no       | `2`      | Maximum number of documents being loaded and split concurrently per application worker. Must be greater than zero. |
+| `CSV_ROWS_PER_DOC`           | no       | `20`     | Number of CSV data rows grouped into each loaded document. Must be greater than zero.                              |
+| `CSV_MAX_ROWS`               | no       | `100000` | Maximum number of CSV data rows accepted per file. Files exceeding the limit are rejected.                         |
+| `XLSX_ROWS_PER_DOC`          | no       | `20`     | Number of XLSX data rows grouped into each loaded document, independently of CSV batching. Must be greater than zero. |
+| `XLSX_MAX_CELLS`             | no       | `1000000`| Maximum number of worksheet cells read across a workbook. Files exceeding the limit are rejected.                    |
+| `XLSX_SKIP_HIDDEN_SHEETS`    | no       | `true`   | Skip hidden and very-hidden worksheets. Set to `false` to include them.                                              |
+| `EPUB_MAX_CHARS`             | no       | `5000000` | Maximum total extracted EPUB chapter text characters. The loader also bounds decompressed EPUB package bytes while reading. Must be greater than zero. |
+
+XLSX workbooks are opened in read-only, data-only mode and streamed worksheet by worksheet. Formula cells expose cached results only; formulas without a cached result (for example, workbooks not recalculated by Excel) are read as empty values. Dates and times are rendered using ISO 8601. Legacy `.xls` and macro-enabled `.xlsm` files are not supported.
+
+EPUB books are traversed in spine reading order, with one loaded document per XHTML chapter, including empty-text chapters. `EPUB_MAX_CHARS` limits the total extracted text across the book; decompressed EPUB package content is separately bounded during reads. Files containing `META-INF/encryption.xml` are rejected.
 
 Document loading and chunking run in worker threads using `asyncio.to_thread()`.
 An asyncio semaphore limits concurrent processing operations.

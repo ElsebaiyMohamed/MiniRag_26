@@ -9,6 +9,11 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    name: Test (${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [ slim, all ]
     services:
       pgvector:
         image: pgvector/pgvector:0.8.7-pg18-trixie
@@ -37,7 +42,12 @@ jobs:
           python-version: "3.13.14"   # matches docker/minirag/DockerFile
 
       - name: Install dependencies
-        run: uv sync --frozen
+        run: |
+          if [ "${{ matrix.variant }}" = "all" ]; then
+            uv sync --frozen --extra all
+          else
+            uv sync --frozen
+          fi
 
       - name: Configure test environment
         run: cp src/.env.example.app src/.env.app
@@ -62,12 +72,13 @@ jobs:
       - name: Run ruff
         run: uvx ruff check tests/
 
-  docker-build:
-    name: Docker Build
+  docker-compose-validation:
+    name: Docker Compose Validation
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Prepare Compose environment
         run: |
           cp docker/envv/.env.example.app docker/envv/.env.app
@@ -78,9 +89,35 @@ jobs:
 
       - name: Validate Docker Compose configuration
         run: docker compose -f docker/docker-compose.yml config --quiet
+
+  docker-build:
+    name: Docker Build (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: slim
+            extras: ""
+          - variant: all
+            extras: all
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Docker environment
+        run: |
+          cp src/models/db_schemas/minirag26/alembic.ini.example src/models/db_schemas/minirag26/alembic.ini
+
       - name: Build Docker image
         run: |
           docker build \
             -f docker/minirag/DockerFile \
-            -t minirag-26:ci \
+            --build-arg "EXTRAS=${{ matrix.extras }}" \
+            -t "minirag-26:${{ matrix.variant }}" \
             .
+
+      - name: Report image size
+        run: |
+          docker image ls minirag-26 \
+            --format 'Variant: {{.Tag}} | Size: {{.Size}}'

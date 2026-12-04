@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 import bootstrap.container as container_module
+from ingestion.loaders import create_default_loader_registry
 
 
 class FakeLLMClient:
@@ -66,6 +67,12 @@ def make_settings():
         FILE_ALLOWED_EXTENTIONS=["text/plain"],
         FILE_MAX_SIZE_IN_MB=10,
         FILE_DEAFAULT_CHUNK_SIZE=1024,
+        CSV_ROWS_PER_DOC=20,
+        CSV_MAX_ROWS=100_000,
+        XLSX_ROWS_PER_DOC=20,
+        XLSX_MAX_CELLS=1_000_000,
+        XLSX_SKIP_HIDDEN_SHEETS=True,
+        EPUB_MAX_CHARS=5_000_000,
     )
 
 
@@ -101,6 +108,8 @@ def install_provider_fakes(monkeypatch, settings, vector_client):
 
 
 def patch_infrastructure(monkeypatch, engine, session_factory):
+    loader_registry = create_default_loader_registry()
+
     monkeypatch.setattr(
         container_module,
         "create_async_engine",
@@ -111,10 +120,11 @@ def patch_infrastructure(monkeypatch, engine, session_factory):
         "sessionmaker",
         Mock(return_value=session_factory),
     )
+
     monkeypatch.setattr(
         container_module,
         "create_default_loader_registry",
-        lambda: object(),
+        lambda **kwargs: loader_registry,
     )
     monkeypatch.setattr(
         container_module,
@@ -206,4 +216,241 @@ async def test_build_container_cleans_up_when_vector_connection_fails(
     vector_client.disconnect.assert_awaited_once_with()
     generation_client.close.assert_awaited_once_with()
     embedding_client.close.assert_awaited_once_with()
+    engine.dispose.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_close_client_prefers_aclose_over_close():
+    from bootstrap.container import _close_client
+
+    client = SimpleNamespace(aclose=AsyncMock(), close=AsyncMock())
+
+    await _close_client(client)
+
+    client.aclose.assert_awaited_once_with()
+    client.close.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_close_client_awaits_async_close_method():
+    from bootstrap.container import _close_client
+
+    client = SimpleNamespace(close=AsyncMock())
+
+    await _close_client(client)
+
+    client.close.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_close_client_supports_synchronous_close_method():
+    from bootstrap.container import _close_client
+
+    client = SimpleNamespace(close=Mock())
+
+    await _close_client(client)
+
+    client.close.assert_called_once_with()
+
+
+@pytest.mark.asyncio
+async def test_close_client_is_noop_when_client_has_no_close_method():
+    from bootstrap.container import _close_client
+
+    await _close_client(object())
+
+
+@pytest.mark.asyncio
+async def test_container_close_closes_shared_llm_client_only_once():
+    from bootstrap.container import Container
+
+    shared_client = FakeLLMClient()
+    vector_client = FakeVectorDBClient()
+    engine = SimpleNamespace(dispose=AsyncMock())
+    container = Container(
+        settings=None,
+        db_engine=engine,
+        db_session_factory=None,
+        generation_client=shared_client,
+        embedding_client=shared_client,
+        vectordb_client=vector_client,
+        loader_registry=None,
+        chunker_factory=None,
+        processing_semaphore=None,
+        ingest_file=None,
+        process_project=None,
+        index_project=None,
+        search_project=None,
+        answer_question=None,
+        get_available_formats=None,
+    )
+
+    await container.close()
+
+    shared_client.close.assert_awaited_once_with()
+    vector_client.disconnect.assert_awaited_once_with()
+    engine.dispose.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_build_container_disposes_engine_when_loader_setup_fails(
+    monkeypatch,
+):
+    settings = make_settings()
+    engine = SimpleNamespace(dispose=AsyncMock())
+    monkeypatch.setattr(
+        container_module, "create_async_engine", Mock(return_value=engine)
+    )
+    error = RuntimeError("loader setup failed")
+    monkeypatch.setattr(
+        container_module,
+        "create_default_loader_registry",
+        Mock(side_effect=error),
+    )
+
+    with pytest.raises(RuntimeError, match="loader setup failed") as raised:
+        await container_module.build_container(settings)
+
+    assert raised.value is error
+    engine.dispose.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_build_container_rolls_back_generation_client_when_model_setup_fails(
+    monkeypatch,
+):
+    settings = make_settings()
+    engine = SimpleNamespace(dispose=AsyncMock())
+    session_factory = object()
+    vector_client = FakeVectorDBClient()
+    patch_infrastructure(monkeypatch, engine, session_factory)
+    llm_factory, generation_client, embedding_client = install_provider_fakes(
+        monkeypatch, settings, vector_client
+    )
+    error = RuntimeError("generation model setup failed")
+    generation_client.set_generation_model.side_effect = error
+    generation_client.close.side_effect = RuntimeError("cleanup failed")
+    engine.dispose.side_effect = RuntimeError("engine cleanup failed")
+
+    with pytest.raises(
+        RuntimeError, match="generation model setup failed"
+    ) as raised:
+        await container_module.build_container(settings)
+
+    assert raised.value is error
+    assert llm_factory.calls == ["OPENAI"]
+    generation_client.close.assert_awaited_once_with()
+    embedding_client.close.assert_not_awaited()
+    vector_client.connect.assert_not_awaited()
+    vector_client.disconnect.assert_not_awaited()
+    engine.dispose.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_container_close_attempts_all_resources_and_raises_first_error():
+    from bootstrap.container import Container
+
+    first_error = RuntimeError("vector disconnect failed")
+    second_error = RuntimeError("generation close failed")
+    vector_client = FakeVectorDBClient()
+    vector_client.disconnect.side_effect = first_error
+    generation_client = FakeLLMClient()
+    generation_client.close.side_effect = second_error
+    embedding_client = FakeLLMClient()
+    engine = SimpleNamespace(dispose=AsyncMock())
+    container = Container(
+        settings=None,
+        db_engine=engine,
+        db_session_factory=None,
+        generation_client=generation_client,
+        embedding_client=embedding_client,
+        vectordb_client=vector_client,
+        loader_registry=None,
+        chunker_factory=None,
+        processing_semaphore=None,
+        ingest_file=None,
+        process_project=None,
+        index_project=None,
+        search_project=None,
+        answer_question=None,
+        get_available_formats=None,
+    )
+
+    with pytest.raises(RuntimeError, match="vector disconnect failed") as raised:
+        await container.close()
+
+    assert raised.value is first_error
+    vector_client.disconnect.assert_awaited_once_with()
+    generation_client.close.assert_awaited_once_with()
+    embedding_client.close.assert_awaited_once_with()
+    engine.dispose.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_build_container_rolls_back_when_embedding_provider_creation_fails(
+    monkeypatch,
+):
+    settings = make_settings()
+    engine = SimpleNamespace(dispose=AsyncMock())
+    session_factory = object()
+    vector_client = FakeVectorDBClient()
+    patch_infrastructure(monkeypatch, engine, session_factory)
+    llm_factory, generation_client, embedding_client = install_provider_fakes(
+        monkeypatch, settings, vector_client
+    )
+    original_create = llm_factory.create
+    error = RuntimeError("embedding provider creation failed")
+
+    def create_provider(provider):
+        if provider == settings.EMBEDDING_BACKEND:
+            raise error
+        return original_create(provider)
+
+    llm_factory.create = create_provider
+
+    with pytest.raises(
+        RuntimeError, match="embedding provider creation failed"
+    ) as raised:
+        await container_module.build_container(settings)
+
+    assert raised.value is error
+    assert llm_factory.calls == [settings.GENERATION_BACKEND]
+    generation_client.close.assert_awaited_once_with()
+    embedding_client.close.assert_not_awaited()
+    vector_client.disconnect.assert_not_awaited()
+    engine.dispose.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_build_container_rolls_back_when_vector_factory_creation_fails(
+    monkeypatch,
+):
+    settings = make_settings()
+    engine = SimpleNamespace(dispose=AsyncMock())
+    session_factory = object()
+    vector_client = FakeVectorDBClient()
+    patch_infrastructure(monkeypatch, engine, session_factory)
+    _, generation_client, embedding_client = install_provider_fakes(
+        monkeypatch, settings, vector_client
+    )
+    error = RuntimeError("vector factory creation failed")
+    vector_module = sys.modules["stores.vectordb"]
+
+    def fail_vector_factory(config, db_client):
+        raise error
+
+    monkeypatch.setattr(
+        vector_module, "VectorDBProviderFactory", fail_vector_factory
+    )
+
+    with pytest.raises(
+        RuntimeError, match="vector factory creation failed"
+    ) as raised:
+        await container_module.build_container(settings)
+
+    assert raised.value is error
+    generation_client.close.assert_awaited_once_with()
+    embedding_client.close.assert_awaited_once_with()
+    vector_client.connect.assert_not_awaited()
+    vector_client.disconnect.assert_not_awaited()
     engine.dispose.assert_awaited_once_with()
