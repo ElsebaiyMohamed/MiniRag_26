@@ -1,5 +1,4 @@
 from application.ports import (
-    ProjectSearchVectorStore,
     RetrievedChunk,
     VectorInsertResult,
     VectorStore,
@@ -83,6 +82,7 @@ class PgVectorStoreAdapter(VectorStore):
             RetrievedChunk(
                 text=document.text,
                 score=document.score,
+                metadata=getattr(document, "metadata", {}) or {},
             )
             for document in result
         ]

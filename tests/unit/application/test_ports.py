@@ -36,7 +36,7 @@ def dto_samples():
         (ports.VectorInsertResult(1, 0), {"success": 1, "failed": 0}),
         (telemetry, {"content": ["query"], "provider": "provider", "model": "model", "operation": "embed_text", "latency_ms": 1.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}),
         (ports.QueryEmbeddingResult([0.1, 0.2], telemetry), {"vector": [0.1, 0.2], "telemetry": {"content": ["query"], "provider": "provider", "model": "model", "operation": "embed_text", "latency_ms": 1.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}}),
-        (ports.RetrievedChunk("text", 0.9), {"text": "text", "score": 0.9}),
+        (ports.RetrievedChunk("text", 0.9), {"text": "text", "score": 0.9, "metadata": {}}),
         (ports.PromptBundle("system", "user"), {"system_prompt": "system", "user_prompt": "user"}),
         (ports.ChatMessage("user", "hello"), {"role": "user", "content": "hello"}),
         (generation_telemetry, {"provider": "provider", "model": "model", "operation": "generate_text", "latency_ms": 2.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}),

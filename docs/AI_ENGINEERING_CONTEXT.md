@@ -44,7 +44,7 @@ The application uses a ports-and-adapters architecture. The FastAPI layer is now
 - **`SearchProject`** (`src/application/use_cases/search_project.py`): validates project existence, embeds a search query through `QueryEmbedder`, and retrieves relevant project chunks through `ProjectSearchVectorStore`.
 - **`AnswerQuestion`** (`src/application/use_cases/answer_question.py`): reuses `SearchProject`, delegates localized prompt construction to `RAGPromptBuilder`, and delegates generation to `AnswerGenerator`.
 
-All use cases remain independent of FastAPI, SQLAlchemy, and provider-specific models. `AnswerQuestion` preserves the untrusted retrieved-document boundary through `TemplateRAGPromptBuilder`.
+All use cases remain independent of FastAPI, SQLAlchemy, and provider-specific models. Pgvector retrieval metadata is propagated through `RetrievedChunk` and included as JSON in localized RAG prompts. `TemplateRAGPromptBuilder` preserves separate untrusted-content boundaries for both chunk text and metadata.
 
 ### Infrastructure adapters and repository responsibilities
 

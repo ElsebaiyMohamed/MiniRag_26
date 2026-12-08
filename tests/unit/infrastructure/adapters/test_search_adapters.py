@@ -113,7 +113,9 @@ async def test_pgvector_search_maps_retrieved_documents():
         async def search_by_vector(self, **kwargs):
             self.calls.append(kwargs)
             return [
-                SimpleNamespace(text="First result", score=0.95),
+                SimpleNamespace(
+                    text="First result", score=0.95, metadata={"source": "first"}
+                ),
                 SimpleNamespace(text="Second result", score=0.82),
             ]
 
@@ -129,7 +131,9 @@ async def test_pgvector_search_maps_retrieved_documents():
     from application.ports import RetrievedChunk
 
     assert result == [
-        RetrievedChunk(text="First result", score=0.95),
+        RetrievedChunk(
+            text="First result", score=0.95, metadata={"source": "first"}
+        ),
         RetrievedChunk(text="Second result", score=0.82),
     ]
 

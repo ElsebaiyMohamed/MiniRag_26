@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Preserve pgvector metadata through retrieval and include JSON metadata in English and Arabic RAG prompts while retaining untrusted-content boundaries (`#78`).
+
 ## [1.5.0] - 2026-12-04
 
 

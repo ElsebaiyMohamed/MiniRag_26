@@ -20,6 +20,7 @@ document_prompt = Template(
     "\n".join([
         "## المستند رقم: $doc_num",
         "### المحتوى: $chunk_text",
+        "### البيانات الوصفية: $metadata_text",
     ])
 )
 

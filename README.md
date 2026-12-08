@@ -112,7 +112,7 @@ The data routes delegate uploads to `IngestFile` and project-level processing to
 
 Each use case coordinates its workflow through application-level ports and remains independent of FastAPI and infrastructure implementations. Infrastructure adapters connect these ports to the configured embedding and generation clients, pgvector, SQLAlchemy repositories, and local file storage. `SqlAlchemyAssetRepository` provides the shared project-asset persistence contract for ingestion, processing, and indexing; `SqlAlchemyChunkRepository` provides paginated reads and project-level chunk deletion.
 
-For RAG answering, `AnswerQuestion` reuses `SearchProject` for project validation, query embedding, and document retrieval. It then delegates localized prompt construction to `TemplateRAGPromptBuilder` and LLM invocation to `LLMAnswerGenerator`.
+For RAG answering, `AnswerQuestion` reuses `SearchProject` for project validation, query embedding, and document retrieval. Retrieved pgvector metadata is preserved in `RetrievedChunk` objects and included as JSON alongside each chunk in the localized prompt. `TemplateRAGPromptBuilder` keeps both chunk content and metadata inside untrusted-content boundaries before delegating LLM invocation to `LLMAnswerGenerator`.
 
 A legacy vector-collection inspection helper remains in `NLPController`, but it is not exposed through an HTTP endpoint. The existing SQLAlchemy models and PostgreSQL database remain the persistence foundation for projects, assets, chunks, and vector data.
 
