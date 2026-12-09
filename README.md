@@ -796,7 +796,7 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 - Corrupted PDFs that cannot be opened, or that contain no recoverable pages, are rejected.
 - PDF metadata is preserved where available, including source path, file path, page number, total page count, and normalized creation/modification dates.
 - No authentication. Don't expose the service to the public internet as-is.
-- `overlap_size` is accepted by the process endpoint but not applied yet.
+- `overlap_size` repeats a whole-word suffix from the previous chunk when a boundary is available. It must satisfy `0 <= overlap_size < chunk_size`; invalid values return HTTP 400 with `INVALID_CHUNK_PARAMS`.
 
 ## Contributing
 

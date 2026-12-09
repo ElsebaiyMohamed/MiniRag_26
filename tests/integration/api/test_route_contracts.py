@@ -301,3 +301,31 @@ async def test_invalid_route_requests_return_validation_errors(method, path, kwa
 
     assert response.status_code == 422
     assert all(not use_case.commands for use_case in use_cases)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("chunk_size", "overlap_size"),
+    [(0, 0), (10, -1), (10, 10), (10, 11), (None, 0), (10, None)],
+)
+async def test_process_rejects_invalid_chunk_parameters(
+    chunk_size,
+    overlap_size,
+):
+    process = FakeUseCase(None)
+    app = build_app(process=process)
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        response = await client.post(
+            "/api/v1/data/process/1",
+            json={"chunk_size": chunk_size, "overlap_size": overlap_size},
+        )
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "signal": ResponseSignal.INVALID_CHUNK_PARAMS.value
+    }
+    assert process.commands == []

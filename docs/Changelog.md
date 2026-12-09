@@ -8,9 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Apply the process endpoint's `overlap_size` between default chunks, validate chunk parameters with `INVALID_CHUNK_PARAMS`, and add overlap regression coverage (`#79`).
 - Add a bilingual retrieval evaluation runner with recall and MRR metrics, language splits, latency and embedding usage reports, failure counts, baseline comparison, and a 100-query seed dataset (`#78`).
 
 ### Changed
+
+- Update the chunking API, troubleshooting, README, and characterization coverage to document whitespace-safe overlap (`#79`).
 
 - Preserve pgvector metadata through retrieval and include JSON metadata in English and Arabic RAG prompts while retaining untrusted-content boundaries (`#78`).
 

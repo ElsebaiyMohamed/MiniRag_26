@@ -68,7 +68,11 @@ def test_flushes_chunk_when_exceeding_size(processor):
         text="aaaaaaaaaa\nbbbbbbbbbb\ncccccccccc",
         metadata={"page": 1}
     )]
-    chunks = processor.process_file_content(documents, chunk_size=15)
+    chunks = processor.process_file_content(
+        documents,
+        chunk_size=15,
+        overlap_size=0,
+    )
 
     # line1+line2 exceed 15 -> flushed; line3 flushed at the end
     assert len(chunks) == 2
@@ -88,16 +92,20 @@ def test_metadata_passed_through(processor):
     assert chunks[0].metadata == {"page": 3, "source": "file.pdf"}
 
 
-def test_process_file_content_overlap_has_no_effect(processor):
-    """OLD behavior: overlap_size is accepted but never applied."""
+def test_process_file_content_applies_overlap(processor):
     documents = [LoadedDocument(
-        text="hello world\nfoo bar baz",
+        text="alpha beta\ngamma delta\nepsilon zeta",
         metadata={"page": 1}
     )]
-    chunks_no_overlap = processor.process_file_content(documents, chunk_size=1000, overlap_size=0)
-    chunks_with_overlap = processor.process_file_content(documents, chunk_size=1000, overlap_size=50)
+    chunks_no_overlap = processor.process_file_content(
+        documents, chunk_size=20, overlap_size=0
+    )
+    chunks_with_overlap = processor.process_file_content(
+        documents, chunk_size=20, overlap_size=6
+    )
 
-    assert [c.text for c in chunks_no_overlap] == [c.text for c in chunks_with_overlap]
+    assert chunks_no_overlap[1].text == "epsilon zeta"
+    assert chunks_with_overlap[1].text == "delta\nepsilon zeta"
 
 
 def test_flushes_chunks_when_docx_section_metadata_changes(processor):

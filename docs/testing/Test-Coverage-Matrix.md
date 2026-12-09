@@ -138,7 +138,8 @@
 | XLSX context repetition | `test_xlsx_context_is_repeated_when_one_sheet_produces_multiple_chunks` | Sheet/column headers are repeated for each chunk |
 | EPUB chapter boundary | `test_epub_chapter_change_flushes_the_previous_chunk` | Different chapters do not share a chunk |
 | EPUB source boundary | `test_chapter_source_change_flushes_the_previous_chunk` | Same chapter number from different sources remains isolated |
-| Overlap argument | `test_chunk_overlap_is_accepted_but_does_not_change_output` | Current legacy contract ignores overlap |
+| Overlap argument | `test_chunk_overlap_repeats_a_whole_word_suffix_at_the_next_chunk_start` | Repeats an approximate suffix from the prior chunk, beginning at whitespace |
+| Invalid chunk parameters | `test_invalid_chunk_size_or_overlap_is_rejected` | Rejects non-positive size, negative overlap, and overlap >= size |
 
 ### `ChunkerFactory`
 
@@ -169,10 +170,6 @@ unit tests above does not mark those boundaries complete.
 
 ### Behavior questions to resolve before expanding chunker contracts
 
-- `chunk_overlap` is currently accepted but ignored. This increment records the
-  existing behavior; implementing overlap would be a separate behavioral change.
-- `chunk_size <= 0` has no explicit validation contract. Define whether it should
-  raise `ValueError` before adding boundary tests for these values.
 - When adjacent loaded documents have different generic metadata (for example,
   PDF page numbers) but no section/sheet/chapter boundary, they may be combined
   into one chunk whose metadata comes from the first document. Decide whether

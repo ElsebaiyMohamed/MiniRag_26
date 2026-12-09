@@ -12,6 +12,7 @@ class ResponseSignal(Enum):
     PROCESSING_FAILED = 'file chunking failed'
     ASSET_ALREADY_EXISTS = "asset already exists"
     PROCESSING_SUCCESS = 'file chunking success'
+    INVALID_CHUNK_PARAMS = 'INVALID_CHUNK_PARAMS'
     FILES_NEED_CHUNKING = 'chunk files first before indexing'
     NO_FILES_TO_BE_INDEXED = 'project chunked files already indexed'
     INSERT_INTO_VECTORDB_ERROR = 'failed to insert into vector database'

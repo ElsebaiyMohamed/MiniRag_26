@@ -161,6 +161,27 @@
               }
             }
           },
+          "400": {
+            "description": "Chunk size and overlap are outside the supported range.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signal": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_CHUNK_PARAMS"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "signal"
+                  ]
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {

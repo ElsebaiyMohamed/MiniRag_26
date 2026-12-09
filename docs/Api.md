@@ -61,6 +61,7 @@ the exact string values rather than relying on message wording.
 | `FILES_ALREADY_PROCESSED`             | `Project files are already up-to-date. No further processing required.` |
 | `PROCESSING_FAILED`                   | `file chunking failed`                                                  |
 | `PROCESSING_SUCCESS`                  | `file chunking success`                                                 |
+| `INVALID_CHUNK_PARAMS`                | `INVALID_CHUNK_PARAMS`                                                  |
 | `FILES_NEED_CHUNKING`                 | `chunk files first before indexing`                                     |
 | `NO_FILES_TO_BE_INDEXED`              | `project chunked files already indexed`                                 |
 | `INSERT_INTO_VECTORDB_ERROR`          | `failed to insert into vector database`                                 |
@@ -288,12 +289,17 @@ The loader follows the EPUB spine rather than manifest order and emits one docum
 |---|---|---|---|
 | `chunker` | string | `"default"` | Name of the chunking strategy. The default factory currently registers `default` |
 | `chunk_size` | integer | `100` | Character threshold for the default chunker. Lines are kept whole, so an individual long line can exceed it; set this explicitly |
-| `overlap_size` | integer | `20` | Accepted but not applied yet |
+| `overlap_size` | integer | `20` | Approximate number of characters repeated from the previous chunk. The overlap starts at a whitespace boundary so it does not begin mid-word. Must satisfy `0 <= overlap_size < chunk_size` |
 | `do_reset` | integer | `0` | `1` deletes the project's existing chunks and reprocesses all files |
 
 The `default` strategy splits documents on newline boundaries, trims each line, drops lines with one or
-fewer characters, and groups the remaining lines into ordered chunks. The strategy interface allows
+fewer characters, and groups the remaining lines into ordered chunks. When a chunk is flushed, the next
+chunk repeats up to `overlap_size` characters from its end, starting at a whitespace boundary. If no
+whitespace boundary is available in that suffix, no partial word is copied. The strategy interface allows
 additional chunkers to be registered; only `default` is registered by the built-in factory today.
+
+Invalid chunk parameters return HTTP `400` with `{"signal":"INVALID_CHUNK_PARAMS"}`. The request is
+rejected unless `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/data/process/1 \
@@ -319,10 +325,11 @@ If no assets are waiting for processing, the endpoint returns `200` with `FILES_
 
 **Errors**
 
-| Status | `signal`            | Cause                              |
-|--------|---------------------|------------------------------------|
-| `404`  | `project not found` | The project does not exist         |
-| `404`  | `project is empty`  | No files uploaded for this project |
+| Status | `signal`               | Cause                                                                       |
+|--------|------------------------|-----------------------------------------------------------------------------|
+| `400`  | `INVALID_CHUNK_PARAMS` | `chunk_size` must be positive and `overlap_size` must be in `[0, chunk_size)` |
+| `404`  | `project not found`    | The project does not exist                                                  |
+| `404`  | `project is empty`     | No files uploaded for this project                                          |
 
 ---
 

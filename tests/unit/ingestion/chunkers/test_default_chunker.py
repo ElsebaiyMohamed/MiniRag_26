@@ -267,14 +267,48 @@ def test_chapter_source_change_flushes_the_previous_chunk(
     ]
 
 
-def test_chunk_overlap_is_accepted_but_does_not_change_output(
+def test_chunk_overlap_repeats_a_whole_word_suffix_at_the_next_chunk_start(
     chunker: DefaultChunker,
 ) -> None:
-    documents = [_document("First line\nSecond line\nThird line")]
+    documents = [_document("alpha beta\ngamma delta\nepsilon zeta")]
 
-    without_overlap = chunker.chunk(documents, chunk_size=15, chunk_overlap=0)
-    with_overlap = chunker.chunk(documents, chunk_size=15, chunk_overlap=10)
+    without_overlap = chunker.chunk(documents, chunk_size=20, chunk_overlap=0)
+    with_overlap = chunker.chunk(documents, chunk_size=20, chunk_overlap=6)
 
+    assert [chunk.text for chunk in without_overlap] == [
+        "alpha beta\ngamma delta",
+        "epsilon zeta",
+    ]
     assert [chunk.text for chunk in with_overlap] == [
-        chunk.text for chunk in without_overlap
+        "alpha beta\ngamma delta",
+        "delta\nepsilon zeta",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("chunk_size", "chunk_overlap"),
+    [(0, 0), (10, -1), (10, 10), (10, 11)],
+)
+def test_invalid_chunk_size_or_overlap_is_rejected(
+    chunker: DefaultChunker,
+    chunk_size: int,
+    chunk_overlap: int,
+) -> None:
+    with pytest.raises(ValueError, match="0 <= overlap < chunk_size"):
+        chunker.chunk([_document("some text")], chunk_size, chunk_overlap)
+
+
+def test_overlap_does_not_cross_a_document_section_boundary(
+    chunker: DefaultChunker,
+) -> None:
+    documents = [
+        _document("alpha beta gamma", section="First"),
+        _document("new section content", section="Second"),
+    ]
+
+    chunks = chunker.chunk(documents, chunk_size=10, chunk_overlap=6)
+
+    assert [chunk.text for chunk in chunks] == [
+        "alpha beta gamma",
+        "new section content",
     ]
