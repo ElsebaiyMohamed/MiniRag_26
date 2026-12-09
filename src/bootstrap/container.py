@@ -142,7 +142,9 @@ async def build_container(settings: Settings | None = None) -> Container:
             epub_max_chars=settings.EPUB_MAX_CHARS,
         )
 
-        chunker_factory = create_default_chunker_factory()
+        chunker_factory = create_default_chunker_factory(
+            max_tokens=settings.EMBED_MAX_TOKENS,
+        )
         processing_semaphore = asyncio.Semaphore(
             settings.PROCESSING_MAX_CONCURRENCY
         )

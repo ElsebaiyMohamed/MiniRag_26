@@ -105,6 +105,12 @@ If you run behind the bundled Nginx, its own upload limit also applies. See [Dep
 | `XLSX_MAX_CELLS`             | no       | `1000000`| Maximum number of worksheet cells read across a workbook. Files exceeding the limit are rejected.                    |
 | `XLSX_SKIP_HIDDEN_SHEETS`    | no       | `true`   | Skip hidden and very-hidden worksheets. Set to `false` to include them.                                              |
 | `EPUB_MAX_CHARS`             | no       | `5000000` | Maximum total extracted EPUB chapter text characters. The loader also bounds decompressed EPUB package bytes while reading. Must be greater than zero. |
+| `EMBED_MAX_TOKENS`           | no       | `8192`    | Approximate maximum tokens in a default chunk, estimated as UTF-8 bytes divided by four. Provider tokenization may differ. Must be greater than zero. |
+
+The process API's `chunk_size` defaults to 1000 characters. Oversized lines are split without losing
+content, and PDF chunks spanning multiple pages include `page_start` and `page_end` metadata while
+retaining `page` as the start-page alias. Reprocess and reindex existing content after changing chunking
+parameters.
 
 XLSX workbooks are opened in read-only, data-only mode and streamed worksheet by worksheet. Formula cells expose cached results only; formulas without a cached result (for example, workbooks not recalculated by Excel) are read as empty values. Dates and times are rendered using ISO 8601. Legacy `.xls` and macro-enabled `.xlsm` files are not supported.
 

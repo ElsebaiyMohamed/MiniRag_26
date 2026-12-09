@@ -10,7 +10,7 @@ from models.schemas import ProcessRequest, RetrievedDocument
     ("field", "expected"),
     [
         ("chunker", "default"),
-        ("chunk_size", 100),
+        ("chunk_size", 1000),
         ("overlap_size", 20),
         ("do_reset", 0),
     ],

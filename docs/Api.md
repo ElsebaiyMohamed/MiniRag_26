@@ -125,7 +125,7 @@ curl http://localhost:8000/
 ```json
 {
   "app_name": "MiniRag_26",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "description": "Question Answering System"
 }
 ```
@@ -139,7 +139,7 @@ Returns the canonical application version declared in `pyproject.toml`.
 
 ```json
 {
-  "version": "1.3.0"
+  "version": "1.5.0"
 }
 ```
 
@@ -288,15 +288,21 @@ The loader follows the EPUB spine rather than manifest order and emits one docum
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `chunker` | string | `"default"` | Name of the chunking strategy. The default factory currently registers `default` |
-| `chunk_size` | integer | `100` | Character threshold for the default chunker. Lines are kept whole, so an individual long line can exceed it; set this explicitly |
+| `chunk_size` | integer | `1000` | Maximum character count per default chunk, including repeated XLSX context and overlap |
 | `overlap_size` | integer | `20` | Approximate number of characters repeated from the previous chunk. The overlap starts at a whitespace boundary so it does not begin mid-word. Must satisfy `0 <= overlap_size < chunk_size` |
 | `do_reset` | integer | `0` | `1` deletes the project's existing chunks and reprocesses all files |
 
-The `default` strategy splits documents on newline boundaries, trims each line, drops lines with one or
-fewer characters, and groups the remaining lines into ordered chunks. When a chunk is flushed, the next
-chunk repeats up to `overlap_size` characters from its end, starting at a whitespace boundary. If no
-whitespace boundary is available in that suffix, no partial word is copied. The strategy interface allows
-additional chunkers to be registered; only `default` is registered by the built-in factory today.
+The `default` strategy splits documents on newline boundaries, trims each line, drops blank lines, and
+preserves one-character lines. Oversized lines are split at whitespace when possible and at the exact
+character limit otherwise, without dropping content. Chunks also respect `EMBED_MAX_TOKENS`, an
+approximate UTF-8-bytes-divided-by-four estimate; provider tokenization may differ. PDF chunks include
+`page_start` and `page_end`; the existing `page` field remains an alias for `page_start`. When a chunk is
+flushed, the next chunk repeats up to `overlap_size` characters from its end, starting at a whitespace
+boundary. The strategy interface allows additional chunkers to be registered; only `default` is registered
+by the built-in factory today.
+
+Changing the chunk size or overlap only affects newly processed content. To replace existing chunks and
+their embeddings, process with `do_reset: 1`, then reindex with `do_reset: 1`.
 
 Invalid chunk parameters return HTTP `400` with `{"signal":"INVALID_CHUNK_PARAMS"}`. The request is
 rejected unless `chunk_size > 0` and `0 <= overlap_size < chunk_size`.

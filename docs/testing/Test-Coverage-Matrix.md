@@ -123,13 +123,17 @@
 | Empty iterable | `test_empty_document_collection_returns_no_chunks` | Empty list |
 | Empty/whitespace documents | `test_empty_and_whitespace_documents_return_no_chunks` | No empty chunks |
 | Multiple short lines | `test_short_lines_are_grouped_and_blank_lines_are_ignored` | Nonblank lines are joined in order |
-| Blank and one-character lines | `test_lines_with_one_or_zero_characters_are_discarded` | Lines with stripped length <= 1 are discarded |
-| Single oversized line | `test_a_single_long_line_is_not_split_and_can_exceed_chunk_size` | Soft size limit; individual lines are not split |
-| Oversized word | `test_a_single_long_word_is_not_split` | Individual words are not split |
+| Blank and one-character lines | `test_single_character_lines_are_preserved_and_blank_lines_are_discarded` | Blank lines are discarded; all nonblank lines, including one-character and non-Latin lines, are preserved |
+| Single oversized line | `test_oversized_line_is_split_without_losing_text` | Text is split within character and token limits without content loss |
+| Oversized word | `test_oversized_word_is_hard_split_at_the_character_limit` | Long words are hard-split only when no whitespace boundary fits |
+| Whitespace at split boundary | `test_oversized_line_preserves_whitespace_at_split_boundaries` | Splitting preserves the original whitespace |
+| Embedding token cap | `test_estimated_token_cap_splits_chunks_even_when_character_limit_allows_more` | UTF-8-byte token estimate constrains chunks independently of character count |
 | Exact size boundary | `test_exact_chunk_size_boundary_does_not_flush_early` | A chunk exactly at the configured size is not flushed early |
 | Accumulated size overflow | `test_chunk_flushes_after_adding_a_line_that_exceeds_the_limit` | Flush occurs after appending the line that crosses the limit |
 | Sequential order | `test_chunk_order_is_sequential_across_documents` | Chunk order starts at 1 and increments |
-| Metadata passthrough | `test_metadata_is_preserved_for_each_chunk` | Source metadata is retained |
+| Metadata passthrough | `test_metadata_is_preserved_for_each_chunk` | Source metadata is retained and page metadata receives start/end ranges |
+| Multi-page PDF chunk | `test_page_range_metadata_spans_all_pages_used_by_a_chunk` | Page range spans every source page represented in the chunk |
+| Multi-row CSV chunk | `test_row_range_metadata_covers_combined_csv_documents` | Row range covers all combined source rows |
 | Missing metadata | `test_missing_metadata_is_normalized_to_an_empty_mapping` | Falsey metadata becomes an empty mapping |
 | Generator input | `test_document_iterables_are_consumed_once` | One-pass iterables are supported |
 | DOCX section boundary | `test_docx_section_change_flushes_the_previous_chunk` | Different sections do not share a chunk |
@@ -138,7 +142,9 @@
 | XLSX context repetition | `test_xlsx_context_is_repeated_when_one_sheet_produces_multiple_chunks` | Sheet/column headers are repeated for each chunk |
 | EPUB chapter boundary | `test_epub_chapter_change_flushes_the_previous_chunk` | Different chapters do not share a chunk |
 | EPUB source boundary | `test_chapter_source_change_flushes_the_previous_chunk` | Same chapter number from different sources remains isolated |
-| Overlap argument | `test_chunk_overlap_repeats_a_whole_word_suffix_at_the_next_chunk_start` | Repeats an approximate suffix from the prior chunk, beginning at whitespace |
+| Overlap argument | `test_chunk_overlap_repeats_a_whole_word_suffix_at_the_next_chunk_start` | Repeats an approximate suffix from the prior chunk, beginning at whitespace and respecting configured limits |
+| Source boundary | `test_overlap_does_not_cross_source_files` | Overlap is cleared when the source file changes |
+| Section boundary | `test_overlap_does_not_cross_a_document_section_boundary` | Overlap is cleared when the document section changes |
 | Invalid chunk parameters | `test_invalid_chunk_size_or_overlap_is_rejected` | Rejects non-positive size, negative overlap, and overlap >= size |
 
 ### `ChunkerFactory`

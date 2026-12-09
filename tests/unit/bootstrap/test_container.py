@@ -73,6 +73,7 @@ def make_settings():
         XLSX_MAX_CELLS=1_000_000,
         XLSX_SKIP_HIDDEN_SHEETS=True,
         EPUB_MAX_CHARS=5_000_000,
+        EMBED_MAX_TOKENS=8192,
     )
 
 
@@ -129,7 +130,7 @@ def patch_infrastructure(monkeypatch, engine, session_factory):
     monkeypatch.setattr(
         container_module,
         "create_default_chunker_factory",
-        lambda: object(),
+        lambda **kwargs: object(),
     )
     for name in (
         "SqlAlchemyProjectRepository",

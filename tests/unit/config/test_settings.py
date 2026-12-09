@@ -49,6 +49,7 @@ def test_settings_load_required_values_and_preserve_declared_defaults(settings_v
     assert settings.XLSX_MAX_CELLS == 1_000_000
     assert settings.XLSX_SKIP_HIDDEN_SHEETS is True
     assert settings.EPUB_MAX_CHARS == 5_000_000
+    assert settings.EMBED_MAX_TOKENS == 8192
     assert settings.PROCESSING_MAX_CONCURRENCY == 2
     assert settings.AUTH_ENABLED is False
     assert settings.API_KEYS == ""
@@ -84,6 +85,7 @@ def test_settings_reject_missing_required_fields(settings_values):
         ("XLSX_ROWS_PER_DOC", 0),
         ("XLSX_MAX_CELLS", 0),
         ("EPUB_MAX_CHARS", 0),
+        ("EMBED_MAX_TOKENS", 0),
         ("PROCESSING_MAX_CONCURRENCY", 0),
     ],
 )

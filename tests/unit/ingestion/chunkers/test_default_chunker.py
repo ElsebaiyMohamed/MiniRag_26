@@ -47,35 +47,70 @@ def test_short_lines_are_grouped_and_blank_lines_are_ignored(
     assert chunks[0].metadata == {"source": "short-lines.txt"}
 
 
-def test_lines_with_one_or_zero_characters_are_discarded(
+def test_single_character_lines_are_preserved_and_blank_lines_are_discarded(
     chunker: DefaultChunker,
 ) -> None:
-    document = _fixture_document("single_character_lines.txt")
+    document = _document("و\n1\nx\n \t \nkeep this line")
 
     chunks = chunker.chunk([document], chunk_size=1000, chunk_overlap=0)
 
-    assert [chunk.text for chunk in chunks] == ["keep this line\nkeep this too"]
+    assert [chunk.text for chunk in chunks] == ["و\n1\nx\nkeep this line"]
 
 
-def test_a_single_long_line_is_not_split_and_can_exceed_chunk_size(
+def test_oversized_line_is_split_without_losing_text(
     chunker: DefaultChunker,
 ) -> None:
-    document = _fixture_document("long_single_line.txt")
+    text = "x" * 10_000
+    document = _document(text)
 
-    chunks = chunker.chunk([document], chunk_size=50, chunk_overlap=0)
+    chunks = chunker.chunk([document], chunk_size=1000, chunk_overlap=0)
 
-    assert len(chunks) == 1
-    assert chunks[0].text == document.text.strip()
-    assert len(chunks[0].text) > 50
+    assert len(chunks) == 10
+    assert all(len(chunk.text) <= 1000 for chunk in chunks)
+    assert "".join(chunk.text for chunk in chunks) == text
 
 
-def test_a_single_long_word_is_not_split(chunker: DefaultChunker) -> None:
+def test_oversized_word_is_hard_split_at_the_character_limit(
+    chunker: DefaultChunker,
+) -> None:
     document = _fixture_document("long_word.txt")
 
     chunks = chunker.chunk([document], chunk_size=20, chunk_overlap=0)
 
-    assert len(chunks) == 1
-    assert chunks[0].text == document.text.strip()
+    assert all(len(chunk.text) <= 20 for chunk in chunks)
+    assert "".join(chunk.text for chunk in chunks) == document.text.strip()
+
+
+def test_oversized_line_preserves_whitespace_at_split_boundaries(
+    chunker: DefaultChunker,
+) -> None:
+    text = "alpha beta gamma delta"
+
+    chunks = chunker.chunk([_document(text)], chunk_size=10, chunk_overlap=0)
+
+    assert [chunk.text for chunk in chunks] == ["alpha ", "beta ", "gamma ", "delta"]
+    assert "".join(chunk.text for chunk in chunks) == text
+
+
+def test_xlsx_context_larger_than_chunk_limit_fails_without_looping() -> None:
+    document = _document(
+        "Sheet: A very long sheet title\nColumns: a very long set of columns\nvalue",
+        sheet="A very long sheet title",
+        columns=["a very long set of columns"],
+    )
+
+    with pytest.raises(ValueError, match="chunk context exceeds configured limits"):
+        DefaultChunker().chunk([document], chunk_size=10, chunk_overlap=0)
+
+
+def test_estimated_token_cap_splits_chunks_even_when_character_limit_allows_more():
+    chunker = DefaultChunker(max_tokens=2)
+    text = "abcdefghijkl"
+
+    chunks = chunker.chunk([_document(text)], chunk_size=100, chunk_overlap=0)
+
+    assert all((len(chunk.text.encode("utf-8")) + 3) // 4 <= 2 for chunk in chunks)
+    assert "".join(chunk.text for chunk in chunks) == text
 
 
 def test_chunk_flushes_after_adding_a_line_that_exceeds_the_limit(
@@ -86,10 +121,11 @@ def test_chunk_flushes_after_adding_a_line_that_exceeds_the_limit(
     chunks = chunker.chunk([document], chunk_size=15, chunk_overlap=0)
 
     assert [chunk.text for chunk in chunks] == [
-        "aaaaaaaaaa\nbbbbbbbbbb",
+        "aaaaaaaaaa",
+        "bbbbbbbbbb",
         "cccccccccc",
     ]
-    assert [chunk.order for chunk in chunks] == [1, 2]
+    assert [chunk.order for chunk in chunks] == [1, 2, 3]
 
 
 def test_exact_chunk_size_boundary_does_not_flush_early(
@@ -130,7 +166,33 @@ def test_metadata_is_preserved_for_each_chunk(chunker: DefaultChunker) -> None:
     )
 
     assert len(chunks) == 1
-    assert chunks[0].metadata == metadata
+    assert chunks[0].metadata == {
+        **metadata,
+        "page_start": 3,
+        "page_end": 3,
+    }
+
+
+def test_page_range_metadata_spans_all_pages_used_by_a_chunk(
+    chunker: DefaultChunker,
+) -> None:
+    documents = [
+        _document("The sentence starts on this page", page=0, source="report.pdf"),
+        _document("and continues on the next page.", page=1, source="report.pdf"),
+    ]
+
+    chunks = chunker.chunk(documents, chunk_size=1000, chunk_overlap=0)
+
+    assert len(chunks) == 1
+    assert chunks[0].text == (
+        "The sentence starts on this page\nand continues on the next page."
+    )
+    assert chunks[0].metadata == {
+        "page": 0,
+        "page_start": 0,
+        "page_end": 1,
+        "source": "report.pdf",
+    }
 
 
 def test_missing_metadata_is_normalized_to_an_empty_mapping(
@@ -207,7 +269,7 @@ def test_xlsx_context_is_repeated_when_one_sheet_produces_multiple_chunks(
         columns=["Region", "Revenue"],
     )
 
-    chunks = chunker.chunk([document], chunk_size=45, chunk_overlap=0)
+    chunks = chunker.chunk([document], chunk_size=50, chunk_overlap=0)
 
     assert len(chunks) == 2
     assert all(chunk.text.startswith("Sheet: Sales\nColumns: Region, Revenue") for chunk in chunks)
@@ -276,13 +338,16 @@ def test_chunk_overlap_repeats_a_whole_word_suffix_at_the_next_chunk_start(
     with_overlap = chunker.chunk(documents, chunk_size=20, chunk_overlap=6)
 
     assert [chunk.text for chunk in without_overlap] == [
-        "alpha beta\ngamma delta",
+        "alpha beta",
+        "gamma delta",
         "epsilon zeta",
     ]
     assert [chunk.text for chunk in with_overlap] == [
-        "alpha beta\ngamma delta",
+        "alpha beta",
+        "beta\ngamma delta",
         "delta\nepsilon zeta",
     ]
+    assert all(len(chunk.text) <= 20 for chunk in with_overlap)
 
 
 @pytest.mark.parametrize(
@@ -309,6 +374,63 @@ def test_overlap_does_not_cross_a_document_section_boundary(
     chunks = chunker.chunk(documents, chunk_size=10, chunk_overlap=6)
 
     assert [chunk.text for chunk in chunks] == [
-        "alpha beta gamma",
-        "new section content",
+        "alpha ",
+        "beta gamma",
+        "new ",
+        "section ",
+        "content",
     ]
+    assert all(chunk.metadata["section"] == "First" for chunk in chunks[:2])
+    assert all(chunk.metadata["section"] == "Second" for chunk in chunks[2:])
+
+
+def test_overlap_preserves_page_ranges_across_pdf_documents(
+    chunker: DefaultChunker,
+) -> None:
+    documents = [
+        _document("The answer starts on page zero", source="report.pdf", page=0),
+        _document("and finishes on page one", source="report.pdf", page=1),
+    ]
+
+    chunks = chunker.chunk(documents, chunk_size=30, chunk_overlap=8)
+
+    assert len(chunks) > 1
+    assert all("page_start" in chunk.metadata for chunk in chunks)
+    assert all("page_end" in chunk.metadata for chunk in chunks)
+    assert any(
+        chunk.metadata["page_start"] == 0 and chunk.metadata["page_end"] == 1
+        for chunk in chunks
+    )
+
+
+def test_overlap_does_not_cross_source_files(
+    chunker: DefaultChunker,
+) -> None:
+    documents = [
+        _document("first source content", source="first.txt"),
+        _document("second source content", source="second.txt"),
+    ]
+
+    chunks = chunker.chunk(documents, chunk_size=12, chunk_overlap=5)
+
+    assert chunks[0].metadata["source"] == "first.txt"
+    assert chunks[-1].metadata["source"] == "second.txt"
+    second_source_chunks = [
+        chunk for chunk in chunks if chunk.metadata["source"] == "second.txt"
+    ]
+    assert all("first source" not in chunk.text for chunk in second_source_chunks)
+
+
+def test_row_range_metadata_covers_combined_csv_documents(
+    chunker: DefaultChunker,
+) -> None:
+    documents = [
+        _document("Name: Alice", source="people.csv", row_start=2, row_end=2),
+        _document("Name: Bob", source="people.csv", row_start=3, row_end=3),
+    ]
+
+    chunks = chunker.chunk(documents, chunk_size=100, chunk_overlap=0)
+
+    assert len(chunks) == 1
+    assert chunks[0].metadata["row_start"] == 2
+    assert chunks[0].metadata["row_end"] == 3

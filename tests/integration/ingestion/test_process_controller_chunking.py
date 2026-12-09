@@ -30,11 +30,10 @@ def test_groups_short_lines_into_single_chunk(processor):
 
     assert len(chunks) == 1
     assert chunks[0].text == "line one here\nline two here"
-    assert chunks[0].metadata == {"page": 1}
+    assert chunks[0].metadata == {"page": 1, "page_start": 1, "page_end": 1}
 
 
-def test_drops_single_char_lines(processor):
-    """OLD behavior: lines with stripped length <= 1 are dropped."""
+def test_preserves_single_char_lines(processor):
 
     documents = [LoadedDocument(
         text="a\nbb\nccc",
@@ -43,22 +42,25 @@ def test_drops_single_char_lines(processor):
     chunks = processor.process_file_content(documents, chunk_size=1000)
 
     assert len(chunks) == 1
-    # 'a' is dropped, only 'bb' and 'ccc' remain
-    assert chunks[0].text == "bb\nccc"
+    assert chunks[0].text == "a\nbb\nccc"
 
 
-def test_chunk_can_exceed_chunk_size_soft_limit(processor):
-    """OLD behavior: a single long line is NOT split -> one chunk larger than chunk_size."""
+def test_oversized_line_is_split_without_losing_text(processor):
     long_line = ("word " * 40).strip()  # ~200 chars, no newline
 
     documents = [LoadedDocument(
         text=long_line,
         metadata={"page": 1}
     )]
-    chunks = processor.process_file_content(documents, chunk_size=50)
+    chunks = processor.process_file_content(
+        documents,
+        chunk_size=50,
+        overlap_size=0,
+    )
 
-    assert len(chunks) == 1
-    assert len(chunks[0].text) > 50  # soft limit, exceeds requested size
+    assert len(chunks) > 1
+    assert all(len(chunk.text) <= 50 for chunk in chunks)
+    assert "".join(chunk.text for chunk in chunks) == long_line
 
 
 def test_flushes_chunk_when_exceeding_size(processor):
@@ -74,14 +76,14 @@ def test_flushes_chunk_when_exceeding_size(processor):
         overlap_size=0,
     )
 
-    # line1+line2 exceed 15 -> flushed; line3 flushed at the end
-    assert len(chunks) == 2
-    assert chunks[0].text == "aaaaaaaaaa\nbbbbbbbbbb"
-    assert chunks[1].text == "cccccccccc"
+    assert [chunk.text for chunk in chunks] == [
+        "aaaaaaaaaa",
+        "bbbbbbbbbb",
+        "cccccccccc",
+    ]
 
 
-def test_metadata_passed_through(processor):
-    """OLD behavior: chunk metadata is exactly the page metadata provided."""
+def test_page_metadata_includes_chunk_page_range(processor):
     documents = [LoadedDocument(
         text="some content here",
         metadata={"page": 3, "source": "file.pdf"}
@@ -89,7 +91,12 @@ def test_metadata_passed_through(processor):
     chunks = processor.process_file_content(documents, chunk_size=1000)
 
     assert len(chunks) == 1
-    assert chunks[0].metadata == {"page": 3, "source": "file.pdf"}
+    assert chunks[0].metadata == {
+        "page": 3,
+        "page_start": 3,
+        "page_end": 3,
+        "source": "file.pdf",
+    }
 
 
 def test_process_file_content_applies_overlap(processor):
@@ -104,8 +111,16 @@ def test_process_file_content_applies_overlap(processor):
         documents, chunk_size=20, overlap_size=6
     )
 
-    assert chunks_no_overlap[1].text == "epsilon zeta"
-    assert chunks_with_overlap[1].text == "delta\nepsilon zeta"
+    assert [chunk.text for chunk in chunks_no_overlap] == [
+        "alpha beta",
+        "gamma delta",
+        "epsilon zeta",
+    ]
+    assert [chunk.text for chunk in chunks_with_overlap] == [
+        "alpha beta",
+        "beta\ngamma delta",
+        "delta\nepsilon zeta",
+    ]
 
 
 def test_flushes_chunks_when_docx_section_metadata_changes(processor):
@@ -174,7 +189,7 @@ def test_repeats_xlsx_sheet_and_column_context_in_every_chunk(processor):
 
     chunks = processor.process_file_content(
         [document],
-        chunk_size=35,
+        chunk_size=50,
         overlap_size=0,
     )
 
