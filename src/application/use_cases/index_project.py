@@ -25,6 +25,7 @@ class IndexProjectResult:
     outcome: str
     project_status_before_run: dict[str, int]
     call_status: dict[str, int]
+    embedding_tokens: int = 0
 
 
 class IndexProject:
@@ -62,6 +63,7 @@ class IndexProject:
             "chunk_success": 0,
             "chunk_failed": 0,
         }
+        embedding_tokens = 0
 
         if not assets:
             return IndexProjectResult(
@@ -190,6 +192,7 @@ class IndexProject:
 
                 try:
                     embedding_result = await self.embedder.embed(texts)
+                    embedding_tokens += embedding_result.total_tokens or 0
 
                     if (
                         not embedding_result.success
@@ -240,4 +243,5 @@ class IndexProject:
             outcome=outcome,
             project_status_before_run=project_status,
             call_status=call_status,
+            embedding_tokens=embedding_tokens,
         )

@@ -184,6 +184,7 @@ class EmbeddingResult:
     vectors: list[list[float]]
     success: bool
     error: str | None = None
+    total_tokens: int | None = None
 
 
 @dataclass(frozen=True)

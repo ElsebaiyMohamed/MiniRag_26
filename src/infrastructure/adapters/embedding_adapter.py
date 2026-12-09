@@ -37,6 +37,10 @@ class LLMEmbedder(Embedder):
                 if not success
                 else None
             ),
+            total_tokens=(
+                getattr(result, "total_tokens", None)
+                or getattr(result, "prompt_tokens", None)
+            ),
         )
 
 class LLMQueryEmbedder(QueryEmbedder):

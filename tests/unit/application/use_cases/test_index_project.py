@@ -163,6 +163,7 @@ def test_index_project_success_with_pagination():
             [0.4, 0.5, 0.6],
         ],
         success=True,
+        total_tokens=30,
     )
 
     (
@@ -200,6 +201,7 @@ def test_index_project_success_with_pagination():
         "chunk_success": 4,
         "chunk_failed": 0,
     }
+    assert result.embedding_tokens == 60
 
     assert asset_repository.calls == [(10, "file")]
     assert asset_repository.status_updates == [

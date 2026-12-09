@@ -32,7 +32,7 @@ def dto_samples():
         (ports.ProjectAsset(2, "doc.txt", 1), {"asset_id": 2, "asset_name": "doc.txt", "asset_status": 1}),
         (ports.NewChunk(1, 2, "chunk", 0, {"source": "doc.txt"}), {"project_id": 1, "asset_id": 2, "text": "chunk", "order": 0, "metadata": {"source": "doc.txt"}}),
         (ports.IndexableChunk(3, 2, "chunk", {"source": "doc.txt"}), {"chunk_id": 3, "asset_id": 2, "text": "chunk", "metadata": {"source": "doc.txt"}}),
-        (ports.EmbeddingResult([[0.1, 0.2]], True), {"vectors": [[0.1, 0.2]], "success": True, "error": None}),
+        (ports.EmbeddingResult([[0.1, 0.2]], True), {"vectors": [[0.1, 0.2]], "success": True, "error": None, "total_tokens": None}),
         (ports.VectorInsertResult(1, 0), {"success": 1, "failed": 0}),
         (telemetry, {"content": ["query"], "provider": "provider", "model": "model", "operation": "embed_text", "latency_ms": 1.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}),
         (ports.QueryEmbeddingResult([0.1, 0.2], telemetry), {"vector": [0.1, 0.2], "telemetry": {"content": ["query"], "provider": "provider", "model": "model", "operation": "embed_text", "latency_ms": 1.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}}),
