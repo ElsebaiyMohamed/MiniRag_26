@@ -1,0 +1,68 @@
+name: Retrieval evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      compare_baseline:
+        description: Compare recall@5 with eval/baseline.json
+        type: boolean
+        default: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    services:
+      pgvector:
+        image: pgvector/pgvector:0.8.7-pg18-trixie
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: minirag_eval
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d minirag_eval"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          python-version: "3.13.14"
+      - run: uv sync --frozen
+      - name: Configure evaluation environment
+        run: cp src/.env.example.app src/.env.app
+      - name: Apply migrations
+        working-directory: src/models/db_schemas/minirag26
+        env:
+          POSTGRES_USERNAME: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_MAIN_DATABASE: minirag_eval
+        run: uv run alembic upgrade head
+      - name: Run retrieval evaluation
+        env:
+          POSTGRES_USERNAME: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_MAIN_DATABASE: minirag_eval
+          GENERATION_BACKEND: COHERE
+          EMBEDDING_BACKEND: COHERE
+          EMBEDDING_MODEL_ID: ${{ vars.EVAL_EMBEDDING_MODEL_ID || 'embed-v5.0-pro' }}
+          EMBEDDING_MODEL_SIZE: ${{ vars.EVAL_EMBEDDING_MODEL_SIZE || '512' }}
+          COHERE_API_KEY: ${{ secrets.EVAL_COHERE_API_KEY }}
+        run: >-
+          uv run python -m eval.run --dataset eval/datasets/seed
+          --config src/.env.app --reset
+          ${{ inputs.compare_baseline && '--compare eval/baseline.json --max-recall5-drop 0.02' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retrieval-evaluation
+          path: eval/results/
+          if-no-files-found: ignore

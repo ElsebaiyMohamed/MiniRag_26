@@ -367,11 +367,13 @@ class PgVector(VectorDBInterface):
             async with session.begin():
                 vec = PgVectorTableSchemaEnums.VECTOR.value
                 txt = PgVectorTableSchemaEnums.TEXT.value
+                metadata = PgVectorTableSchemaEnums.METADATA.value
                 distance = f'({vec} {self.distance_operator} :vector)'
                 score = self.score_template.format(d=distance)
 
                 search_sql = sql_text(
-                    f'SELECT {txt} AS text, {score} AS score '
+                    f'SELECT {txt} AS text, {score} AS score, '
+                    f'{metadata} AS metadata '
                     f'FROM {collection_name} '
                     f'ORDER BY {vec} {self.distance_operator} :vector '
                     'LIMIT :limit'
@@ -384,7 +386,8 @@ class PgVector(VectorDBInterface):
                 return [
                     RetrievedDocument(
                         text=record.text,
-                        score=record.score
+                        score=record.score,
+                        metadata=record.metadata or {},
                     )
                     for record in records
                 ]

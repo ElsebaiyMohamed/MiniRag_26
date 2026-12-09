@@ -398,8 +398,8 @@ async def test_search_by_vector_returns_false_for_missing_collection():
 async def test_search_by_vector_maps_rows_to_retrieved_documents():
     result = MagicMock()
     result.fetchall.return_value = [
-        SimpleNamespace(text="first", score=0.9),
-        SimpleNamespace(text="second", score=0.5),
+        SimpleNamespace(text="first", score=0.9, metadata={"source": "a"}),
+        SimpleNamespace(text="second", score=0.5, metadata=None),
     ]
     session = FakeSession(execute=AsyncMock(return_value=result))
     store = make_store(session)
@@ -407,10 +407,12 @@ async def test_search_by_vector_maps_rows_to_retrieved_documents():
 
     documents = await store.search_by_vector("docs", [1.0, 0.0], limit=2)
 
-    assert [(doc.text, doc.score) for doc in documents] == [
-        ("first", 0.9),
-        ("second", 0.5),
+    assert [(doc.text, doc.score, doc.metadata) for doc in documents] == [
+        ("first", 0.9, {"source": "a"}),
+        ("second", 0.5, {}),
     ]
+    statement = str(session.execute.await_args.args[0])
+    assert "metadata AS metadata" in statement
     assert session.execute.await_args.args[1] == {"vector": "[1.0,0.0]", "limit": 2}
 
 

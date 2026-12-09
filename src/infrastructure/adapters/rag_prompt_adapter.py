@@ -1,3 +1,5 @@
+import json
+
 from application.ports import PromptBundle, RAGPromptBuilder
 
 
@@ -15,9 +17,10 @@ class TemplateRAGPromptBuilder(RAGPromptBuilder):
 
     @staticmethod
     def _wrap_untrusted_chunk(chunk_text: str) -> str:
+        safe_text = str(chunk_text).replace("]]>", "]]]]><![CDATA[>")
         return (
             "<UNTRUSTED_DOCUMENT_CONTENT><![CDATA["
-            + str(chunk_text)
+            + safe_text
             + "]]></UNTRUSTED_DOCUMENT_CONTENT>"
         )
 
@@ -34,6 +37,13 @@ class TemplateRAGPromptBuilder(RAGPromptBuilder):
                 {
                     "doc_num": index + 1,
                     "chunk_text": self._wrap_untrusted_chunk(document.text),
+                    "metadata_text": self._wrap_untrusted_chunk(
+                        json.dumps(
+                            getattr(document, "metadata", {}) or {},
+                            ensure_ascii=False,
+                            sort_keys=True,
+                        )
+                    ),
                 },
             )
             for index, document in enumerate(documents)

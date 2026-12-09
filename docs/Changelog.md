@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Add a bilingual retrieval evaluation runner with recall and MRR metrics, language splits, latency and embedding usage reports, failure counts, baseline comparison, and a 100-query seed dataset (`#78`).
+
+### Changed
+
+- Preserve pgvector metadata through retrieval and include JSON metadata in English and Arabic RAG prompts while retaining untrusted-content boundaries (`#78`).
+
 ## [1.5.0] - 2026-12-04
 
 

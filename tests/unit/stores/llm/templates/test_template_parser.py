@@ -6,7 +6,8 @@ from stores.llm.templates.template_parser import TemplateParser
 def test_template_parser_substitutes_prompt_variables():
     parser = TemplateParser(language="en")
 
-    prompt = parser.get("rag", "document_prompt", {"doc_num": 2, "chunk_text": "facts"})
+    prompt = parser.get("rag", "document_prompt", {"doc_num": 2, "chunk_text":
+        "facts", "metadata_text": "{}"})
 
     assert "Document No: 2" in prompt
     assert "Content: facts" in prompt

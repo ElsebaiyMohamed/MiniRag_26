@@ -1,0 +1,43 @@
+{
+  "dataset": "seed",
+  "model": "embed-v5.0-pro",
+  "query_count": 100,
+  "failures": 2,
+  "latency_ms": {
+    "p50": 389.146500000152,
+    "p95": 667.061300000114
+  },
+  "embedding": {
+    "total_tokens": null,
+    "estimated_cost": null
+  },
+  "metrics": {
+    "all": {
+      "recall_at": {
+        "1": 0.98,
+        "3": 0.98,
+        "5": 0.98,
+        "10": 0.98
+      },
+      "mrr_at_10": 0.98
+    },
+    "en": {
+      "recall_at": {
+        "1": 0.98,
+        "3": 0.98,
+        "5": 0.98,
+        "10": 0.98
+      },
+      "mrr_at_10": 0.98
+    },
+    "ar": {
+      "recall_at": {
+        "1": 0.98,
+        "3": 0.98,
+        "5": 0.98,
+        "10": 0.98
+      },
+      "mrr_at_10": 0.98
+    }
+  }
+}

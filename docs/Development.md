@@ -116,6 +116,10 @@ Open http://localhost:8000/docs to try every endpoint from the browser.
 | Reset one project's chunks | `data/process` with `"do_reset": 1` |
 | Wipe everything in Docker | `docker compose down -v` (**deletes all volumes**) |
 
+## Retrieval evaluation
+
+The offline retrieval harness, bilingual seed dataset, and instructions are in [`eval/README.md`](../eval/README.md). Use a dedicated evaluation database and run `uv run python -m eval.run --dataset eval/datasets/seed --config src/.env.app --reset` from the repository root. The command writes timestamped JSON and Markdown reports under `eval/results/`.
+
 ## Recipes
 
 ### Add or change an endpoint
@@ -145,7 +149,7 @@ For project indexing, `IndexProject` validates project existence, retrieves asse
 
 For semantic search, `SearchProject` uses `QueryEmbedder` to generate a query embedding and `ProjectSearchVectorStore` to retrieve project documents. `LLMQueryEmbedder` maps the embedding provider result into `QueryEmbeddingResult` and `EmbeddingTelemetry`, while `PgVectorStoreAdapter` maps provider results into `RetrievedChunk` objects.
 
-For RAG answering, `AnswerQuestion` reuses `SearchProject` rather than duplicating query embedding or vector retrieval. It handles the search outcomes, delegates prompt construction to `RAGPromptBuilder`, and delegates LLM invocation to `AnswerGenerator`. The prompt builder preserves the localized templates and the untrusted-document-content boundary. The generation adapter maps provider-specific results into application-level generation results and telemetry.
+For RAG answering, `AnswerQuestion` reuses `SearchProject` rather than duplicating query embedding or vector retrieval. It handles the search outcomes, delegates prompt construction to `RAGPromptBuilder`, and delegates LLM invocation to `AnswerGenerator`. Pgvector retrieval selects the JSONB metadata column, `PgVectorStoreAdapter` carries it into `RetrievedChunk`, and `TemplateRAGPromptBuilder` serializes it as JSON alongside the chunk text in the localized templates. Both values remain inside untrusted-content boundaries; CDATA terminators are escaped before interpolation. The generation adapter maps provider-specific results into application-level generation results and telemetry.
 
 The composition root constructs the answer use case and its adapters. `SearchProject` validates project existence before embedding or retrieval. The route receives `AnswerQuestion` through dependency injection and maps its result to the existing HTTP status codes, response signals, telemetry, and optional debug fields. The application use case does not depend on FastAPI, SQLAlchemy, or provider-specific models.
 

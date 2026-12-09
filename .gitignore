@@ -3,6 +3,7 @@
 # For example we ignore the hidden files from Pycharm and VS Code.
 .idea/
 .vscode
+.codex/
 
 ### Also any macOS specific files
 .DS_Store
@@ -64,6 +65,7 @@ coverage.xml
 *.cover
 *.py,cover
 .hypothesis/
+eval/results/
 .pytest_cache/
 cover/
 

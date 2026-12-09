@@ -16,7 +16,11 @@ def test_real_rag_locale_templates_render_required_variables(
     parser = TemplateParser(language=language)
 
     document = parser.get(
-        "rag", "document_prompt", {"doc_num": 3, "chunk_text": "نص المصدر" if language == "ar" else "source text"}
+        "rag", "document_prompt", {"doc_num": 3,
+                                   "chunk_text": "نص المصدر" if language == "ar" else
+                                   "source text",
+                                   "metadata_text": "{}"
+                                   }
     )
     footer = parser.get("rag", "footer_prompt", {"query": "test query"})
     system = parser.get("rag", "system_prompt")

@@ -1,6 +1,6 @@
-from typing import Optional
+from typing import Any, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ProcessRequest(BaseModel):
@@ -12,3 +12,4 @@ class ProcessRequest(BaseModel):
 class RetrievedDocument(BaseModel):
     text: str
     score: float
+    metadata: dict[str, Any] = Field(default_factory=dict)

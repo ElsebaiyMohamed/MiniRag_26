@@ -1,5 +1,5 @@
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Protocol
 
@@ -184,6 +184,7 @@ class EmbeddingResult:
     vectors: list[list[float]]
     success: bool
     error: str | None = None
+    total_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -281,6 +282,7 @@ class RetrievedChunk:
 
     text: str
     score: float
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class QueryEmbedder(Protocol):
