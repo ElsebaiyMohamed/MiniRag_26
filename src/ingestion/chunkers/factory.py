@@ -4,9 +4,9 @@ from .default import DefaultChunker
 
 class ChunkerFactory:
     """Factory to instantiate the configured chunker implementation."""
-    def __init__(self, max_tokens: int = 8192):
+    def __init__(self):
         self._chunkers: dict[str, Chunker] = {}
-        self._default_chunker = DefaultChunker(max_tokens=max_tokens)
+        self._default_chunker = DefaultChunker()
 
     def register(self, name: str, chunker: Chunker) -> None:
         self._chunkers[name] = chunker

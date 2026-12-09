@@ -3,7 +3,7 @@
   "info": {
     "title": "MiniRag_26",
     "description": "Question Answering System",
-    "version": "1.5.0"
+    "version": "1.3.0"
   },
   "paths": {
     "/": {
@@ -402,7 +402,7 @@
               }
             ],
             "title": "Chunk Size",
-            "default": 1000
+            "default": 100
           },
           "overlap_size": {
             "anyOf": [

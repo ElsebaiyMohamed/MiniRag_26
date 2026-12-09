@@ -188,9 +188,9 @@ MIME type is not included in `FILE_ALLOWED_EXTENTIONS`.
 
 ### Chunks look wrong or very small
 
-**Cause:** `chunk_size` defaults to `1000` characters. Long lines are split at whitespace boundaries where possible; long words are hard-split at the configured limit. `EMBED_MAX_TOKENS` adds a second approximate cap based on UTF-8 bytes divided by four.
+**Cause:** `chunk_size` defaults to `100` characters, which is tiny. Chunk overlap is applied at whitespace boundaries, so the actual repeated text may be shorter than `overlap_size` to avoid copying a partial word.
 
-**Fix:** pass an explicit `chunk_size` and tune it by checking search results. Keep `0 <= overlap_size < chunk_size`; otherwise the process endpoint returns HTTP `400` with `INVALID_CHUNK_PARAMS`. After changing chunking settings, process the project with `do_reset: 1` and reindex it with `do_reset: 1`.
+**Fix:** pass an explicit `chunk_size`, for example a few hundred to about a thousand characters, and tune it by checking search results. Keep `0 <= overlap_size < chunk_size`; otherwise the process endpoint returns HTTP `400` with `INVALID_CHUNK_PARAMS`.
 
 ### CSV processing fails
 

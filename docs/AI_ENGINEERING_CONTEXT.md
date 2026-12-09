@@ -1,8 +1,8 @@
-# MiniRag_26 — Repository Context (verified 2026-12-10)
+# MiniRag_26 — Repository Context (verified 2026-11-28)
 
 Repository: https://github.com/ElsebaiyMohamed/MiniRag_26
 Default branch: `main`; active integration/development branch: `dev`.
-Repository version in `pyproject.toml` at inspection: `1.5.0`.
+Repository version in `pyproject.toml` at inspection: `1.3.0`.
 Python requirement: `>=3.13.14`.
 
 ## Stack
@@ -79,7 +79,7 @@ Domain errors currently include `UnsupportedUploadType`, `UploadTooLarge`, `File
 
 LLM generation and embedding backends are configured independently. Provider-specific SDK behavior belongs in provider implementations/adapters. pgvector is the only current vector-store implementation.
 
-Document loading uses a shared registry. TXT, Markdown, and CSV are always available; PDF, DOCX, XLSX, and EPUB are registered only when their `pdf`, `docx`, `xlsx`, and `epub` optional dependencies are installed. DOCX extraction preserves paragraph/table body order, records heading hierarchy in section metadata, and keeps chunks separated when section metadata changes. XLSX workbooks are streamed in read-only mode, grouped independently by worksheet, and preserve worksheet/column context in each chunk. XLSX row grouping, the workbook cell limit, and hidden-sheet filtering use XLSX-specific settings independent of CSV. EPUB follows spine order, emits one document per XHTML chapter, removes script/style/navigation elements, preserves language and chapter metadata, rejects packages containing `META-INF/encryption.xml`, and enforces extracted-text and decompressed-content limits through `EPUB_MAX_CHARS`. Chunking uses a strategy protocol/factory; the default chunk size is 1000 characters, preserves one-character lines, splits oversized lines without loss, applies whitespace-safe overlap, and respects an approximate `EMBED_MAX_TOKENS` UTF-8-byte estimate. PDF chunk metadata includes `page_start` and `page_end`, retaining `page` as an alias for the start page. The process endpoint validates that `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
+Document loading uses a shared registry. TXT, Markdown, and CSV are always available; PDF, DOCX, XLSX, and EPUB are registered only when their `pdf`, `docx`, `xlsx`, and `epub` optional dependencies are installed. DOCX extraction preserves paragraph/table body order, records heading hierarchy in section metadata, and keeps chunks separated when section metadata changes. XLSX workbooks are streamed in read-only mode, grouped independently by worksheet, and preserve worksheet/column context in each chunk. XLSX row grouping, the workbook cell limit, and hidden-sheet filtering use XLSX-specific settings independent of CSV. EPUB follows spine order, emits one document per XHTML chapter, removes script/style/navigation elements, preserves language and chapter metadata, rejects packages containing `META-INF/encryption.xml`, and enforces extracted-text and decompressed-content limits through `EPUB_MAX_CHARS`. Chunking uses a strategy protocol/factory; the built-in default is newline-based and applies overlap at whitespace boundaries. The process endpoint validates that `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
 
 ## Tests and CI
 
@@ -93,7 +93,7 @@ Test coverage includes:
 
 CI currently:
 - runs on pushes to `master`, `main`, `dev`, and `release/**`, and on pull requests targeting `master`, `main`, or `dev`;
-- installs Python 3.13.14 and runs `uv sync --frozen` for the slim matrix variant and `uv sync --frozen --extra all` for the full-format variant;
+- installs Python 3.13.14 and runs `uv sync --frozen`;
 - provisions `pgvector/pgvector:0.8.7-pg18-trixie`;
 - generates chunker golden fixtures;
 - runs `uv run pytest tests/ -v --cov=src --cov-report=term-missing`;
@@ -102,12 +102,12 @@ CI currently:
 
 Local commands:
 ```bash
-uv sync --extra all
-.\scripts\run-tests.ps1 --cov=src --cov-report=term-missing
+uv sync
+uv run pytest tests/ --cov=src --cov-report=term-missing
 uvx ruff check tests/
 ```
 
-The PowerShell test runner starts the Compose pgvector service, prepares the isolated `minirag26test` database, sets `PGVECTOR_TEST_DATABASE_URL` in-process, runs a connection preflight, and then invokes pytest. It does not use the application or retrieval-evaluation database. Provider tests use mocked SDK clients and should not require live credentials.
+Set `PGVECTOR_TEST_DATABASE_URL` to run the real pgvector integration test locally. Provider tests use mocked SDK clients and should not require live credentials.
 
 ## Important project conventions
 

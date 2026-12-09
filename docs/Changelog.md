@@ -8,14 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Preserve one-character lines, split oversized lines without loss, attach page ranges to chunks, and enforce an approximate configurable embedding token cap (`#81`).
 - Apply the process endpoint's `overlap_size` between default chunks, validate chunk parameters with `INVALID_CHUNK_PARAMS`, and add overlap regression coverage (`#79`).
-- Preserve overlap and page/row metadata across supported document formats without carrying overlap between source files (`#79`, `#81`). Add a PowerShell test runner that prepares the isolated `minirag26test` database and runs pytest.
 - Add a bilingual retrieval evaluation runner with recall and MRR metrics, language splits, latency and embedding usage reports, failure counts, baseline comparison, and a 100-query seed dataset (`#78`).
 
 ### Changed
 
-- Set the default processing chunk size to 1000 characters and document reprocessing/reindexing after chunking changes (`#81`).
 - Update the chunking API, troubleshooting, README, and characterization coverage to document whitespace-safe overlap (`#79`).
 
 - Preserve pgvector metadata through retrieval and include JSON metadata in English and Arabic RAG prompts while retaining untrusted-content boundaries (`#78`).

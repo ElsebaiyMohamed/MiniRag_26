@@ -45,8 +45,6 @@ It is now being developed beyond the course: new file formats, advanced chunking
   - `GET /formats` reports supported, disabled, and not-yet-implemented formats.
 - **Project-based isolation:** each `project_id` has its own files, chunks and vector collection.
 - **Chunking:** a strategy-based interface with a registered `default` newline-based chunker and configurable chunk size.
-  - Defaults to 1000 characters, preserves one-character lines, splits oversized lines without losing text, and applies an approximate `EMBED_MAX_TOKENS` cap.
-  - PDF chunks expose `page_start` and `page_end`; `page` remains the start-page alias.
 - **Project indexing:** paginated chunk retrieval, batched embedding generation, and pgvector insertion through an application-level use case.
   - Tracks indexing status per asset.
   - Handles asset-level failures independently, removing partial vectors when indexing fails.

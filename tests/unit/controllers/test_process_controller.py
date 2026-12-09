@@ -30,7 +30,7 @@ def test_process_file_content_maps_documents_to_chunks(tmp_path):
     assert chunks == [
         Chunk(
             text="first line\nsecond line",
-            metadata={"page": 1, "page_start": 1, "page_end": 1},
+            metadata={"page": 1},
             order=1
         )
     ]

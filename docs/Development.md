@@ -64,7 +64,7 @@ Routes handle HTTP concerns and delegate application operations to the appropria
 ## Running locally
 
 ```bash
-uv sync --extra all
+uv sync
 cp src/.env.example.app src/.env.app          # then edit it
 ```
 
@@ -76,16 +76,6 @@ docker compose up -d pgvector
 ```
 
 It is published on `localhost:5432`, so use `POSTGRES_HOST=localhost` in `src/.env.app`.
-
-### Running tests with PostgreSQL
-
-Install all supported document-format dependencies with `uv sync --extra all`. To run tests, including the pgvector integration tests, use the repository's isolated test database:
-
-```powershell
-.\scripts\run-tests.ps1
-```
-
-The script starts only the Compose `pgvector` service, prepares the dedicated `minirag26test` database, configures `PGVECTOR_TEST_DATABASE_URL`, runs a connection preflight, and then runs pytest in the same PowerShell session. It does not use the application database (`minirag26`) or the retrieval-evaluation database. The first run requires Docker Desktop and the local Docker Compose env files described in the README quickstart. Pass pytest arguments after the script path to narrow the run, for example `.\scripts\run-tests.ps1 tests/unit/ingestion -q`.
 
 ### Alembic configuration
 
@@ -244,16 +234,16 @@ text and metadata.
 3. Add tests for chunk boundaries, ordering, metadata, and overlap behavior.
 4. Document the strategy name and behavior in the API reference.
 
-The built-in factory currently registers only the newline-based `default` strategy. It preserves single-character and non-Latin text, splits oversized lines without dropping content, and applies approximate overlap at whitespace boundaries. Overlap does not cross source files or document sections; metadata such as PDF page ranges and CSV row ranges is aggregated for each chunk. The process endpoint requires `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
+The built-in factory currently registers only the newline-based `default` strategy. It repeats an approximate suffix from the previous chunk, beginning at a whitespace boundary, when `chunk_overlap` is nonzero. The process endpoint requires `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
 
 ## Testing
 
-Run the full suite, including pgvector integration tests, with:
+Run the test suite with:
 
-```powershell
-.\scripts\run-tests.ps1 --cov=src --cov-report=term-missing
+\`\`\`bash
+uv run pytest tests/ --cov=src --cov-report=term-missing
 uvx ruff check tests/
-```
+\`\`\`
 
 The test suite includes application use-case unit tests, infrastructure adapter tests, API route tests using FastAPI dependency overrides, lifespan tests, repository integration tests, and provider tests.
 
@@ -265,10 +255,10 @@ The test suite includes application use-case unit tests, infrastructure adapter 
 - API route tests override each use-case dependency with a fake and verify response status, signal, payload shape, and centralized domain-error handling. They do not start infrastructure clients.
 - Lifespan tests verify that the container is built once, exposed to requests, closed during shutdown, and cleared from application state.
 - Provider tests use mocked SDK clients and do not require API keys or external network calls.
-- The pgvector integration tests use a real PostgreSQL database with the pgvector extension. `scripts/run-tests.ps1` prepares the isolated `minirag26test` database and sets `PGVECTOR_TEST_DATABASE_URL`; direct pytest runs skip these tests unless that variable is set.
+- The pgvector integration tests use a real PostgreSQL database with the pgvector extension. They are skipped locally unless `PGVECTOR_TEST_DATABASE_URL` is set.
 - CI starts a PostgreSQL pgvector service for integration testing.
 
-CI starts a separate PostgreSQL pgvector service and supplies its own disposable test database URL.
+This retains the existing testing instructions and coverage details while adding the `IndexProject` use-case and indexing-adapter tests introduced in #105.
 
 ## Code style
 

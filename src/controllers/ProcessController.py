@@ -47,7 +47,7 @@ class ProcessController(BaseController):
         self,
         documents: Iterable[LoadedDocument],
         chunker: str = 'default',
-        chunk_size: int = 1000,
+        chunk_size: int = 100,
         overlap_size: int = 20,
     ) -> List[Chunk]:
 
@@ -63,7 +63,7 @@ class ProcessController(BaseController):
         self,
         file_id: str,
         chunker: str = 'default',
-        chunk_size: int = 1000,
+        chunk_size: int = 100,
         overlap_size: int = 20,
     ):
         """

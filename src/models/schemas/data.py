@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 class ProcessRequest(BaseModel):
     chunker: Optional[str] = 'default'
-    chunk_size: Optional[int] = 1000
+    chunk_size: Optional[int] = 100
     overlap_size: Optional[int] = 20
     do_reset: Optional[int] = 0
 

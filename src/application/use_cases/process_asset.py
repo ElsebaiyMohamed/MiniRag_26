@@ -21,7 +21,7 @@ class ProcessAssetCommand:
     asset_id: int
     asset_name: str
     chunker: str = "default"
-    chunk_size: int = 1000
+    chunk_size: int = 100
     overlap_size: int = 20
 
 
