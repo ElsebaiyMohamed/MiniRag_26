@@ -296,7 +296,8 @@ The `default` strategy splits documents on newline boundaries, trims each line, 
 preserves one-character lines. Oversized lines are split at whitespace when possible and at the exact
 character limit otherwise, without dropping content. Chunks also respect `EMBED_MAX_TOKENS`, an
 approximate UTF-8-bytes-divided-by-four estimate; provider tokenization may differ. PDF chunks include
-`page_start` and `page_end`; the existing `page` field remains an alias for `page_start`. When a chunk is
+`page_start` and `page_end`; the existing `page` field is deprecated and remains as a backward-compatible
+alias for `page_start` for one release. Clients should migrate to the page range fields. When a chunk is
 flushed, the next chunk repeats up to `overlap_size` characters from its end, starting at a whitespace
 boundary. The strategy interface allows additional chunkers to be registered; only `default` is registered
 by the built-in factory today.
