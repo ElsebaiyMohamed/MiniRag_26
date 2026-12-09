@@ -116,6 +116,10 @@ Open http://localhost:8000/docs to try every endpoint from the browser.
 | Reset one project's chunks | `data/process` with `"do_reset": 1` |
 | Wipe everything in Docker | `docker compose down -v` (**deletes all volumes**) |
 
+## Retrieval evaluation
+
+The offline retrieval harness, bilingual seed dataset, and instructions are in [`eval/README.md`](../eval/README.md). Use a dedicated evaluation database and run `uv run python -m eval.run --dataset eval/datasets/seed --config src/.env.app --reset` from the repository root. The command writes timestamped JSON and Markdown reports under `eval/results/`.
+
 ## Recipes
 
 ### Add or change an endpoint
