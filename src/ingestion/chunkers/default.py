@@ -13,11 +13,13 @@ class DefaultChunker:
         chunk_size: int,
         chunk_overlap: int,
     ) -> List[Chunk]:
-        # Note: chunk_overlap is accepted per protocol contract but ignored
-        # per legacy rules.
+        if chunk_size <= 0 or not 0 <= chunk_overlap < chunk_size:
+            raise ValueError("chunk_overlap must satisfy 0 <= overlap < chunk_size")
+
         chunks: List[Chunk] = []
         current_chunk_text = ""
         current_metadata = {}
+        pending_overlap = ""
         order = 1
 
         for doc in documents:
@@ -46,20 +48,23 @@ class DefaultChunker:
                 != current_metadata.get("chapter_index")
                 or doc_metadata.get("source") != current_metadata.get("source")
             )
-            if current_chunk_text and (
+            context_changed = (
                 section_changed
                 or sheet_context_changed
                 or chapter_context_changed
-            ):
-                chunks.append(
-                    Chunk(
-                        text=current_chunk_text.strip(),
-                        order=order,
-                        metadata=current_metadata,
+            )
+            if context_changed and (current_chunk_text or pending_overlap):
+                if current_chunk_text:
+                    chunks.append(
+                        Chunk(
+                            text=current_chunk_text.strip(),
+                            order=order,
+                            metadata=current_metadata,
+                        )
                     )
-                )
-                order += 1
+                    order += 1
                 current_chunk_text = ""
+                pending_overlap = ""
 
             lines = doc_text.split("\n")
             sheet_context = []
@@ -80,6 +85,11 @@ class DefaultChunker:
                 # Repeat XLSX sheet context at the start of each resulting chunk.
                 if not current_chunk_text:
                     current_chunk_text = "\n".join(sheet_context)
+                    if pending_overlap:
+                        current_chunk_text = "\n".join(
+                            part for part in (current_chunk_text, pending_overlap) if part
+                        )
+                    pending_overlap = ""
                     current_metadata = doc_metadata
 
                 current_chunk_text += (
@@ -96,6 +106,10 @@ class DefaultChunker:
                         )
                     )
                     order += 1
+                    pending_overlap = _overlap_suffix(
+                        current_chunk_text,
+                        chunk_overlap,
+                    )
                     current_chunk_text = ""
 
 
@@ -111,3 +125,17 @@ class DefaultChunker:
             )
 
         return chunks
+
+
+def _overlap_suffix(text: str, overlap: int) -> str:
+    if overlap == 0 or len(text) <= overlap:
+        return ""
+
+    suffix = text[-overlap:]
+    separator = next(
+        (index for index, character in enumerate(suffix) if character.isspace()),
+        None,
+    )
+    if separator is None:
+        return ""
+    return suffix[separator + 1 :].strip()

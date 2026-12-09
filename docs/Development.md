@@ -234,7 +234,7 @@ text and metadata.
 3. Add tests for chunk boundaries, ordering, metadata, and overlap behavior.
 4. Document the strategy name and behavior in the API reference.
 
-The built-in factory currently registers only the newline-based `default` strategy. Its `chunk_overlap` argument is accepted but not applied.
+The built-in factory currently registers only the newline-based `default` strategy. It repeats an approximate suffix from the previous chunk, beginning at a whitespace boundary, when `chunk_overlap` is nonzero. The process endpoint requires `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
 
 ## Testing
 
