@@ -325,7 +325,7 @@ async def test_upload_process_index_search_and_answer_end_to_end(tmp_path):
     assert index.status_code == 200
     assert index.json()["signal"] == ResponseSignal.INSERT_INTO_VECTOR_DATABASE_SUCCESS.value
     assert search.status_code == 200
-    assert search.json()["result"][0]["text"] == "The answer is 42."
+    assert search.json()["result"][0]["text"] == "The answer is 42.\n"
     assert answer.status_code == 200
     assert answer.json()["answer"] == "The answer is 42."
     assert "full_prompt" in answer.json()
@@ -714,7 +714,11 @@ async def test_epub_upload_and_processing_end_to_end(tmp_path):
     assert chunks.chunks
     assert any("Alice was beginning" in chunk.text for chunk in chunks.chunks)
     assert any("Curiouser and curiouser" in chunk.text for chunk in chunks.chunks)
-    assert {chunk.metadata["chapter_title"] for chunk in chunks.chunks} == {
+    assert {
+        page_range["metadata"]["chapter_title"]
+        for chunk in chunks.chunks
+        for page_range in chunk.metadata["page_ranges"]
+    } == {
         "Down the Rabbit-Hole",
         "The Pool of Tears",
     }

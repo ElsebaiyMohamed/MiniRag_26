@@ -27,13 +27,12 @@ def test_process_file_content_maps_documents_to_chunks(tmp_path):
 
     chunks = controller.process_file_content(documents, chunk_size=100)
 
-    assert chunks == [
-        Chunk(
-            text="first line\nsecond line",
-            metadata={"page": 1, "page_start": 1, "page_end": 1},
-            order=1
-        )
-    ]
+    assert len(chunks) == 1
+    assert chunks[0].text == "first line\nsecond line"
+    assert chunks[0].order == 1
+    assert chunks[0].metadata["page_start"] == chunks[0].metadata["page_end"] == 1
+    assert chunks[0].metadata["page_ranges"][0]["page_char_start"] == 0
+    assert chunks[0].metadata["page_ranges"][0]["page_char_end"] == len(documents[0].text)
 
 
 def test_get_file_content_loads_text_and_returns_none_for_missing_or_unsupported(

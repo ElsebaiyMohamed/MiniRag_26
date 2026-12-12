@@ -79,6 +79,10 @@ def normalize_metadata(value: Any, docs_dir: Path) -> Any:
         normalized = {}
 
         for key, item in value.items():
+            if key == "page_ranges":
+                serialized = json.dumps(normalize_metadata(item, docs_dir), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                normalized[key] = {"count": len(item), "sha256": hashlib.sha256(serialized.encode("utf-8")).hexdigest()}
+                continue
             if key in {"content_spans", "rows"}:
                 serialized = json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
                 normalized[key] = {"count": len(item), "sha256": hashlib.sha256(serialized.encode("utf-8")).hexdigest()}
