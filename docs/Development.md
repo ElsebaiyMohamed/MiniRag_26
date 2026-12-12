@@ -1,5 +1,11 @@
 # Development guide
 
+Loader changes follow the [shared page contract](LoaderPages.md): one document per
+page, identical metadata keys, and half-open section/row offsets. Test text
+reconstruction, native size precedence, metadata independence and optional extras.
+Review intentional loader changes before regenerating chunker characterization
+fixtures. Filesystem timestamps and absolute paths are normalized in those fixtures.
+
 How the code is organized, how to run it while you work on it, and the recipes for the most common changes. For first-time setup, follow the README's [local development](../README.md#local-development-uv) section.
 
 ## Project layout

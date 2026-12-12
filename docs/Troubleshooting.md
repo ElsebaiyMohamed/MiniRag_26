@@ -1,5 +1,12 @@
 # Troubleshooting
 
+## Loader pages differ from Word or print preview
+
+Logical pages use a deterministic character grid, not font-dependent rendering.
+Native dimensions and explicit page breaks are retained where available. Tune
+`PAGE_*`, `CSV_ROWS_PER_PAGE` or `XLSX_ROWS_PER_PAGE`, then reprocess and reindex.
+See [Loader pages](LoaderPages.md) for numbering, metadata and format limitations.
+
 Each entry lists the symptom, the cause, and the fix. Start with the logs:
 
 ```bash
