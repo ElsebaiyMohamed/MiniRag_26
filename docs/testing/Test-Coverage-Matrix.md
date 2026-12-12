@@ -120,32 +120,18 @@
 
 | Scenario | Unit test | Expected contract |
 |---|---|---|
-| Empty iterable | `test_empty_document_collection_returns_no_chunks` | Empty list |
-| Empty/whitespace documents | `test_empty_and_whitespace_documents_return_no_chunks` | No empty chunks |
-| Multiple short lines | `test_short_lines_are_grouped_and_blank_lines_are_ignored` | Nonblank lines are joined in order |
-| Blank and one-character lines | `test_single_character_lines_are_preserved_and_blank_lines_are_discarded` | Blank lines are discarded; all nonblank lines, including one-character and non-Latin lines, are preserved |
-| Single oversized line | `test_oversized_line_is_split_without_losing_text` | Text is split within character and token limits without content loss |
-| Oversized word | `test_oversized_word_is_hard_split_at_the_character_limit` | Long words are hard-split only when no whitespace boundary fits |
-| Whitespace at split boundary | `test_oversized_line_preserves_whitespace_at_split_boundaries` | Splitting preserves the original whitespace |
-| Embedding token cap | `test_estimated_token_cap_splits_chunks_even_when_character_limit_allows_more` | UTF-8-byte token estimate constrains chunks independently of character count |
-| Exact size boundary | `test_exact_chunk_size_boundary_does_not_flush_early` | A chunk exactly at the configured size is not flushed early |
-| Accumulated size overflow | `test_chunk_flushes_after_adding_a_line_that_exceeds_the_limit` | Flush occurs after appending the line that crosses the limit |
-| Sequential order | `test_chunk_order_is_sequential_across_documents` | Chunk order starts at 1 and increments |
-| Metadata passthrough | `test_metadata_is_preserved_for_each_chunk` | Source metadata is retained and page metadata receives start/end ranges |
-| Multi-page PDF chunk | `test_page_range_metadata_spans_all_pages_used_by_a_chunk` | Page range spans every source page represented in the chunk |
-| Multi-row CSV chunk | `test_row_range_metadata_covers_combined_csv_documents` | Row range covers all combined source rows |
-| Missing metadata | `test_missing_metadata_is_normalized_to_an_empty_mapping` | Falsey metadata becomes an empty mapping |
-| Generator input | `test_document_iterables_are_consumed_once` | One-pass iterables are supported |
-| DOCX section boundary | `test_docx_section_change_flushes_the_previous_chunk` | Different sections do not share a chunk |
-| XLSX worksheet boundary | `test_xlsx_sheet_change_flushes_and_preserves_sheet_metadata` | Worksheet context is isolated |
-| XLSX column boundary | `test_xlsx_column_context_change_flushes_even_when_sheet_name_is_unchanged` | Column context changes isolate chunks even for the same sheet name |
-| XLSX context repetition | `test_xlsx_context_is_repeated_when_one_sheet_produces_multiple_chunks` | Sheet/column headers are repeated for each chunk |
-| EPUB chapter boundary | `test_epub_chapter_change_flushes_the_previous_chunk` | Different chapters do not share a chunk |
-| EPUB source boundary | `test_chapter_source_change_flushes_the_previous_chunk` | Same chapter number from different sources remains isolated |
-| Overlap argument | `test_chunk_overlap_repeats_a_whole_word_suffix_at_the_next_chunk_start` | Repeats an approximate suffix from the prior chunk, beginning at whitespace and respecting configured limits |
-| Source boundary | `test_overlap_does_not_cross_source_files` | Overlap is cleared when the source file changes |
-| Section boundary | `test_overlap_does_not_cross_a_document_section_boundary` | Overlap is cleared when the document section changes |
-| Invalid chunk parameters | `test_invalid_chunk_size_or_overlap_is_rejected` | Rejects non-positive size, negative overlap, and overlap >= size |
+| Whitespace, multilingual text, hard limits and overlap | `test_exact_windows_preserve_every_character` | Reconstruct every loaded character, exact overlap, bounded windows |
+| No word/line/token handling | `test_hard_cuts_ignore_words_lines_and_token_budget` | Character count alone determines cuts |
+| Invalid parameters | `test_invalid_parameters_are_rejected_even_for_empty_input` | Positive integer size; integer overlap in range |
+| Empty input and overlap-only tails | `test_empty_iterable_and_exact_final_window_have_no_overlap_only_tail` | No empty or redundant chunks |
+| Page ranges and empty pages | `test_overlap_tracks_only_contributing_pages_and_empty_pages_are_excluded` | Exact ranges reconstruct each chunk |
+| Source identity | `test_source_changes_and_unknown_identity_never_merge_or_overlap` | Separate files and unknown identities remain isolated |
+| Section spans | `test_sections_are_clipped_at_cuts_including_overlap` | Include only intersecting sections |
+| Sheet/chapter/section transitions | `test_sheet_chapter_and_section_changes_do_not_change_text_boundaries` | Boundaries do not force cuts; preserve per-range context |
+| Sparse XLSX and CSV blank rows | `test_rows_are_filtered_to_intersecting_spans_with_original_row_numbers`, `test_csv_blank_rows_do_not_shift_row_value_attribution` | Attribute only intersecting rows and correct values |
+| Multi-sheet row context | `test_multi_sheet_rows_remain_in_their_own_page_ranges` | Never conflate row numbers across sheets |
+| Metadata independence | `test_metadata_is_independent_and_file_totals_are_preserved` | Independent mutable values and unchanged file totals |
+| Real loader round trips | `test_real_loader_text_and_page_ranges_round_trip` | Exact text and ranges across installed formats |
 
 ### `ChunkerFactory`
 

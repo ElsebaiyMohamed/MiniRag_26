@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Replace default line/word/token splitting with exact Unicode-character windows and exact overlap across pages of one file (`#151`). Preserve all loaded whitespace and add precise `page_ranges` and clipped section/row spans. Stop repeating spreadsheet headers. `EMBED_MAX_TOKENS` is now a compatibility-only setting. **Upgrade:** reprocess and reindex; see [Chunking](Chunking.md).
+
 - Load text and reflowable documents as logical pages rather than whole files or heading sections. Keep native PDF/fixed-layout EPUB pages and DOCX section dimensions. **Upgrade:** reprocess and reindex projects to rebuild page metadata and changed boundaries; see [Loader pages](LoaderPages.md).
 
 - Set the default processing chunk size to 1000 characters and document reprocessing/reindexing after chunking changes (`#81`).

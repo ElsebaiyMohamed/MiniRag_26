@@ -69,6 +69,6 @@ JSON field. Existing stored chunks do not acquire this metadata automatically.
 
 Reprocess and reindex affected projects after this update or after changing page
 layout/row limits. Use processing with `do_reset=1`, then indexing with `do_reset=1`.
-Page boundaries and DOCX grouping have changed. The default chunker's separate
-character-slicing change is tracked independently; this loader change does not
-implement that new chunking algorithm.
+Page boundaries and DOCX grouping have changed. The default character chunker
+uses these page and content spans for exact attribution across cuts and overlap;
+see [Chunking](Chunking.md).
