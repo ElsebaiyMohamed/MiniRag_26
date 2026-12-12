@@ -1,3 +1,6 @@
+import json
+import subprocess
+import sys
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -129,19 +132,79 @@ def test_default_registry_reports_supported_and_disabled_extensions():
         ("ebooklib", "ebooklib"),
         ("lxml", "lxml"),
     )
-    missing_epub_dependency = next(
-        (package for module, package in epub_dependencies if find_spec(module) is None),
-        None,
-    )
-    if missing_epub_dependency is None:
+    missing_epub_dependencies = {
+        package for module, package in epub_dependencies if find_spec(module) is None
+    }
+    if not missing_epub_dependencies:
         expected_supported.add(".epub")
     else:
-        expected_disabled[".epub"] = (
-            f"Missing optional dependency: {missing_epub_dependency}"
-        )
+        # Any missing dependency may be encountered first during import.
+        reason = registry.disabled_extensions()[".epub"]
+        assert reason in {
+            f"Missing optional dependency: {package}"
+            for package in missing_epub_dependencies
+        }
+        expected_disabled[".epub"] = reason
 
     assert registry.supported_extensions() == expected_supported
     assert registry.disabled_extensions() == expected_disabled
+
+
+@pytest.mark.parametrize(
+    "blocked_modules",
+    [("lxml",), ("bs4",), ("ebooklib",), ("lxml", "bs4", "ebooklib")],
+)
+def test_epub_missing_dependencies_disable_loader_in_fresh_process(blocked_modules):
+    dependencies = {"lxml": "lxml", "bs4": "beautifulsoup4", "ebooklib": "ebooklib"}
+    missing_packages = {
+        package
+        for module, package in dependencies.items()
+        if module in blocked_modules or find_spec(module) is None
+    }
+    # A fresh interpreter exercises import-time handling even when the parent
+    # process has already imported the optional loaders with all extras installed.
+    script = """
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+# DOCX also requires lxml; isolate the EPUB dependency check from that loader.
+sys.modules['docx'] = None
+for module in json.loads(sys.argv[2]):
+    sys.modules[module] = None
+
+from application.errors import UnsupportedUploadType
+from ingestion.loaders import create_default_loader_registry
+
+registry = create_default_loader_registry()
+assert {'.txt', '.csv', '.md', '.markdown'} <= registry.supported_extensions()
+assert '.epub' not in registry.supported_extensions()
+try:
+    registry.for_path(Path('book.epub'))
+except UnsupportedUploadType:
+    pass
+else:
+    raise AssertionError('Disabled EPUB loader must reject lookup')
+print(json.dumps(registry.disabled_extensions()['.epub']))
+"""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            script,
+            str(Path(__file__).resolve().parents[4] / "src"),
+            json.dumps(blocked_modules),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) in {
+        f"Missing optional dependency: {package}" for package in missing_packages
+    }
 
 
 def test_supported_mime_types():
