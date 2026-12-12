@@ -1,11 +1,11 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from pathlib import Path
-from typing import List
 
 import pymupdf
 
-from .base import LoadedDocument
 from ..exceptions import UnsupportedFile
+from .base import LoadedDocument
+from .pagination import PageLayout, finalize_pages
 
 
 def _normalize_pdf_date(value: str) -> str:
@@ -34,9 +34,9 @@ def _normalize_pdf_date(value: str) -> str:
                 tzinfo=timezone(timedelta(minutes=offset_minutes))
             )
         else:
-            parsed = parsed.replace(tzinfo=timezone.utc)
+            parsed = parsed.replace(tzinfo=UTC)
     else:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+        parsed = parsed.replace(tzinfo=UTC)
 
     return parsed.isoformat()
 
@@ -45,7 +45,10 @@ class PdfLoader:
     extensions = (".pdf",)
     mime_types = ("application/pdf",)
 
-    def load(self, path: Path) -> List[LoadedDocument]:
+    def __init__(self, page_layout: PageLayout | None = None):
+        self.page_layout = page_layout or PageLayout()
+
+    def load(self, path: Path) -> list[LoadedDocument]:
         documents = []
         path = path.resolve()
 
@@ -85,15 +88,21 @@ class PdfLoader:
                 page_metadata = {
                     **metadata,
                     "page": page_number,
+                    "pagination": "native",
+                    "page_size": {
+                        "width": page.rect.width * 25.4 / 72,
+                        "height": page.rect.height * 25.4 / 72,
+                        "unit": "mm", "origin": "native",
+                    },
                 }
 
                 documents.append(
                     LoadedDocument(
-                        text=page.get_text("text").strip(),
+                        text=page.get_text("text"),
                         metadata=page_metadata,
                     )
                 )
         finally:
             document.close()
 
-        return documents
+        return finalize_pages(path, documents, layout=self.page_layout)

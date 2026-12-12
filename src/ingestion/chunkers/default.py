@@ -239,7 +239,7 @@ class DefaultChunker:
 
             lines = doc_text.split("\n")
             sheet_context = []
-            if "sheet" in doc_metadata:
+            if doc_metadata.get("sheet") is not None:
                 sheet_context = [
                     f"Sheet: {doc_metadata['sheet']}",
                     f"Columns: {', '.join(doc_metadata.get('columns', []))}",

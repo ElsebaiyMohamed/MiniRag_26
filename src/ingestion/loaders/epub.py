@@ -1,3 +1,4 @@
+import math
 import posixpath
 import re
 import zipfile
@@ -5,13 +6,14 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
+import lxml  # noqa: F401 - required explicitly as BeautifulSoup's parser backend
 from bs4 import BeautifulSoup
 from ebooklib import ITEM_DOCUMENT, ITEM_NAVIGATION, epub
-import lxml  # noqa: F401 - required explicitly as BeautifulSoup's parser backend
 
 from application.errors import DocumentLoadError
 
 from .base import LoadedDocument
+from .pagination import PageLayout, finalize_pages, text_pages
 
 _CONTAINER_PATH = "META-INF/container.xml"
 _ENCRYPTION_PATH = "META-INF/encryption.xml"
@@ -214,6 +216,8 @@ def _extract_html(content: bytes) -> tuple[str, str | None]:
     except Exception as exc:
         raise DocumentLoadError("Unable to parse EPUB chapter XHTML.") from exc
 
+    for element in soup.find_all(attrs={"epub:type": "pagebreak"}):
+        element.insert_before("\f")
     for element in soup.find_all(("script", "style", "nav", "head")):
         element.decompose()
 
@@ -228,13 +232,13 @@ def _extract_html(content: bytes) -> tuple[str, str | None]:
 
     lines = []
     for line in soup.get_text().replace("\r", "").split("\n"):
-        normalized = re.sub(r"\s+", " ", line).strip()
+        normalized = re.sub(r"[^\S\f]+", " ", line).strip(" \t\r")
         if normalized:
             lines.append(normalized)
         elif lines and lines[-1] != "":
             lines.append("")
 
-    text = "\n".join(lines).strip()
+    text = "\n".join(lines).strip(" \t\r\n")
     return text, heading_text or None
 
 
@@ -242,14 +246,15 @@ class EpubLoader:
     extensions = (".epub",)
     mime_types = ("application/epub+zip",)
 
-    def __init__(self, max_chars: int = 5_000_000):
+    def __init__(
+        self, max_chars: int = 5_000_000, page_layout: PageLayout | None = None
+    ):
         if max_chars < 1:
             raise ValueError("max_chars must be greater than zero")
 
         self.max_chars = max_chars
-        self.max_decompressed_bytes = (
-            max_chars * _BYTES_PER_CHAR_DECOMPRESSION_BUDGET
-        )
+        self.page_layout = page_layout or PageLayout()
+        self.max_decompressed_bytes = max_chars * _BYTES_PER_CHAR_DECOMPRESSION_BUDGET
 
     def load(self, path: Path) -> list[LoadedDocument]:
         path = path.resolve()
@@ -316,24 +321,49 @@ class EpubLoader:
                             f"of {self.max_chars} characters."
                         )
 
-                    documents.append(
-                        LoadedDocument(
-                            text=text,
-                            metadata={
-                                "source": source,
-                                "chapter_index": current_chapter_index,
-                                "chapter_title": toc_titles.get(item_path)
-                                or heading_title,
-                                "book_title": title,
-                                "language": language,
-                            },
+                    metadata = {
+                        "source": source,
+                        "chapter_index": current_chapter_index,
+                        "chapter_title": toc_titles.get(item_path) or heading_title,
+                        "book_title": title,
+                        "language": language,
+                    }
+                    soup = BeautifulSoup(content, "lxml")
+                    viewport = soup.find("meta", attrs={"name": "viewport"})
+                    size = dict(
+                        re.findall(
+                            r"(width|height)\s*=\s*([0-9]+(?:\.[0-9]+)?)(?=\s*[,;]|\s*$)",
+                            viewport.get("content", "") if viewport else "",
                         )
                     )
+                    if set(size) == {"width", "height"} and all(
+                        math.isfinite(float(v)) and float(v) > 0 for v in size.values()
+                    ):
+                        metadata.update(
+                            pagination="native",
+                            page_size={
+                                "width": float(size["width"]),
+                                "height": float(size["height"]),
+                                "unit": "px",
+                                "origin": "native",
+                            },
+                        )
+                        documents.append(LoadedDocument(text, metadata))
+                    else:
+                        documents.extend(text_pages(text, self.page_layout, metadata))
 
-                return documents
+                return finalize_pages(
+                    path,
+                    documents,
+                    layout=self.page_layout,
+                    file_metadata={
+                        "title": title,
+                        "book_title": title,
+                        "language": language,
+                        "author": _first_metadata_value(book, "creator"),
+                    },
+                )
         except DocumentLoadError:
             raise
         except Exception as exc:
-            raise DocumentLoadError(
-                f"Unable to read EPUB document: {path}"
-            ) from exc
+            raise DocumentLoadError(f"Unable to read EPUB document: {path}") from exc
