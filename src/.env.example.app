@@ -3,6 +3,15 @@ APP_DESCRIPTION="Question Answering System"
 
 FILE_ALLOWED_EXTENTIONS=["application/pdf","text/plain","text/markdown","text/x-markdown", "text/csv", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/epub+zip"]
 FILE_MAX_SIZE_IN_MB=10
+# Deterministic fallback page layout (A4; 80 columns x 50 lines).
+PAGE_WIDTH_MM=210
+PAGE_HEIGHT_MM=297
+PAGE_MARGIN_MM=20
+PAGE_CHARACTER_WIDTH_MM=2.125
+PAGE_LINE_HEIGHT_MM=5.14
+# Optional overrides; when omitted the legacy *_ROWS_PER_DOC values apply.
+# CSV_ROWS_PER_PAGE=20
+# XLSX_ROWS_PER_PAGE=20
 CSV_ROWS_PER_DOC=20
 CSV_MAX_ROWS=100000
 XLSX_ROWS_PER_DOC=20
