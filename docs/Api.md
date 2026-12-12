@@ -198,9 +198,9 @@ registered document loader, the MIME type must also be allowed by `FILE_ALLOWED_
 
 The accepted formats depend on the installed optional dependencies. TXT, Markdown, and CSV are always available. PDF requires the `pdf` extra; DOCX requires the `docx` extra; XLSX requires the `xlsx` extra; EPUB requires the `epub` extra. CSV uploads require a `.csv` filename extension and accept `text/csv`, `application/vnd.ms-excel`, or `text/plain`. DOCX uploads require the `.docx` extension and MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`. XLSX uploads require the `.xlsx` extension and MIME type `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. EPUB uploads require the `.epub` extension and MIME type `application/epub+zip`. Legacy `.xls` and macro-enabled `.xlsm` files are not supported. Use `GET /formats` to inspect the formats registered by the running application.
 
-DOCX extraction preserves paragraph/table order and records the current heading hierarchy in each loaded section's `section` metadata. Headers, footers, comments, and embedded images are ignored. Encrypted documents and legacy `.doc` files are not supported.
+DOCX extraction preserves paragraph/table order and records heading hierarchies in `sections` and exact `content_spans`. The singular `section` is null when a page spans several headings. Headers, footers, comments, and embedded images are ignored. Encrypted documents and legacy `.doc` files are not supported.
 
-EPUB extraction follows the spine order and emits one loaded document per XHTML chapter. Each document records `source`, zero-based `chapter_index`, `chapter_title`, `book_title`, and `language`. Chapter titles use the navigation TOC when available and otherwise the first HTML heading. Script, style, and navigation elements are removed while paragraph breaks and Unicode text are preserved. `EPUB_MAX_CHARS` limits total extracted text, and decompressed EPUB package content is bounded during reading. Files containing `META-INF/encryption.xml` are rejected; image-only chapters produce empty-text documents and are not OCR-processed.
+EPUB extraction follows the spine order and emits one loaded document per native or logical page within each XHTML chapter. Each document records `source`, zero-based `chapter_index`, `chapter_title`, `book_title`, and `language`. Chapter titles use the navigation TOC when available and otherwise the first HTML heading. Script, style, and navigation elements are removed while paragraph breaks and Unicode text are preserved. `EPUB_MAX_CHARS` limits total extracted text, and decompressed EPUB package content is bounded during reading. Files containing `META-INF/encryption.xml` are rejected; image-only chapters produce empty-text documents and are not OCR-processed.
 
 
 **pdf example**
@@ -265,9 +265,15 @@ The endpoint returns `200` with `PROCESSING_SUCCESS` after processing attempts. 
 
 ### CSV processing
 
+All loaders now emit page-scoped documents with the same metadata keys. Every page
+repeats file identity, size, available dates and totals, alongside page dimensions,
+zero-based page number and section/row/chapter context. Missing values remain null
+or empty. See [Loader pages](LoaderPages.md) for the complete schema and limitations.
+Response envelopes and signals are unchanged; reprocess and reindex existing projects.
+
 CSV files are loaded as row-oriented documents. Each non-empty cell is rendered as
 `<column>: <value>`, keeping the column name alongside its value. Rows are grouped
-according to `CSV_ROWS_PER_DOC`; each resulting document includes `source`,
+according to `CSV_ROWS_PER_PAGE` (falling back to `CSV_ROWS_PER_DOC`); each page includes `source`,
 `row_start`, `row_end`, and `columns` metadata.
 
 Files exceeding `CSV_MAX_ROWS` or containing invalid CSV data produce a per-file
@@ -281,7 +287,7 @@ Formula cells return their cached result. If the workbook has no cached formula 
 
 ### EPUB processing
 
-The loader follows the EPUB spine rather than manifest order and emits one document per XHTML chapter. The navigation TOC supplies `chapter_title` when available; otherwise the first heading is used. Metadata includes `source`, zero-based `chapter_index`, `chapter_title`, `book_title`, and `language`. Script, style, and navigation elements are removed, while paragraph breaks and Arabic Unicode are preserved. `EPUB_MAX_CHARS` limits the total extracted text; decompressed EPUB package reads also have a bounded byte budget. EPUBs containing `META-INF/encryption.xml` are rejected. Image-only chapters produce an empty-text document because OCR is not performed.
+The loader follows the EPUB spine rather than manifest order and emits one document per native or logical page within each XHTML chapter. The navigation TOC supplies `chapter_title` when available; otherwise the first heading is used. Metadata includes `source`, zero-based `chapter_index`, `chapter_title`, `book_title`, and `language`. Script, style, and navigation elements are removed, while paragraph breaks and Arabic Unicode are preserved. `EPUB_MAX_CHARS` limits the total extracted text; decompressed EPUB package reads also have a bounded byte budget. EPUBs containing `META-INF/encryption.xml` are rejected. Image-only chapters produce an empty-text document because OCR is not performed.
 
 **Body**
 

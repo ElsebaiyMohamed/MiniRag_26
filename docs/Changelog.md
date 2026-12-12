@@ -6,7 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix slim-installation registry tests to validate missing EPUB dependencies independently of import order; cover disabled EPUB lookup with individual and combined missing dependencies.
+
 ### Added
+
+- Add a shared page-level loader metadata schema for TXT, Markdown, PDF, DOCX, CSV, XLSX and EPUB, with file totals, native page dimensions, section/row offsets, and independent metadata on every page.
+- Add configurable A4 fallback pagination through `PAGE_*` settings and optional `CSV_ROWS_PER_PAGE` / `XLSX_ROWS_PER_PAGE` overrides. Retain spreadsheet print settings and explicit row breaks.
 
 - Preserve one-character lines, split oversized lines without loss, attach page ranges to chunks, and enforce an approximate configurable embedding token cap (`#81`).
 - Apply the process endpoint's `overlap_size` between default chunks, validate chunk parameters with `INVALID_CHUNK_PARAMS`, and add overlap regression coverage (`#79`).
@@ -14,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add a bilingual retrieval evaluation runner with recall and MRR metrics, language splits, latency and embedding usage reports, failure counts, baseline comparison, and a 100-query seed dataset (`#78`).
 
 ### Changed
+
+- Load text and reflowable documents as logical pages rather than whole files or heading sections. Keep native PDF/fixed-layout EPUB pages and DOCX section dimensions. **Upgrade:** reprocess and reindex projects to rebuild page metadata and changed boundaries; see [Loader pages](LoaderPages.md).
 
 - Set the default processing chunk size to 1000 characters and document reprocessing/reindexing after chunking changes (`#81`).
 - Update the chunking API, troubleshooting, README, and characterization coverage to document whitespace-safe overlap (`#79`).

@@ -33,6 +33,13 @@ Python, uv, FastAPI, Uvicorn, Pydantic v2, Pydantic Settings, SQLAlchemy async, 
 
 ## Current architecture
 
+Loader update: all supported formats emit page-scoped documents with identical
+metadata keys; see `docs/LoaderPages.md`. `pagination.py` owns deterministic fallback
+layout, file/page totals and half-open section/row spans. DOCX heading changes can
+share a page; EPUB chapters may span logical pages. Page layout is configured in
+Settings and wired by the composition root. The character-only default chunker
+rewrite is a separate follow-up; the current chunker retains its existing algorithm.
+
 The application uses a ports-and-adapters architecture. The FastAPI layer is now thin and dependency-injected. `main.py` starts the application through its lifespan and stores the composed `Container` in `app.state.container`. `bootstrap/container.py` owns construction and cleanup. Routers receive use cases through `api/deps.py`, return mapped results through `api/responses.py`, and do not access `request.app`. `api/handlers.py` centrally maps domain exceptions. Do not reintroduce route-level infrastructure construction or app-attribute lookups.
 
 ### Implemented application use cases
@@ -79,7 +86,7 @@ Domain errors currently include `UnsupportedUploadType`, `UploadTooLarge`, `File
 
 LLM generation and embedding backends are configured independently. Provider-specific SDK behavior belongs in provider implementations/adapters. pgvector is the only current vector-store implementation.
 
-Document loading uses a shared registry. TXT, Markdown, and CSV are always available; PDF, DOCX, XLSX, and EPUB are registered only when their `pdf`, `docx`, `xlsx`, and `epub` optional dependencies are installed. DOCX extraction preserves paragraph/table body order, records heading hierarchy in section metadata, and keeps chunks separated when section metadata changes. XLSX workbooks are streamed in read-only mode, grouped independently by worksheet, and preserve worksheet/column context in each chunk. XLSX row grouping, the workbook cell limit, and hidden-sheet filtering use XLSX-specific settings independent of CSV. EPUB follows spine order, emits one document per XHTML chapter, removes script/style/navigation elements, preserves language and chapter metadata, rejects packages containing `META-INF/encryption.xml`, and enforces extracted-text and decompressed-content limits through `EPUB_MAX_CHARS`. Chunking uses a strategy protocol/factory; the default chunk size is 1000 characters, preserves one-character lines, splits oversized lines without loss, applies whitespace-safe overlap, and respects an approximate `EMBED_MAX_TOKENS` UTF-8-byte estimate. PDF chunk metadata includes `page_start` and `page_end`, retaining `page` as an alias for the start page. The process endpoint validates that `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
+Document loading uses a shared registry. TXT, Markdown, and CSV are always available; PDF, DOCX, XLSX, and EPUB are registered only when their `pdf`, `docx`, `xlsx`, and `epub` optional dependencies are installed. DOCX extraction preserves paragraph/table body order, records heading hierarchy in section metadata, and keeps chunks separated when section metadata changes. XLSX workbooks are streamed in read-only mode, grouped independently by worksheet, and preserve worksheet/column context in each chunk. XLSX row grouping, the workbook cell limit, and hidden-sheet filtering use XLSX-specific settings independent of CSV. EPUB follows spine order, emits one document per native or logical page within each XHTML chapter, removes script/style/navigation elements, preserves language and chapter metadata, rejects packages containing `META-INF/encryption.xml`, and enforces extracted-text and decompressed-content limits through `EPUB_MAX_CHARS`. Chunking uses a strategy protocol/factory; the default chunk size is 1000 characters, preserves one-character lines, splits oversized lines without loss, applies whitespace-safe overlap, and respects an approximate `EMBED_MAX_TOKENS` UTF-8-byte estimate. PDF chunk metadata includes `page_start` and `page_end`, retaining `page` as an alias for the start page. The process endpoint validates that `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
 
 ## Tests and CI
 

@@ -31,7 +31,7 @@ def test_loads_markdown_extensions(loader, tmp_path, extension):
 
     assert len(documents) == 1
     assert documents[0].text == "# Heading\n\nMarkdown body."
-    assert documents[0].metadata == {"source": str(path)}
+    assert documents[0].metadata["source"] == str(path.resolve())
 
 
 @pytest.mark.parametrize(
@@ -42,14 +42,15 @@ def test_loads_markdown_extensions(loader, tmp_path, extension):
 def test_loads_every_markdown_fixture(loader, fixture_path: Path):
     documents = loader.load(fixture_path)
 
-    assert len(documents) == 1
-
-    document = documents[0]
-    assert isinstance(document.text, str)
-    assert document.metadata == {"source": str(fixture_path)}
+    assert documents
+    for number, document in enumerate(documents):
+        assert isinstance(document.text, str)
+        assert document.metadata["source"] == str(fixture_path.resolve())
+        assert document.metadata["page"] == number
+        assert document.metadata["total_pages"] == len(documents)
 
     if fixture_path.name != "empty.md":
-        assert document.text.strip()
+        assert "".join(document.text for document in documents).strip()
 
 
 def test_empty_markdown_fixture_returns_empty_text(loader):

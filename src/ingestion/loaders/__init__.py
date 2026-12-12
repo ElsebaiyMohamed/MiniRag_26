@@ -3,6 +3,7 @@ import logging
 from .base import DocumentLoader, LoadedDocument
 from .csv import CsvLoader
 from .markdown import MarkdownLoader
+from .pagination import PageLayout
 from .registry import LoaderRegistry
 from .txt import TxtLoader
 
@@ -75,23 +76,29 @@ def create_default_loader_registry(
     xlsx_max_cells: int = 1_000_000,
     xlsx_skip_hidden_sheets: bool = True,
     epub_max_chars: int = 5_000_000,
+    csv_rows_per_page: int | None = None,
+    xlsx_rows_per_page: int | None = None,
+    page_layout: PageLayout | None = None,
 ) -> LoaderRegistry:
+    page_layout = page_layout or PageLayout()
     loader_registry = LoaderRegistry()
-    loader_registry.register(TxtLoader())
-    loader_registry.register(MarkdownLoader())
+    loader_registry.register(TxtLoader(page_layout=page_layout))
+    loader_registry.register(MarkdownLoader(page_layout=page_layout))
     loader_registry.register(
         CsvLoader(
             rows_per_doc=csv_rows_per_doc,
             max_rows=csv_max_rows,
+            page_layout=page_layout,
+            rows_per_page=csv_rows_per_page,
         )
     )
     if PdfLoader is not None:
-        loader_registry.register(PdfLoader())
+        loader_registry.register(PdfLoader(page_layout=page_layout))
     else:
         loader_registry.mark_disabled(".pdf", "Missing optional dependency: pymupdf")
 
     if DocxLoader is not None:
-        loader_registry.register(DocxLoader())
+        loader_registry.register(DocxLoader(page_layout=page_layout))
     else:
         loader_registry.mark_disabled(
             ".docx", "Missing optional dependency: python-docx"
@@ -101,8 +108,10 @@ def create_default_loader_registry(
         loader_registry.register(
             XlsxLoader(
                 rows_per_doc=xlsx_rows_per_doc,
+                rows_per_page=xlsx_rows_per_page,
                 max_cells=xlsx_max_cells,
                 skip_hidden_sheets=xlsx_skip_hidden_sheets,
+                page_layout=page_layout,
             )
         )
     else:
@@ -111,7 +120,7 @@ def create_default_loader_registry(
         )
 
     if EpubLoader is not None:
-        loader_registry.register(EpubLoader(max_chars=epub_max_chars))
+        loader_registry.register(EpubLoader(max_chars=epub_max_chars, page_layout=page_layout))
     else:
         loader_registry.mark_disabled(".epub", _EPUB_DISABLED_REASON)
 

@@ -1,5 +1,11 @@
 # Development guide
 
+Loader changes follow the [shared page contract](LoaderPages.md): one document per
+page, identical metadata keys, and half-open section/row offsets. Test text
+reconstruction, native size precedence, metadata independence and optional extras.
+Review intentional loader changes before regenerating chunker characterization
+fixtures. Filesystem timestamps and absolute paths are normalized in those fixtures.
+
 How the code is organized, how to run it while you work on it, and the recipes for the most common changes. For first-time setup, follow the README's [local development](../README.md#local-development-uv) section.
 
 ## Project layout
@@ -86,6 +92,13 @@ Install all supported document-format dependencies with `uv sync --extra all`. T
 ```
 
 The script starts only the Compose `pgvector` service, prepares the dedicated `minirag26test` database, configures `PGVECTOR_TEST_DATABASE_URL`, runs a connection preflight, and then runs pytest in the same PowerShell session. It does not use the application database (`minirag26`) or the retrieval-evaluation database. The first run requires Docker Desktop and the local Docker Compose env files described in the README quickstart. Pass pytest arguments after the script path to narrow the run, for example `.\scripts\run-tests.ps1 tests/unit/ingestion -q`.
+
+CI also tests the slim installation (`uv sync --frozen`), which supports TXT,
+Markdown, and CSV. PDF, DOCX, XLSX, and EPUB are disabled when their optional
+dependencies are absent; their format-specific tests skip, while registry and
+unsupported-upload tests still run. For formats with several missing dependencies,
+the disabled reason names the first dependency encountered during import. Tests
+must verify that the named dependency is missing without assuming an import order.
 
 ### Alembic configuration
 

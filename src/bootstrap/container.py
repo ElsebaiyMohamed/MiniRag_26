@@ -30,6 +30,7 @@ from infrastructure.adapters import (
 )
 from ingestion.chunkers import create_default_chunker_factory
 from ingestion.loaders import create_default_loader_registry
+from ingestion.loaders.pagination import PageLayout
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +135,15 @@ async def build_container(settings: Settings | None = None) -> Container:
             expire_on_commit=False,
         )
         loader_registry = create_default_loader_registry(
+            page_layout=PageLayout(
+                width_mm=settings.PAGE_WIDTH_MM,
+                height_mm=settings.PAGE_HEIGHT_MM,
+                margin_mm=settings.PAGE_MARGIN_MM,
+                character_width_mm=settings.PAGE_CHARACTER_WIDTH_MM,
+                line_height_mm=settings.PAGE_LINE_HEIGHT_MM,
+            ),
+            csv_rows_per_page=settings.CSV_ROWS_PER_PAGE,
+            xlsx_rows_per_page=settings.XLSX_ROWS_PER_PAGE,
             csv_rows_per_doc=settings.CSV_ROWS_PER_DOC,
             csv_max_rows=settings.CSV_MAX_ROWS,
             xlsx_rows_per_doc=settings.XLSX_ROWS_PER_DOC,

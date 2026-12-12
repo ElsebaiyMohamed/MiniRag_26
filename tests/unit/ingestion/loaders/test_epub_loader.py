@@ -36,13 +36,14 @@ def test_loads_chapters_in_spine_order_with_toc_and_book_metadata():
         "Down the Rabbit-Hole",
         "The Pool of Tears",
     ]
-    assert documents[0].metadata == {
+    expected = {
         "source": str(path.resolve()),
         "chapter_index": 0,
         "chapter_title": "Down the Rabbit-Hole",
         "book_title": "Alice's Adventures in Wonderland (Fixture Edition)",
         "language": "en",
     }
+    assert {key: documents[0].metadata[key] for key in expected} == expected
     assert "Alice was beginning" in documents[0].text
     assert "Curiouser and curiouser" in documents[1].text
 
@@ -153,3 +154,52 @@ def test_uses_first_heading_when_toc_has_no_chapter_title(
 
     assert len(documents) == 1
     assert documents[0].metadata["chapter_title"] == "Heading-derived title"
+
+
+def test_reflowable_chapters_paginate_without_losing_extracted_text():
+    from ingestion.loaders.pagination import PageLayout
+
+    path = FIXTURES / "small" / "alice_public_domain.epub"
+    original = EpubLoader().load(path)
+    pages = EpubLoader(page_layout=PageLayout(10, 2, 0, 1, 1)).load(path)
+    assert len(pages) > len(original)
+    assert "".join(p.text for p in pages) == "".join(p.text for p in original)
+    assert [p.metadata["page"] for p in pages] == list(range(len(pages)))
+    assert all(p.metadata["total_pages"] == len(pages) for p in pages)
+
+
+def test_fixed_layout_viewport_is_preserved(tmp_path):
+    from ebooklib import epub as epub_library
+
+    from ingestion.loaders.pagination import PageLayout
+
+    path = tmp_path / "fixed.epub"
+    book = epub_library.EpubBook()
+    book.set_identifier("fixed-test")
+    book.set_title("Fixed book")
+    book.set_language("en")
+    chapter = epub_library.EpubHtml(title="Page", file_name="page.xhtml")
+    chapter.content = '<html><head><meta name="viewport" content="width=600,height=800"/></head><body><p>Native page</p></body></html>'
+    # Ebooklib rebuilds the head on serialization; add viewport through its API.
+    chapter.add_meta(name="viewport", content="width=600,height=800")
+    book.add_item(chapter)
+    book.add_item(epub_library.EpubNcx())
+    book.add_item(epub_library.EpubNav())
+    book.spine = [chapter]
+    epub_library.write_epub(str(path), book)
+    pages = EpubLoader(page_layout=PageLayout(2, 2, 0, 1, 1)).load(path)
+    assert len(pages) == 1
+    assert pages[0].metadata["page_size"] == {
+        "width": 600, "height": 800, "unit": "px", "origin": "native",
+    }
+
+
+def test_epub_page_break_survives_html_extraction():
+    from ingestion.loaders.epub import _extract_html
+    from ingestion.loaders.pagination import PageLayout, text_pages
+
+    text, _ = _extract_html(b'<html><body><p>Before</p><span epub:type="pagebreak"/><p>After</p></body></html>')
+    pages = text_pages(text, PageLayout())
+    assert len(pages) == 2
+    assert "Before" in pages[0].text
+    assert "After" in pages[1].text

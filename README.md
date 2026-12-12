@@ -1,5 +1,10 @@
 # MiniRag_26
 
+Document loaders emit one document per native or logical page with a
+[shared metadata schema](docs/LoaderPages.md), configurable A4 fallback layout,
+and CSV/XLSX row limits. Native dimensions are retained. Reprocess and reindex
+existing projects after upgrading to populate the new metadata.
+
 ## Tech stack
 
 | Layer                    | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -38,7 +43,7 @@ It is now being developed beyond the course: new file formats, advanced chunking
   - PDFs are processed with PyMuPDF, extracting text page by page.
   - DOCX files preserve paragraph/table reading order, heading-based section metadata, and table rows.
   - XLSX workbooks are streamed sheet by sheet, skip hidden sheets by default, preserve sheet/column context, and group rows independently of CSV. Formula cells use cached values; legacy `.xls` and macro-enabled `.xlsm` files are not supported.
-  - EPUB books are read in spine order, with one document per XHTML chapter and metadata for chapter title, book title, and language. Scripts, styles, and navigation are removed; DRM-protected books are rejected.
+  - EPUB books are read in spine order, with one document per native or logical page within each XHTML chapter and metadata for chapter title, book title, and language. Scripts, styles, and navigation are removed; DRM-protected books are rejected.
   - Markdown files preserve headings, lists, tables, and code blocks.
   - Markdown YAML front matter and HTML comments are removed during loading.
   - Optional format dependencies are installed through format-specific extras.
@@ -790,7 +795,7 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 
 - Supported formats are `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, `.docx`, `.xlsx`, and `.epub` when their optional dependencies are installed; uploads must pass both MIME-type and filename-extension checks.
 - XLSX extraction uses `openpyxl` read-only mode, detects the first non-empty row as each sheet header, skips hidden sheets by default, and stores sheet, row-range, and column metadata. Formula cells without cached results are empty; `.xls` and `.xlsm` are unsupported.
-- EPUB extraction follows the package spine order, emits one document per XHTML chapter, preserves Arabic Unicode, and records `chapter_index`, `chapter_title`, `book_title`, and `language`. Script, style, and navigation elements are removed. `EPUB_MAX_CHARS` limits total extracted text; decompressed EPUB package content is also bounded. EPUBs containing `META-INF/encryption.xml` are rejected. Image-only chapters produce empty-text chapter documents; OCR is not performed.
+- EPUB extraction follows the package spine order, emits one document per native or logical page within each XHTML chapter, preserves Arabic Unicode, and records `chapter_index`, `chapter_title`, `book_title`, and `language`. Script, style, and navigation elements are removed. `EPUB_MAX_CHARS` limits total extracted text; decompressed EPUB package content is also bounded. EPUBs containing `META-INF/encryption.xml` are rejected. Image-only chapters produce empty-text chapter documents; OCR is not performed.
 - DOCX extraction preserves body paragraph/table order and heading-based section metadata. Headers, footers, comments, embedded images, and legacy `.doc` files are not processed. Encrypted Word documents are rejected.
 - TXT files are read as UTF-8. Markdown files support automatic encoding detection.
 - PDF extraction is text-based and page-by-page. Scanned or image-only PDFs do not undergo OCR and may produce empty extracted text.

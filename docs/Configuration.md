@@ -114,9 +114,18 @@ parameters.
 
 XLSX workbooks are opened in read-only, data-only mode and streamed worksheet by worksheet. Formula cells expose cached results only; formulas without a cached result (for example, workbooks not recalculated by Excel) are read as empty values. Dates and times are rendered using ISO 8601. Legacy `.xls` and macro-enabled `.xlsm` files are not supported.
 
-EPUB books are traversed in spine reading order, with one loaded document per XHTML chapter, including empty-text chapters. `EPUB_MAX_CHARS` limits the total extracted text across the book; decompressed EPUB package content is separately bounded during reads. Files containing `META-INF/encryption.xml` are rejected.
+EPUB books are traversed in spine reading order, with one loaded document per native or logical page within each XHTML chapter, including empty-text chapters. `EPUB_MAX_CHARS` limits the total extracted text across the book; decompressed EPUB package content is separately bounded during reads. Files containing `META-INF/encryption.xml` are rejected.
 
 Document loading and chunking run in worker threads using `asyncio.to_thread()`.
+
+All loaders emit page documents with a [shared metadata schema](LoaderPages.md).
+Fallback layout settings are `PAGE_WIDTH_MM=210`, `PAGE_HEIGHT_MM=297`,
+`PAGE_MARGIN_MM=20`, `PAGE_CHARACTER_WIDTH_MM=2.125`, and `PAGE_LINE_HEIGHT_MM=5.14`.
+The defaults produce an A4 grid of 80 characters by 50 lines. Values must be finite,
+spacing positive, and dimensions greater than twice the nonnegative margin.
+Native page dimensions take precedence. `CSV_ROWS_PER_PAGE` and `XLSX_ROWS_PER_PAGE`
+optionally override their legacy `*_ROWS_PER_DOC` values and must be positive.
+Reprocess and reindex affected projects after changing these settings.
 An asyncio semaphore limits concurrent processing operations.
 
 The limit applies independently to each application worker. For example,
