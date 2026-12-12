@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -12,7 +13,6 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from controllers.ProcessController import ProcessController  # noqa: E402
 from ingestion.chunkers import DefaultChunker
 from ingestion.loaders import create_default_loader_registry
 
@@ -79,7 +79,14 @@ def normalize_metadata(value: Any, docs_dir: Path) -> Any:
         normalized = {}
 
         for key, item in value.items():
-            if key == "source" and isinstance(item, str):
+            if key in {"content_spans", "rows"}:
+                serialized = json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                normalized[key] = {"count": len(item), "sha256": hashlib.sha256(serialized.encode("utf-8")).hexdigest()}
+                continue
+            if key in {"created_at", "modified_at"}:
+                normalized[key] = "<filesystem timestamp>" if item else None
+                continue
+            if key in {"source", "file_path"} and isinstance(item, str):
                 try:
                     normalized_path = Path(item).resolve().relative_to(
                         docs_dir.resolve()
@@ -119,17 +126,13 @@ def build_golden(
 
     try:
         documents = load_fixture(source_path)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - characterize malformed fixtures too
         # Keep the exception type, not its message: messages can contain
         # machine-specific paths or vary between dependency versions.
         golden["load_error"] = {
             "type": type(exc).__name__,
         }
         return golden
-
-    # ProcessController's splitter does not depend on initialized controller
-    # state. Avoid __init__, which creates project/settings side effects.
-    processor = object.__new__(ProcessController)
 
     chunks = DefaultChunker().chunk(
         documents=documents,
@@ -162,7 +165,7 @@ def write_golden(
 
     temporary_path = output_path.with_suffix(".json.tmp")
     temporary_path.write_text(
-        json.dumps(golden, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        json.dumps(golden, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n",
         encoding="utf-8",
     )
     temporary_path.replace(output_path)

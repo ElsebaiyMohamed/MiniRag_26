@@ -65,13 +65,14 @@ def test_loads_each_sheet_with_header_and_row_metadata(workbook_path):
     ]
 
     sales_first, sales_second = documents[:2]
-    assert sales_first.metadata == {
+    expected = {
         "source": str(workbook_path.resolve()),
         "sheet": "Sales",
         "row_start": 3,
         "row_end": 3,
         "columns": ["Region", "Revenue", "Report date"],
     }
+    assert {key: sales_first.metadata[key] for key in expected} == expected
     assert "Sheet: Sales" in sales_first.text
     assert "Columns: Region, Revenue, Report date" in sales_first.text
     assert "Region: North" in sales_first.text
@@ -240,3 +241,31 @@ def test_groups_rows_into_documents_at_configured_batch_size(tmp_path: Path):
     assert "ID: 3" in documents[1].text
     assert "ID: 4" in documents[1].text
     assert "ID: 5" in documents[2].text
+
+
+def test_preserves_print_size_breaks_and_exact_row_spans(tmp_path):
+    from openpyxl.worksheet.pagebreak import Break
+
+    from ingestion.loaders.pagination import PageLayout
+
+    path = tmp_path / "printed.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.page_setup.paperSize = sheet.PAPERSIZE_LETTER
+    sheet.page_setup.orientation = "landscape"
+    sheet.append(["Name"])
+    sheet.append(["First"])
+    sheet.append(["Second"])
+    sheet.append(["Third"])
+    sheet.row_breaks.append(Break(id=2))
+    workbook.save(path)
+    workbook.close()
+    pages = XlsxLoader(rows_per_page=20, page_layout=PageLayout(100, 120, 0)).load(path)
+    assert [p.metadata["row_start"] for p in pages] == [2, 3]
+    assert pages[0].metadata["page_size"] == {
+        "width": 279.4, "height": 215.9, "unit": "mm", "origin": "native",
+    }
+    span = pages[1].metadata["content_spans"][1]
+    assert span["row"] == 3
+    assert pages[1].text[span["start"]:span["end"]] == "\n\nName: Second"
+    assert pages[0].metadata["total_rows"] == 3

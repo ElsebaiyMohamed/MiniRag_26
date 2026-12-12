@@ -107,12 +107,13 @@ def test_rows_are_grouped_with_metadata(tmp_path: Path) -> None:
 
     assert len(documents) == 3
 
-    assert documents[0].metadata == {
+    expected = {
         "source": str(path),
         "row_start": 1,
         "row_end": 2,
         "columns": ["product", "price"],
     }
+    assert {key: documents[0].metadata[key] for key in expected} == expected
     assert documents[1].metadata["row_start"] == 3
     assert documents[1].metadata["row_end"] == 4
     assert documents[2].metadata["row_start"] == 5

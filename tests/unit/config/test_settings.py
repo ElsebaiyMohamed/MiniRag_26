@@ -44,6 +44,10 @@ def test_settings_load_required_values_and_preserve_declared_defaults(settings_v
     assert settings.POSTGRES_PORT == 5432
     assert settings.FILE_ALLOWED_EXTENTIONS == ["text/plain", "text/markdown"]
     assert settings.CSV_ROWS_PER_DOC == 20
+    assert settings.CSV_ROWS_PER_PAGE is None
+    assert settings.XLSX_ROWS_PER_PAGE is None
+    assert settings.PAGE_WIDTH_MM == 210
+    assert settings.PAGE_HEIGHT_MM == 297
     assert settings.CSV_MAX_ROWS == 100_000
     assert settings.XLSX_ROWS_PER_DOC == 20
     assert settings.XLSX_MAX_CELLS == 1_000_000
@@ -81,6 +85,11 @@ def test_settings_reject_missing_required_fields(settings_values):
     ("field", "invalid_value"),
     [
         ("CSV_ROWS_PER_DOC", 0),
+        ("CSV_ROWS_PER_PAGE", 0),
+        ("XLSX_ROWS_PER_PAGE", 0),
+        ("PAGE_WIDTH_MM", 0),
+        ("PAGE_CHARACTER_WIDTH_MM", 0),
+        ("PAGE_LINE_HEIGHT_MM", 0),
         ("CSV_MAX_ROWS", 0),
         ("XLSX_ROWS_PER_DOC", 0),
         ("XLSX_MAX_CELLS", 0),
@@ -103,6 +112,15 @@ def test_database_settings_loads_only_database_fields(settings_values):
     assert database_settings.POSTGRES_PORT == 5432
     assert database_settings.POSTGRES_MAIN_DATABASE == "test-db"
     assert not hasattr(database_settings, "APP_NAME")
+
+
+@pytest.mark.parametrize("overrides", [
+    {"PAGE_MARGIN_MM": 105}, {"PAGE_WIDTH_MM": float("nan")},
+    {"PAGE_HEIGHT_MM": float("inf")}, {"PAGE_MARGIN_MM": -1},
+])
+def test_page_layout_rejects_invalid_dimensions(settings_values, overrides):
+    with pytest.raises(ValidationError):
+        make_settings(settings_values, **overrides)
 
 
 def test_settings_load_from_env_file_and_environment_overrides_it(

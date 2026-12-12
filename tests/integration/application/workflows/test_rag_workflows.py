@@ -570,7 +570,7 @@ async def test_docx_upload_and_processing_end_to_end(tmp_path):
         "Access review | Security team" in chunk.text
         for chunk in chunks.chunks
     )
-    assert {chunk.metadata["section"] for chunk in chunks.chunks} == {
+    assert {section for chunk in chunks.chunks for section in chunk.metadata["sections"]} == {
         "Operations",
         "Operations > Controls",
         "Recovery",
