@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix slim-installation registry tests to validate missing EPUB dependencies independently of import order; cover disabled EPUB lookup with individual and combined missing dependencies.
+
 ### Added
 
 - Add a shared page-level loader metadata schema for TXT, Markdown, PDF, DOCX, CSV, XLSX and EPUB, with file totals, native page dimensions, section/row offsets, and independent metadata on every page.
