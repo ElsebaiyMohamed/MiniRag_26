@@ -23,3 +23,6 @@ uv run python -m eval.run --dataset eval/datasets/seed --config src/.env.app --r
 Add one JSON object per line to `queries.jsonl`. Each record needs a unique ID, `en` or `ar`, a native-language question, and at least one gold item with a corpus filename and exact supporting text. Put the supporting document in `corpus/`. Keep at least 50 independently authored questions for each language.
 
 The manual GitHub Actions workflow uses `EVAL_COHERE_API_KEY` as a repository secret. Optional repository variables `EVAL_EMBEDDING_MODEL_ID` and `EVAL_EMBEDDING_MODEL_SIZE` select another compatible model and dimension.
+
+The exact-character chunker comparison for #151 is recorded in
+[issue151-character-chunker.md](issue151-character-chunker.md), with EN/AR metrics and provider-failure limitations.

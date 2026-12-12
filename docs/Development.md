@@ -257,7 +257,7 @@ text and metadata.
 3. Add tests for chunk boundaries, ordering, metadata, and overlap behavior.
 4. Document the strategy name and behavior in the API reference.
 
-The built-in factory currently registers only the newline-based `default` strategy. It preserves single-character and non-Latin text, splits oversized lines without dropping content, and applies approximate overlap at whitespace boundaries. Overlap does not cross source files or document sections; metadata such as PDF page ranges and CSV row ranges is aggregated for each chunk. The process endpoint requires `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
+The built-in factory registers the character-only `default` strategy. It slices loaded text verbatim with hard character limits and exact overlap across pages, sections, sheets, and chapters of one file. It never crosses source files. Exact page/content ranges preserve attribution; see [Chunking](Chunking.md). The process endpoint requires `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
 
 ## Testing
 

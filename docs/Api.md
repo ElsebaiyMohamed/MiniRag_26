@@ -294,19 +294,22 @@ The loader follows the EPUB spine rather than manifest order and emits one docum
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `chunker` | string | `"default"` | Name of the chunking strategy. The default factory currently registers `default` |
-| `chunk_size` | integer | `1000` | Maximum character count per default chunk, including repeated XLSX context and overlap |
-| `overlap_size` | integer | `20` | Approximate number of characters repeated from the previous chunk. The overlap starts at a whitespace boundary so it does not begin mid-word. Must satisfy `0 <= overlap_size < chunk_size` |
+| `chunk_size` | integer | `1000` | Maximum Unicode-character count per default chunk, including overlap |
+| `overlap_size` | integer | `20` | Exact number of characters repeated from the previous chunk of the same file. Must satisfy `0 <= overlap_size < chunk_size` |
 | `do_reset` | integer | `0` | `1` deletes the project's existing chunks and reprocesses all files |
 
-The `default` strategy splits documents on newline boundaries, trims each line, drops blank lines, and
-preserves one-character lines. Oversized lines are split at whitespace when possible and at the exact
-character limit otherwise, without dropping content. Chunks also respect `EMBED_MAX_TOKENS`, an
-approximate UTF-8-bytes-divided-by-four estimate; provider tokenization may differ. PDF chunks include
-`page_start` and `page_end`; the existing `page` field is deprecated and remains as a backward-compatible
-alias for `page_start` for one release. Clients should migrate to the page range fields. When a chunk is
-flushed, the next chunk repeats up to `overlap_size` characters from its end, starting at a whitespace
-boundary. The strategy interface allows additional chunkers to be registered; only `default` is registered
-by the built-in factory today.
+The `default` strategy takes exact character slices of concatenated loaded pages from one file.
+It preserves whitespace, adds no separators, repeats no context headers, and uses no word,
+sentence, newline, or token boundaries. Overlap is exactly `overlap_size` characters; it can
+cross pages, sections, sheets, and chapters, but never files. `EMBED_MAX_TOKENS` is a deprecated
+compatibility setting and does not constrain default chunks.
+
+Chunks include `page_start`, `page_end`, and exact `page_ranges` with contributing page-local,
+file-local, and chunk-local offsets. Section/row content spans are clipped to each chunk,
+including overlap. Conflicting sheet/chapter/page-size values are null at the top level and
+remain available per page range. The existing `page` field is deprecated and remains a
+backward-compatible alias for `page_start` for one release. See [Chunking](Chunking.md) for the
+metadata schema. Only `default` is registered by the built-in factory today.
 
 Changing the chunk size or overlap only affects newly processed content. To replace existing chunks and
 their embeddings, process with `do_reset: 1`, then reindex with `do_reset: 1`.
