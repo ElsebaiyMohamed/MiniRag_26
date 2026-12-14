@@ -293,7 +293,7 @@ The loader follows the EPUB spine rather than manifest order and emits one docum
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `chunker` | string | `"default"` | Name of the chunking strategy. The default factory currently registers `default` |
+| `chunker` | string or null | `null` | Omitted/null uses configured `CHUNKER` (initially `default`). Explicit `default` or `recursive` overrides it; unknown names retain the default-strategy fallback |
 | `chunk_size` | integer | `1000` | Maximum Unicode-character count per default chunk, including overlap |
 | `overlap_size` | integer | `20` | Exact number of characters repeated from the previous chunk of the same file. Must satisfy `0 <= overlap_size < chunk_size` |
 | `do_reset` | integer | `0` | `1` deletes the project's existing chunks and reprocesses all files |
@@ -309,7 +309,10 @@ file-local, and chunk-local offsets. Section/row content spans are clipped to ea
 including overlap. Conflicting sheet/chapter/page-size values are null at the top level and
 remain available per page range. The existing `page` field is deprecated and remains a
 backward-compatible alias for `page_start` for one release. See [Chunking](Chunking.md) for the
-metadata schema. Only `default` is registered by the built-in factory today.
+metadata schema. The factory also registers `recursive`, a structure-aware EN/AR
+strategy with the same hard character limit, exact overlap and metadata contract;
+see [Recursive chunking](RecursiveChunking.md). `AR_NORMALIZE` applies equally to
+document and query embeddings and never alters returned original text.
 
 Changing the chunk size or overlap only affects newly processed content. To replace existing chunks and
 their embeddings, process with `do_reset: 1`, then reindex with `do_reset: 1`.

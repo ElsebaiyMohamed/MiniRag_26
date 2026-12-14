@@ -52,6 +52,7 @@ It is now being developed beyond the course: new file formats, advanced chunking
 - **Chunking:** a strategy-based interface with a registered `default` character chunker and configurable chunk size.
   - Defaults to 1000 Unicode characters with hard cuts and exact overlap. Preserves loaded text verbatim across pages; see [Chunking](docs/Chunking.md).
   - Chunks expose exact `page_ranges` and clipped section/row metadata; `page` remains the deprecated start-page alias.
+  - Optional [recursive EN/AR chunking](docs/RecursiveChunking.md) respects structure and punctuation. The defaults remain `CHUNKER=default` and `AR_NORMALIZE=off`.
 - **Project indexing:** paginated chunk retrieval, batched embedding generation, and pgvector insertion through an application-level use case.
   - Tracks indexing status per asset.
   - Handles asset-level failures independently, removing partial vectors when indexing fails.

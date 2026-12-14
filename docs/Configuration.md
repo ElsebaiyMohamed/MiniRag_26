@@ -106,11 +106,16 @@ If you run behind the bundled Nginx, its own upload limit also applies. See [Dep
 | `XLSX_SKIP_HIDDEN_SHEETS`    | no       | `true`   | Skip hidden and very-hidden worksheets. Set to `false` to include them.                                              |
 | `EPUB_MAX_CHARS`             | no       | `5000000` | Maximum total extracted EPUB chapter text characters. The loader also bounds decompressed EPUB package bytes while reading. Must be greater than zero. |
 | `EMBED_MAX_TOKENS`           | no       | `8192`    | Deprecated compatibility setting; ignored by the character-only default chunker. Existing values must remain greater than zero. |
+| `CHUNKER` | no | `default` | Strategy for process requests with omitted/null `chunker`: `default` or `recursive`. Explicit request values override it. |
+| `AR_NORMALIZE` | no | `off` | Symmetric document/query embedding normalization: `off`, `basic`, or lossy `aggressive`. Original stored text is unchanged. Reindex before querying with a changed policy. |
 
 The process API's `chunk_size` defaults to 1000 Unicode characters with hard cuts and exact overlap.
 Loaded text is preserved verbatim across pages of one file. Exact `page_ranges` and clipped content
 spans retain attribution; see [Chunking](Chunking.md). Reprocess and reindex existing content after
 changing chunking parameters.
+
+See [Recursive chunking](RecursiveChunking.md) for separator priority, normalization
+rules and rollout requirements. Reprocess and reindex when changing `CHUNKER`.
 
 XLSX workbooks are opened in read-only, data-only mode and streamed worksheet by worksheet. Formula cells expose cached results only; formulas without a cached result (for example, workbooks not recalculated by Excel) are read as empty values. Dates and times are rendered using ISO 8601. Legacy `.xls` and macro-enabled `.xlsm` files are not supported.
 

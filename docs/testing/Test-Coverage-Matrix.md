@@ -135,6 +135,12 @@
 
 ### `ChunkerFactory`
 
+Recursive regression coverage is in `test_recursive_chunker.py`: separator priority,
+EN/AR sentence ends, abbreviations/decimals, no-text-loss reconstruction, hard bounds,
+exact overlap, page ranges and configured versus explicit strategy selection.
+`test_normalization.py` covers off/basic/aggressive mappings and idempotence;
+embedding-adapter tests verify document/query symmetry without source mutation.
+
 | Scenario | Unit test | Expected contract |
 |---|---|---|
 | Registered name | `test_registered_chunker_is_returned_by_name` | Return the exact registered implementation |

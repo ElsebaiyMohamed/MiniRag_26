@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add an opt-in EN/AR `recursive` chunker with structural boundary priority, hard size limits, exact overlap and shared metadata ranges (#80). `CHUNKER` selects the strategy. `AR_NORMALIZE=off|basic|aggressive` applies to document and query embeddings while preserving original text. Reprocess and reindex after changing either setting. Defaults remain `default`/`off` based on the [initial results](RecursiveChunking.md#evaluation-and-rollout).
 - Add a shared page-level loader metadata schema for TXT, Markdown, PDF, DOCX, CSV, XLSX and EPUB, with file totals, native page dimensions, section/row offsets, and independent metadata on every page.
 - Add configurable A4 fallback pagination through `PAGE_*` settings and optional `CSV_ROWS_PER_PAGE` / `XLSX_ROWS_PER_PAGE` overrides. Retain spreadsheet print settings and explicit row breaks.
 
