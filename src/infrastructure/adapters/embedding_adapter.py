@@ -5,13 +5,16 @@ from application.ports import (
     QueryEmbedder,
     QueryEmbeddingResult,
 )
+from ingestion.normalization import normalize_ar
 from models.enums import DocumentTypeEnum
 
 
 class LLMEmbedder(Embedder):
     """Adapter between the application Embedder port and the LLM provider."""
 
-    def __init__(self, embedding_client):
+    def __init__(self, embedding_client, normalization: str = "off"):
+        normalize_ar("", normalization)
+        self.normalization = normalization
         self.embedding_client = embedding_client
         self.embedding_size = embedding_client.embedding_size
 
@@ -20,7 +23,7 @@ class LLMEmbedder(Embedder):
         texts: list[str],
     ) -> EmbeddingResult:
         result = await self.embedding_client.embed_text(
-            prompts=texts,
+            prompts=[normalize_ar(text, self.normalization) for text in texts],
             document_type=DocumentTypeEnum.DOCUMENT.value,
         )
 
@@ -46,12 +49,14 @@ class LLMEmbedder(Embedder):
 class LLMQueryEmbedder(QueryEmbedder):
     """Adapts the LLM embedding client to the application query-embedding port."""
 
-    def __init__(self, embedding_client):
+    def __init__(self, embedding_client, normalization: str = "off"):
+        normalize_ar("", normalization)
+        self.normalization = normalization
         self.embedding_client = embedding_client
 
     async def embed_query(self, text: str) -> QueryEmbeddingResult:
         result = await self.embedding_client.embed_text(
-            prompts=text,
+            prompts=normalize_ar(text, self.normalization),
             document_type=DocumentTypeEnum.QUERY.value,
         )
 
