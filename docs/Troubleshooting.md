@@ -199,6 +199,12 @@ MIME type is not included in `FILE_ALLOWED_EXTENTIONS`.
 
 **Fix:** pass an explicit `chunk_size` and tune it by checking search results. Keep `0 <= overlap_size < chunk_size`; otherwise the process endpoint returns HTTP `400` with `INVALID_CHUNK_PARAMS`. After changing chunking settings, process the project with `do_reset: 1` and reindex it with `do_reset: 1`.
 
+With `recursive`, a higher-priority paragraph boundary may produce a shorter chunk
+than a hard character window. This is expected. Omit `chunker` to use `CHUNKER`, or
+send an explicit strategy to override it. If retrieval changes after toggling
+`AR_NORMALIZE`, rebuild the index so document and query policies match. See
+[Recursive chunking](RecursiveChunking.md).
+
 ### CSV processing fails
 
 **Cause:** The CSV file is malformed, cannot be decoded, or exceeds `CSV_MAX_ROWS`.

@@ -152,7 +152,7 @@ async def build_container(settings: Settings | None = None) -> Container:
             epub_max_chars=settings.EPUB_MAX_CHARS,
         )
 
-        chunker_factory = create_default_chunker_factory()
+        chunker_factory = create_default_chunker_factory(default_name=settings.CHUNKER)
         processing_semaphore = asyncio.Semaphore(
             settings.PROCESSING_MAX_CONCURRENCY
         )
@@ -190,8 +190,8 @@ async def build_container(settings: Settings | None = None) -> Container:
             db_session_factory
         )
         vector_store = PgVectorStoreAdapter(vectordb_client)
-        embedder = LLMEmbedder(embedding_client)
-        query_embedder = LLMQueryEmbedder(embedding_client)
+        embedder = LLMEmbedder(embedding_client, normalization=settings.AR_NORMALIZE)
+        query_embedder = LLMQueryEmbedder(embedding_client, normalization=settings.AR_NORMALIZE)
         search_project = SearchProject(
             project_repository=project_repository,
             query_embedder=query_embedder,

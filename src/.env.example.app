@@ -20,6 +20,10 @@ XLSX_SKIP_HIDDEN_SHEETS=true
 EPUB_MAX_CHARS=5000000
 # Deprecated compatibility setting; ignored by the default character chunker.
 EMBED_MAX_TOKENS=8192
+# Default strategy when the process request omits chunker; explicit requests override it.
+CHUNKER=default
+# Embedding/query normalization only: off, basic, aggressive. Reindex after changes.
+AR_NORMALIZE=off
 FILE_DEAFAULT_CHUNK_SIZE=256000
 PROCESSING_MAX_CONCURRENCY=2
 

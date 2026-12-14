@@ -1,10 +1,12 @@
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
 from application.ports import EmbeddingResult
-from infrastructure.adapters.embedding_adapter import LLMEmbedder
+from infrastructure.adapters.embedding_adapter import LLMEmbedder, LLMQueryEmbedder
 from models.enums import DocumentTypeEnum
+from models.schemas import LLMResult
 
 
 @pytest.mark.asyncio
@@ -49,3 +51,18 @@ async def test_embedder_uses_input_tokens_when_total_is_not_provided():
     result = await LLMEmbedder(FakeEmbeddingClient()).embed(["document"])
 
     assert result.total_tokens == 17
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode,expected", [("off", "إِنَّ آلـةً"), ("basic", "ان الة"), ("aggressive", "ان اله")])
+async def test_document_query_normalization_symmetry_without_mutation(mode, expected):
+    client = SimpleNamespace(embedding_size=2, embed_text=AsyncMock(return_value=LLMResult(
+        content=[[1.0, 0.0]], provider="fake", model="test", operation="embed_text", latency_ms=1, success=True,
+    )))
+    originals = ["إِنَّ آلـةً"]
+    await LLMEmbedder(client, normalization=mode).embed(originals)
+    assert client.embed_text.call_args.kwargs == {"prompts": [expected], "document_type": "document"}
+    client.embed_text.return_value.content = [1.0, 0.0]
+    await LLMQueryEmbedder(client, normalization=mode).embed_query(originals[0])
+    assert client.embed_text.call_args.kwargs == {"prompts": expected, "document_type": "query"}
+    assert originals == ["إِنَّ آلـةً"]

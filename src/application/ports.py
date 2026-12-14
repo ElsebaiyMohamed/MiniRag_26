@@ -141,7 +141,7 @@ class ChunkerInfo(Protocol):
 class ChunkerResolver(Protocol):
     """Resolves a configured chunker."""
 
-    def get_chunker(self, name: str) -> ChunkerInfo:
+    def get_chunker(self, name: str | None) -> ChunkerInfo:
         ...
 
 

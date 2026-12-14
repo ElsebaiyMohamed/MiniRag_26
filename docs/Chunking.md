@@ -1,5 +1,8 @@
 # Default character chunker
 
+The factory also provides an opt-in [recursive EN/AR strategy](RecursiveChunking.md)
+that shares the metadata contract below. This page describes exact default windows.
+
 The `default` strategy slices loaded text exactly as supplied. It preserves spaces,
 blank lines, tabs, carriage returns, form feeds, and Unicode without adding separators
 between pages. Loader extraction and cleanup happen before chunking; see

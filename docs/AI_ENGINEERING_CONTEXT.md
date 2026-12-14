@@ -39,6 +39,11 @@ layout, file/page totals and half-open section/row spans. DOCX heading changes c
 share a page; EPUB chapters may span logical pages. Page layout is configured in
 Settings and wired by the composition root. The default chunker slices exact character windows across pages of one file, with
 exact overlap and clipped `page_ranges`/`content_spans`; see `docs/Chunking.md`.
+An opt-in `recursive` strategy selects EN/AR structural boundaries using the same
+range attribution. `CHUNKER` selects the strategy for omitted/null process inputs;
+explicit requests override it. `AR_NORMALIZE` runs symmetrically in document/query
+embedding adapters, preserving stored text. Defaults remain `default`/`off`.
+See `docs/RecursiveChunking.md` for the boundary rules and measured tradeoffs.
 
 The application uses a ports-and-adapters architecture. The FastAPI layer is now thin and dependency-injected. `main.py` starts the application through its lifespan and stores the composed `Container` in `app.state.container`. `bootstrap/container.py` owns construction and cleanup. Routers receive use cases through `api/deps.py`, return mapped results through `api/responses.py`, and do not access `request.app`. `api/handlers.py` centrally maps domain exceptions. Do not reintroduce route-level infrastructure construction or app-attribute lookups.
 

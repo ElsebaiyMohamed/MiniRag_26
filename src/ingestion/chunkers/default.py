@@ -34,7 +34,6 @@ class DefaultChunker:
             raise ValueError("chunk_overlap must satisfy 0 <= overlap < chunk_size")
 
         chunks = []
-        step = chunk_size - chunk_overlap
         for _, group in groupby(documents, key=_source_identity):
             pages = []
             parts = []
@@ -47,8 +46,7 @@ class DefaultChunker:
                     offset += len(text)
             text = "".join(parts)
             first_page = 0
-            for start in range(0, len(text), step):
-                end = min(start + chunk_size, len(text))
+            for start, end in self._windows(text, chunk_size, chunk_overlap):
                 while pages[first_page][1] <= start:
                     first_page += 1
                 last_page = first_page
@@ -64,10 +62,15 @@ class DefaultChunker:
                         ),
                     )
                 )
-                # Do not emit an extra chunk containing only overlap.
-                if end == len(text):
-                    break
         return chunks
+
+    def _windows(self, text: str, size: int, overlap: int):
+        for start in range(0, len(text), size - overlap):
+            end = min(start + size, len(text))
+            yield start, end
+            # Do not emit an extra chunk containing only overlap.
+            if end == len(text):
+                break
 
 
 def _source_identity(document: LoadedDocument):

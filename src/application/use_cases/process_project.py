@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class ProcessProjectCommand:
     project_id: int
-    chunker: str = "default"
+    chunker: str | None = None
     chunk_size: int = 1000
     overlap_size: int = 20
     do_reset: bool = False

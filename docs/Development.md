@@ -259,6 +259,11 @@ text and metadata.
 
 The built-in factory registers the character-only `default` strategy. It slices loaded text verbatim with hard character limits and exact overlap across pages, sections, sheets, and chapters of one file. It never crosses source files. Exact page/content ranges preserve attribution; see [Chunking](Chunking.md). The process endpoint requires `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
 
+The factory additionally registers `recursive` for structure-aware EN/AR cuts.
+Shared range handling lives in the base character implementation; recursive
+chunking only selects window boundaries. Embedding adapters apply the same opt-in
+Arabic normalization to document and query text. See [Recursive chunking](RecursiveChunking.md).
+
 ## Testing
 
 Run the full suite, including pgvector integration tests, with:
