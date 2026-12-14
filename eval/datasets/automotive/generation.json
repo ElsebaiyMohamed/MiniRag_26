@@ -1,0 +1,20 @@
+{
+  "en-thermostat-01": [
+    "thermostat stuck open", "stuck open thermostat", "stuck open",
+    "a thermostat stuck open", "a stuck open thermostat", "thermostat stuck in the open position"
+  ],
+  "en-lean-02": [
+    "vacuum leak", "a vacuum leak", "intake vacuum leak",
+    "intake air leak", "an intake air leak", "unmetered air leak"
+  ],
+  "ar-thermostat-01": [
+    "الثرموستات العالق مفتوحا", "ثرموستات عالق مفتوحا", "الثرموستات عالق مفتوحا",
+    "الثرموستات عالق في وضع الفتح", "ثرموستات عالق في وضع الفتح",
+    "عالق مفتوحا", "عالق في وضع الفتح", "الثرموستات عالق على وضع الفتح"
+  ],
+  "ar-lean-02": [
+    "تسريب الفاكيوم", "تسريب فاكيوم", "تسرب الفاكيوم", "تسريب في الفاكيوم",
+    "تسريب هواء السحب", "تسرب هواء السحب", "تسريب هواء في مجمع السحب",
+    "تسرب هواء في مجمع السحب", "تسرب هواء غير محسوب"
+  ]
+}

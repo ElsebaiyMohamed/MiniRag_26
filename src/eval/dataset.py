@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -121,3 +122,31 @@ def load_dataset(path: str | Path) -> list[RetrievalQuery]:
         )
 
     return queries
+
+
+def validate_corpus(dataset: str | Path, queries: list[RetrievalQuery]) -> str:
+    """Validate exact evidence and hash the query/corpus bytes for comparisons."""
+    root = Path(dataset).resolve()
+    corpus = root / "corpus"
+    files = sorted(path for path in corpus.iterdir() if path.is_file())
+    if not files:
+        raise DatasetValidationError("Corpus is empty")
+    digest = hashlib.sha256()
+    for path in [root / "queries.jsonl", *files]:
+        digest.update(str(path.relative_to(root)).replace("\\", "/").encode())
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    contents = {}
+    for query in queries:
+        for gold in query.gold:
+            path = (corpus / gold.source).resolve()
+            if path.parent != corpus or not path.is_file():
+                raise DatasetValidationError(f"Invalid corpus source: {gold.source}")
+            if path not in contents:
+                contents[path] = path.read_text(encoding="utf-8")
+            if gold.text not in contents[path]:
+                raise DatasetValidationError(
+                    f"Evidence not found: {query.id} / {gold.source}"
+                )
+    return digest.hexdigest()
