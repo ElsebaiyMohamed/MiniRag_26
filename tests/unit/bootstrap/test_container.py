@@ -81,6 +81,8 @@ def make_settings():
         XLSX_SKIP_HIDDEN_SHEETS=True,
         EPUB_MAX_CHARS=5_000_000,
         EMBED_MAX_TOKENS=8192,
+        CHUNKER="default",
+        AR_NORMALIZE="off",
     )
 
 
@@ -159,7 +161,7 @@ def patch_infrastructure(monkeypatch, engine, session_factory):
     monkeypatch.setattr(
         container_module,
         "LLMEmbedder",
-        lambda client: SimpleNamespace(embedding_size=client.embedding_size),
+        lambda client, **kwargs: SimpleNamespace(embedding_size=client.embedding_size),
     )
 
 
@@ -201,6 +203,29 @@ async def test_build_container_wires_use_cases_and_connects_resources(
     generation_client.close.assert_awaited_once_with()
     embedding_client.close.assert_awaited_once_with()
     engine.dispose.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_container_wires_configured_chunker_and_symmetric_normalization(monkeypatch):
+    from infrastructure.adapters.embedding_adapter import LLMEmbedder, LLMQueryEmbedder
+    from ingestion.chunkers import RecursiveChunker, create_default_chunker_factory
+
+    settings = make_settings()
+    settings.CHUNKER = "recursive"
+    settings.AR_NORMALIZE = "basic"
+    vector_client = FakeVectorDBClient()
+    patch_infrastructure(monkeypatch, SimpleNamespace(dispose=AsyncMock()), object())
+    install_provider_fakes(monkeypatch, settings, vector_client)
+    monkeypatch.setattr(container_module, "create_default_chunker_factory", create_default_chunker_factory)
+    monkeypatch.setattr(container_module, "LLMEmbedder", LLMEmbedder)
+    monkeypatch.setattr(container_module, "LLMQueryEmbedder", LLMQueryEmbedder)
+    container = await container_module.build_container(settings)
+    try:
+        assert type(container.chunker_factory.get_chunker(None)) is RecursiveChunker
+        assert container.index_project.embedder.normalization == "basic"
+        assert container.search_project.query_embedder.normalization == "basic"
+    finally:
+        await container.close()
 
 
 @pytest.mark.asyncio

@@ -54,6 +54,8 @@ def test_settings_load_required_values_and_preserve_declared_defaults(settings_v
     assert settings.XLSX_SKIP_HIDDEN_SHEETS is True
     assert settings.EPUB_MAX_CHARS == 5_000_000
     assert settings.EMBED_MAX_TOKENS == 8192
+    assert settings.CHUNKER == "default"
+    assert settings.AR_NORMALIZE == "off"
     assert settings.PROCESSING_MAX_CONCURRENCY == 2
     assert settings.AUTH_ENABLED is False
     assert settings.API_KEYS == ""
@@ -79,6 +81,12 @@ def test_settings_reject_missing_required_fields(settings_values):
 
     with pytest.raises(ValidationError, match="APP_NAME"):
         make_settings(settings_values)
+
+
+@pytest.mark.parametrize("field,value", [("CHUNKER", "unknown"), ("AR_NORMALIZE", "yes")])
+def test_retrieval_settings_reject_unknown_values(settings_values, field, value):
+    with pytest.raises(ValidationError):
+        make_settings(settings_values, **{field: value})
 
 
 @pytest.mark.parametrize(

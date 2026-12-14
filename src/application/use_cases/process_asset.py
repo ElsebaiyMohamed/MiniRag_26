@@ -20,7 +20,7 @@ class ProcessAssetCommand:
     project_id: int
     asset_id: int
     asset_name: str
-    chunker: str = "default"
+    chunker: str | None = None
     chunk_size: int = 1000
     overlap_size: int = 20
 
@@ -91,7 +91,7 @@ class ProcessAsset:
     def _load_and_chunk(
         self,
         file_path: Path,
-        chunker_name: str,
+        chunker_name: str | None,
         chunk_size: int,
         overlap_size: int,
     ) -> list[ChunkInfo] | None:

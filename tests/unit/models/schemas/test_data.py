@@ -9,7 +9,7 @@ from models.schemas import ProcessRequest, RetrievedDocument
 @pytest.mark.parametrize(
     ("field", "expected"),
     [
-        ("chunker", "default"),
+        ("chunker", None),
         ("chunk_size", 1000),
         ("overlap_size", 20),
         ("do_reset", 0),

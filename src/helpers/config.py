@@ -3,6 +3,7 @@ import logging
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -47,6 +48,8 @@ class Settings(DatabaseSettings):
     EPUB_MAX_CHARS: int = Field(default=5_000_000, ge=1)
     # Deprecated compatibility setting; default chunking is character-only.
     EMBED_MAX_TOKENS: int = Field(default=8192, ge=1)
+    CHUNKER: Literal["default", "recursive"] = "default"
+    AR_NORMALIZE: Literal["off", "basic", "aggressive"] = "off"
 
     FILE_DEAFAULT_CHUNK_SIZE: int
     PROCESSING_MAX_CONCURRENCY: int = Field(default=2, ge=1)
