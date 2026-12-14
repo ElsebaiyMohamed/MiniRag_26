@@ -1,5 +1,17 @@
 # Troubleshooting
 
+## Local Qwen3 returns empty answers
+
+Qwen3 spends output tokens on thinking before producing final answer content. The old 200-token setting exhausted its budget and returned empty content. Increasing the budget alone did not fix an oversized RAG prompt: repeated page metadata produced 31,413 characters against a local 4,096-token context. The prompt builder now sends nonempty source/page/section/chapter/table attribution and leaves detailed page snapshots and character spans in stored/retrieved metadata. All three compact-prompt English samples completed at 2048 tokens, but Arabic still exhausted that budget. The local examples now use `DEAFAULT_MAX_OUTPUT_TOKENS=4096`, `GENERATION_DEFAULT_TEMPERATURE=0.6` and `LLM_REQUEST_TIMEOUT_SEC=1200`; verification is in the benchmark reports. Larger retrieval limits may still require a larger model context. The OpenAI-compatible provider rejects empty/whitespace final content as a failure. Never use reasoning text as a substitute for the answer. An attempted thinking toggle did not work with the installed model; its original template was restored.
+
+The final local preflight completed all five samples (3 EN, 2 AR) with nonempty answers in the requested language, zero failures and no output-budget exhaustion. All generation calls ended with `done_reason=stop`; the longest used 2561 tokens. See the [measured preflight](../eval/benchmarks/8261c3720915353a.md). This verifies operation on those samples, not diagnostic answer quality or reliability across the full grid.
+
+The campaign measures native Ollama `load_duration` per call and excludes it from model and enclosing pipeline timings. This also handles embedding/generation model swaps. See [evaluation reporting](../eval/README.md).
+
+## Windows evaluation worker exits after saving a report
+
+On Windows, a worker can exit with code `3221225477` (`0xC0000005`) after writing its report. The campaign logs this exit and checks the saved report against the expected dataset, project and questions before publishing it. A missing report or failed validation stops the run. Inspect the worker log and the current setup in `state.json` before resuming. The [campaign guide](../eval/README.md#start-or-resume) lists the resume command.
+
 ## Loader pages differ from Word or print preview
 
 Logical pages use a deterministic character grid, not font-dependent rendering.

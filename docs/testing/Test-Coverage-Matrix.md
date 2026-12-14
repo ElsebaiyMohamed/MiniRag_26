@@ -1,5 +1,22 @@
 # Source-to-Test Coverage Matrix
 
+Building on #78, `tests/unit/evaluation/test_history.py` covers
+immutable publication, model/dataset comparison boundaries and distinct EN/AR timing;
+`test_generation.py` covers localized real-use-case wiring, embedding compatibility,
+prompt policy and provider failures; `test_matrix.py` covers isolated workers and
+publication only after a successful complete report. Live model outputs are kept
+in `eval/benchmarks/COMPARISON.md`; mocked tests do not establish model quality.
+`test_timing.py` covers port timing on success/failure, language attribution for
+document embedding/vector insertion batches, shared setup and unknown/mixed sources.
+`test_ollama.py` verifies native load-duration exclusion and rejects missing timing;
+`test_campaign.py` verifies the 840-setup grid, resume, changed-input rejection and
+stopping on generation failures. Prompt adapter tests verify compact citation
+metadata, preservation of stored spans, and untrusted-content boundaries.
+Generation tests verify subtraction of both embedding and generation model loads,
+the fixed 2 EN and 2 AR sample selection, reference changes on resume, Arabic
+normalization, repeated tokens, failed answers, exact-match accuracy and token
+scores in both Markdown reports.
+
 > Generated inventory for `107 source modules and their top-level classes/functions/methods`. This is a traceability baseline, **not a claim that every listed symbol is already covered**.
 > Scenario status remains `Pending` until normal, boundary, failure, side-effect, and collaborator scenarios are explicitly reviewed and verified.
 > Phase 8A reconciliation: proposed owner paths were checked against the actual test tree. Package-only modules are classified as N/A or package-export contracts rather than behavior gaps. PostgreSQL-backed model and migration tests remain environment-gated. See `Phase-8A-Coverage-Audit.md` for the audited gaps and next work packages.

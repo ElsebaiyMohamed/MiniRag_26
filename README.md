@@ -5,6 +5,11 @@ Document loaders emit one document per native or logical page with a
 and CSV/XLSX row limits. Native dimensions are retained. Reprocess and reindex
 existing projects after upgrading to populate the new metadata.
 
+Local evaluation uses `qwen3:4b` generation and `qwen3-embedding:4b` embeddings
+at 2560 dimensions. See the [global EN/AR comparison](eval/benchmarks/COMPARISON.md)
+for retrieval metrics, stage latencies, generation scores and failures,
+and the [evaluation guide](eval/README.md) for adding future runs.
+
 ## Tech stack
 
 | Layer                    | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |

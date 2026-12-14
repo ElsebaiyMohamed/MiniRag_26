@@ -141,7 +141,7 @@ Open http://localhost:8000/docs to try every endpoint from the browser.
 
 ## Retrieval evaluation
 
-The offline retrieval harness, bilingual seed dataset, and instructions are in [`eval/README.md`](../eval/README.md). Use a dedicated evaluation database and run `uv run python -m eval.run --dataset eval/datasets/seed --config src/.env.app --reset` from the repository root. The command writes timestamped JSON and Markdown reports under `eval/results/`.
+The [evaluation guide](../eval/README.md) covers the bilingual automotive corpus, generation scoring and comparisons. Configure a dedicated database in ignored `eval/.env.app`. From the repository root, run `uv run python -m eval.run --dataset eval/datasets/automotive --config eval/.env.app --reset --require-empty-project` for a single retrieval run on a fresh project. Reports go to `eval/results/`.
 
 ## Recipes
 
