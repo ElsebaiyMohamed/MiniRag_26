@@ -58,6 +58,7 @@ def test_history_retains_models_and_is_idempotent(tmp_path):
     assert len(list(output.glob("*.json"))) == 2
     assert json.loads((output / f"{ids[0]}.json").read_text())["label"] == "first"
     markdown = (output / "COMPARISON.md").read_text()
+    assert markdown.endswith("\n") and not markdown.endswith("\n\n")
     assert "embed-one" in markdown and "embed-two" in markdown
     assert "200.00" in markdown and "300.00" in markdown
     assert "Generation measurements pending" in markdown

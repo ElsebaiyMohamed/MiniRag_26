@@ -205,7 +205,7 @@ def rebuild(output):
     )
     target = output / "COMPARISON.md"
     temporary = target.with_suffix(".tmp")
-    temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    temporary.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
     temporary.replace(target)
 
 
