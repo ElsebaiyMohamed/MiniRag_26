@@ -73,6 +73,27 @@ async def test_embed_text_unwraps_single_vector(provider):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("content", ["", "   ", None])
+async def test_generation_rejects_empty_final_answer_even_with_usage(provider, content):
+    provider.set_generation_model("qwen3:4b")
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+        usage=SimpleNamespace(
+            prompt_tokens=10, completion_tokens=200, total_tokens=210
+        ),
+    )
+    with patch.object(
+        provider.client.chat.completions,
+        "create",
+        new_callable=AsyncMock,
+        return_value=response,
+    ):
+        result = await provider.generate_text("question")
+    assert result.success is False
+    assert result.content is None
+
+
+@pytest.mark.asyncio
 async def test_generate_text_maps_provider_exception_to_failed_result(provider):
     provider.set_generation_model("gpt-4o")
     with patch.object(

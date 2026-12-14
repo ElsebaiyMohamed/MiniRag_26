@@ -544,6 +544,10 @@ Without `"debug": true`, the successful response contains only `signal` and `ans
 | `full_prompt`  | The documents and question exactly as sent to the model. Useful for debugging retrieval quality                     |
 | `chat_history` | The messages sent before the final question. Depending on the provider, the final user message may also appear here |
 
+Generation prompts include nonempty source, page, section, chapter and table
+attribution. Detailed page snapshots and character spans remain in stored and
+retrieved metadata but are omitted from the prompt to leave room for evidence.
+
 **Errors**
 
 | Status | `signal`                     | Cause                                                                                    |

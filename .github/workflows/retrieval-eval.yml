@@ -2,11 +2,6 @@ name: Retrieval evaluation
 
 on:
   workflow_dispatch:
-    inputs:
-      compare_baseline:
-        description: Compare recall@5 with eval/baseline.json
-        type: boolean
-        default: false
 
 jobs:
   evaluate:
@@ -52,14 +47,14 @@ jobs:
           POSTGRES_PORT: 5432
           POSTGRES_MAIN_DATABASE: minirag_eval
           GENERATION_BACKEND: COHERE
+          GENERATION_MODEL_ID: command-r-plus-08-2024
           EMBEDDING_BACKEND: COHERE
           EMBEDDING_MODEL_ID: ${{ vars.EVAL_EMBEDDING_MODEL_ID || 'embed-v5.0-pro' }}
           EMBEDDING_MODEL_SIZE: ${{ vars.EVAL_EMBEDDING_MODEL_SIZE || '512' }}
           COHERE_API_KEY: ${{ secrets.EVAL_COHERE_API_KEY }}
         run: >-
-          uv run python -m eval.run --dataset eval/datasets/seed
+          uv run python -m eval.run --dataset eval/datasets/automotive
           --config src/.env.app --reset
-          ${{ inputs.compare_baseline && '--compare eval/baseline.json --max-recall5-drop 0.02' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

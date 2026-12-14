@@ -171,7 +171,7 @@ up to four documents concurrently.
 | `LLM_REQUEST_TIMEOUT_SEC`        | no              | Request timeout in seconds for LLM provider calls (defaults to `60.0`)                   |
 | `INPUT_DEFAULT_MAX_CHAR`         | no              | Passed to providers, but prompt truncation is currently disabled, so it has no effect    |
 | `DEAFAULT_MAX_OUTPUT_TOKENS`     | no              | Maximum tokens generated per answer                                                      |
-| `GENERATION_DEFAULT_TEMPERATURE` | no              | Sampling temperature for answers (the example uses `0.1`)                                |
+| `GENERATION_DEFAULT_TEMPERATURE` | no              | Sampling temperature for answers (the local Qwen3 example uses `0.6`)                                |
 
 The `*_BACKEND` values are the uppercase names of the provider enum, so `COHERE` and `OPENAI` are the only valid ones.
 
@@ -239,12 +239,21 @@ GENERATION_BACKEND="OPENAI"
 EMBEDDING_BACKEND="OPENAI"
 OPENAI_API_KEY="ollama"
 OPENAI_API_URL="http://localhost:11434/v1"
-GENERATION_MODEL_ID="<model you pulled>"
-EMBEDDING_MODEL_ID="bge-m3"
-EMBEDDING_MODEL_SIZE=1024
+GENERATION_MODEL_ID="qwen3:4b"
+EMBEDDING_MODEL_ID="qwen3-embedding:4b"
+EMBEDDING_MODEL_SIZE=2560
+VECTOR_DB_PGVEC_INDEX_THRESHOLD=1000000
 ```
 
 When the API runs inside Docker, `localhost` refers to the container. Use `http://host.docker.internal:11434/v1`. See [Troubleshooting](Troubleshooting.md#ollama-is-unreachable-from-docker).
+
+Both environment examples use these local models. The high index threshold keeps
+small local datasets on exact search: pgvector's standard `vector` HNSW index
+supports at most 2000 dimensions. This is not a scalable index configuration for
+large collections. Changing embedding dimensions requires a new collection and
+reindexing; do not query older embeddings with the new model.
+See [global evaluation comparison](../eval/benchmarks/COMPARISON.md) for measured
+EN/AR results and [evaluation commands](../eval/README.md) for adding future runs.
 
 ### Mixed: cloud embeddings, local generation
 
@@ -279,3 +288,7 @@ EMBEDDING_MODEL_SIZE=<its dimension>
 2. Add it to `../src/.env.example.app` and `docker/envv/.env.example.app`.
 3. Document it in this file.
 4. Mention it in `Changelog.md` under *Unreleased*.
+
+### Local Qwen3 output and timing
+
+The local examples use `DEAFAULT_MAX_OUTPUT_TOKENS=4096` and `LLM_REQUEST_TIMEOUT_SEC=1200`. Qwen3 thinking consumes the output budget; the previous 200-token value could produce no final answer. Empty final content is now a provider failure. Tune these settings for your hardware. The benchmark reports all durations in milliseconds and excludes Ollama model-loading durations using its native evaluation transport; see [evaluation](../eval/README.md).

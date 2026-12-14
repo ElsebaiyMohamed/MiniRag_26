@@ -1,28 +1,91 @@
-# Retrieval evaluation
+# Automotive retrieval and generation benchmarks
 
-The seed dataset contains 50 English and 50 Arabic questions. Arabic questions were written natively. Each gold item names a corpus file and a supporting text span so the score remains stable when chunk boundaries change.
+The corpus has 48 documents and 240 questions (120 EN / 120 AR), covering 24 automotive diagnostic topics. It is synthetic and requires mechanic review. Retrieval recall measures source identity plus at least 50% gold-token coverage, not answer accuracy.
 
-`baseline.json` records the measured v1.6.0 baseline for `embed-v5.0-pro` at 512 dimensions. The provider omitted token usage, and two rate-limited queries are reported as misses.
+## Clean campaign
 
-Configure `src/.env.app` to use a dedicated evaluation database, then apply the application migrations from `src/models/db_schemas/minirag26`. Run from the repository root:
+Markdown tables display quality scores and deltas to three decimal places, and
+all millisecond timings to two. Raw JSON measurements retain full precision for
+aggregation and regression checks.
 
-```bash
-uv run python -m eval.run --dataset eval/datasets/seed --config src/.env.app --reset
+The baseline uses `default`, size 1000, overlap 20, embedding batch size 4 and normalization off. The campaign measures it first and counts it once in the 840 configurations.
+
+The first five completed setups cover the baseline and Campaigns 0001 through 0004. The [comparison](benchmarks/COMPARISON.md) also retains the earlier preflight baseline `6b5ef94d38e5d0da` and the interrupted Campaign 0002 generation attempt `081f8d5a9318d0c7`. Use `52d9b24b91e84506` for the current retrieval baseline and `bddacfa106734772` for the completed Campaign 0002 generation run.
+
+The complete grid is:
+
+- Chunk size: 200, 400, 600, 800, 1000, 1200, 1400 characters.
+- Overlap: 10 through 100 characters in increments of 10.
+- Chunker: default and recursive.
+- Embedding batch size (`page_size`): 4 and 8; this is unrelated to loader page dimensions.
+- Arabic normalization: off, basic and aggressive.
+- Retrieval: all 240 queries per configuration.
+- Generation uses the same two English and two Arabic questions per configuration, with localized RAG prompts and the top three retrieved chunks.
+
+The campaign uses `qwen3:4b` for generation and `qwen3-embedding:4b` for 2560-dimensional embeddings. [The model manifest](ollama-model-manifest.json) records model digests and runtime details. Generation uses a 4096-token budget and compact citation metadata. Empty answers count as failures even when HTTP succeeds. The campaign saves a failed report and stops for diagnosis.
+
+## Generation scoring
+
+[generation.json](datasets/automotive/generation.json) selects the slow warm-up and idle fuel trim cases in each language by query ID. The evaluator sends the original question to search and asks for a short diagnostic phrase in the localized system prompt. Only the scorer reads the accepted answers. Reports include the IDs, scoring version and a fingerprint of the references and instructions. A changed fingerprint requires a fresh campaign directory.
+
+- **Exact-match accuracy** is the fraction of answers whose complete token sequence matches any accepted phrasing. Scoring applies Unicode NFC, case folding, word tokenization and basic Arabic normalization, including removal of diacritics and tatweel. Scoring always uses the same normalization across embedding setups.
+- **Token precision** divides the shared token count by the answer length in tokens. **Recall** divides it by the reference length. **F1** is their harmonic mean. Repeated words count only up to their frequency in the reference. Each answer uses the variant with the highest F1, preferring an exact match on ties.
+- **Aggregation** gives each question equal weight, including zeroes for failed or empty answers. JSON contains individual answers, accepted phrases, scores and means for EN, AR and all four questions. Markdown shows paired EN/AR scores and overall accuracy and F1. Historical unscored runs show `n/a`.
+
+With two samples per language, one match moves accuracy by 0.500. A correct paraphrase can miss an exact match, and a negated diagnosis can share many tokens. Use the individual answers to review correctness and grounding. Each pair tests the same two cases across languages.
+
+## Start or resume
+
+```powershell
+.venv/Scripts/python.exe -u -m eval.campaign --config eval/.env.app --output-dir eval/results/clean-campaign-v2 --project-start 120000
 ```
 
-The runner uses project ID 7800 by default. Choose another unused ID with `--project-id` when needed. `--reset` clears chunks and vectors for that project before rebuilding them. Use it on each run to evaluate a clean index.
+Use the same command to resume. The campaign validates the dataset fingerprint, config hash, manifest and grid. Changed inputs require a new output directory. Generation checkpoints after each question. Interrupted retrieval uses a fresh project ID on retry. The runner reuses completed reports and refuses to reset occupied projects. Run only one campaign at a time. The stop count includes the baseline, so `--stop-after 1` runs the baseline alone and `--stop-after 5` stops after Campaign 0004.
 
-Timestamped JSON and Markdown reports are written under `eval/results/`. They include recall@1/3/5/10, MRR@10, EN and AR splits, p50/p95 search latency, failed query count, and embedding token usage. Estimated cost is reported when provider token usage is available and `--embedding-cost-per-1k-tokens` is supplied. Provider pricing varies by model and contract.
+If generation saved an operational failure, inspect the answers and restore the affected service first. With the worker stopped, archive `generation.json`, `generation-checkpoint.json` and the JSON report inside `generation-worker/` together outside the worker directory for that setup. Keep `retrieval.json` and the published history. Resuming will regenerate all four samples for that setup.
 
-Compare a run with a baseline and fail when recall@5 drops by more than 0.02:
+The [retrieval baseline](baseline.md) is regenerated for the first setup. The earlier [five-question preflight](benchmarks/8261c3720915353a.md) used different prompts and has timing data only.
 
-```bash
-uv run python -m eval.run --dataset eval/datasets/seed --config src/.env.app --reset --compare eval/baseline.json --max-recall5-drop 0.02
+The [first scored baseline](benchmarks/ff73d1b7e8dcc532.md) matched all four accepted answers. Its [JSON report](benchmarks/ff73d1b7e8dcc532.json) includes the generated phrases, references and per-question timings. The [corresponding retrieval run](benchmarks/52d9b24b91e84506.md) completed 240 queries with zero failures.
+
+Every worker runs in a separate process to release memory. This is a long-running local benchmark; keep Ollama, Docker and the host running. State and logs live under ignored `eval/results/`. No cloud provider is used by the campaign.
+
+## Reporting and timing
+
+[benchmarks/COMPARISON.md](benchmarks/COMPARISON.md) is the persistent global report. Tables are sorted by chunk size, overlap, batch size, normalization, and chunker. Each row represents one run; paired cells are **EN/AR**. All durations are **milliseconds**. Full JSON preserves configuration, per-query outcomes and raw measurements. New results append to history and rebuild the ordered tables. Default-versus-recursive deltas require matching dataset, model/manifest, batch size and measurement policy.
+
+Separate measurements cover:
+
+- File loading and chunking, per file, with EN/AR totals and p50/p95.
+- Document embedding and vector insertion, per batch, with EN/AR totals and p50/p95.
+- Shared vector collection setup/cleanup and full processing/indexing wall time.
+- Query embedding, vector database retrieval, and total search p50/p95.
+- Model generation and end-to-end RAG p50/p95, failures and non-empty answers.
+
+The campaign uses an evaluation-only native Ollama transport to obtain `load_duration` for **every** embedding and generation call. Reported model latency is client wall time minus the server-reported loading duration, converted from nanoseconds to milliseconds. The same load time is removed from enclosing indexing/search/RAG totals, once per call. Each generation question subtracts both embedding-model and generation-model loading. Raw `wall_ms`, `load_ms` and adjusted `latency_ms` remain in `model_calls`. No call duration is copied from another sample. Missing loading telemetry fails the call rather than inventing a value. Network, queueing and computation remain included; this is not pure GPU compute time.
+
+Database times include client round trips, transactions and result mapping, not only PostgreSQL execution. Full processing/indexing also includes persistence, chunk reads and status updates. Language totals can differ from wall time because processing is concurrent. Never subtract percentiles to infer stage timing. Unknown/mixed source-language attribution is explicit in JSON. Generation p95 with 2–3 samples is the observed maximum.
+
+## Local configuration
+
+Use an isolated evaluation database in ignored `eval/.env.app`; do not reuse the application database. Configure the existing OPENAI-compatible backend with `OPENAI_API_URL=http://localhost:11434/v1`, dummy `OPENAI_API_KEY=ollama`, and the model IDs above. The campaign alone installs the native timing transport; application provider contracts remain unchanged. Use `host.docker.internal` from Docker.
+
+For this small dataset, `VECTOR_DB_PGVEC_INDEX_THRESHOLD=1000000` selects exact cosine search. pgvector's standard vector HNSW index supports at most 2000 dimensions. These 2560-dimensional runs do **not** measure HNSW construction. Apply migrations before benchmarking. Evaluation requests allow 1200000 ms for local inference.
+
+A single instrumented retrieval run:
+
+```powershell
+.venv/Scripts/python.exe -m eval.run --dataset eval/datasets/automotive --config eval/.env.app --chunker recursive --chunk-size 800 --overlap-size 80 --page-size 4 --ar-normalize basic --project-id 100000 --reset --require-empty-project --exclude-model-loading
 ```
 
-Add one JSON object per line to `queries.jsonl`. Each record needs a unique ID, `en` or `ar`, a native-language question, and at least one gold item with a corpus filename and exact supporting text. Put the supporting document in `corpus/`. Keep at least 50 independently authored questions for each language.
+For an overall recall@5 regression check, append `--compare eval/baseline.json --max-recall5-drop 0.02` to the retrieval command. Exit code 2 means the comparison failed or the inputs were incompatible. Review the EN and AR deltas separately before changing defaults.
 
-The manual GitHub Actions workflow uses `EVAL_COHERE_API_KEY` as a repository secret. Optional repository variables `EVAL_EMBEDDING_MODEL_ID` and `EVAL_EMBEDDING_MODEL_SIZE` select another compatible model and dimension.
+To add a question, append one UTF-8 JSON object to `queries.jsonl` with a unique `id`, `lang` (`en` or `ar`), `question` and a nonempty `gold` array. Each gold entry needs a `source` filename in `corpus/` and verbatim evidence in `text`. Changes to these files require a fresh baseline.
 
-The exact-character chunker comparison for #151 is recorded in
-[issue151-character-chunker.md](issue151-character-chunker.md), with EN/AR metrics and provider-failure limitations.
+Publish independent future reports with:
+
+```powershell
+.venv/Scripts/python.exe -m eval.history path/to/report.json --label "Experiment" --manifest eval/ollama-model-manifest.json
+```
+
+Publication is content-addressed and idempotent. Do not publish partial or invalidated runs. Model, dataset and timing-policy changes remain separate experiments. The seed dataset remains for regression checks; its scores are not comparable to the automotive corpus. The manual Cohere workflow uses the automotive corpus but must not compare against the local Ollama baseline.

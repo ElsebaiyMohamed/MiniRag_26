@@ -53,7 +53,7 @@ class OpenAiProvider(LLMInterface):
             if not message:
                 return None
             content = getattr(message, "content", None)
-            if content is None:
+            if not isinstance(content, str) or not content.strip():
                 return None
             return {
                 "content": content,

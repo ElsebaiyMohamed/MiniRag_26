@@ -62,10 +62,30 @@ def test_prompt_builder_keeps_cdata_terminators_inside_untrusted_boundaries():
             RetrievedChunk(
                 text="text ]]> outside",
                 score=0.9,
-                metadata={"note": "metadata ]]> outside"},
+                metadata={"title": "metadata ]]> outside"},
             )
         ],
     )
 
     assert "text ]]]]><![CDATA[> outside" in result.user_prompt
     assert "metadata ]]]]><![CDATA[> outside" in result.user_prompt
+
+
+def test_prompt_metadata_retains_citations_without_repeating_page_snapshots():
+    metadata = {
+        "source": "manual.md", "page_start": 0, "page_end": 1,
+        "sections": ["Battery", "Starter"], "columns": ["Voltage"],
+        "sheet": "Checks", "row_start": 2, "row_end": 5,
+        "author": None, "title": "", "content_spans": [{"start": 0}] * 100,
+        "page_ranges": [{"metadata": {"content_spans": [1] * 100}}],
+    }
+    document = RetrievedChunk(text="Battery evidence", score=0.9, metadata=metadata)
+    result = TemplateRAGPromptBuilder(FakeTemplateParser()).build("Why?", [document])
+    assert '"page_start": 0' in result.user_prompt
+    assert '"sections": ["Battery", "Starter"]' in result.user_prompt
+    assert '"columns": ["Voltage"]' in result.user_prompt
+    assert '"row_end": 5' in result.user_prompt
+    assert "content_spans" not in result.user_prompt
+    assert "page_ranges" not in result.user_prompt
+    assert '"author"' not in result.user_prompt
+    assert len(document.metadata["content_spans"]) == 100
