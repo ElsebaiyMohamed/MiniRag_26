@@ -28,11 +28,15 @@ from infrastructure.adapters import (
     SqlAlchemyProjectRepository,
     TemplateRAGPromptBuilder,
 )
+from infrastructure.adapters.indexing_metrics import PrometheusIndexingMetrics
 from ingestion.chunkers import create_default_chunker_factory
 from ingestion.loaders import create_default_loader_registry
 from ingestion.loaders.pagination import PageLayout
 
 logger = logging.getLogger(__name__)
+
+# (default, maximum) input counts per document embedding request.
+EMBEDDING_BATCH_LIMITS = {"COHERE": (96, 96), "OPENAI": (100, 2048)}
 
 
 @dataclass(slots=True)
@@ -230,12 +234,28 @@ async def build_container(settings: Settings | None = None) -> Container:
             loader_registry=loader_registry,
             processing_semaphore=processing_semaphore,
         )
+        backend = settings.EMBEDDING_BACKEND.upper()
+        default_batch_size, embedding_batch_limit = EMBEDDING_BATCH_LIMITS[backend]
+        requested_batch_size = settings.EMBEDDING_BATCH_SIZE or default_batch_size
+        if requested_batch_size > embedding_batch_limit:
+            logger.warning(
+                "Clamping EMBEDDING_BATCH_SIZE from %s to %s limit %s",
+                requested_batch_size,
+                backend,
+                embedding_batch_limit,
+            )
         index_project = IndexProject(
             project_repository=project_repository,
             asset_repository=asset_repository,
             chunk_repository=chunk_repository,
             embedder=embedder,
             vector_store=vector_store,
+            page_size=settings.INDEX_PAGE_SIZE,
+            embedding_batch_size=min(requested_batch_size, embedding_batch_limit),
+            max_concurrency=settings.EMBEDDING_MAX_CONCURRENCY,
+            max_retries=settings.EMBEDDING_MAX_RETRIES,
+            retry_base_delay=settings.EMBEDDING_RETRY_BASE_DELAY_SEC,
+            metrics=PrometheusIndexingMetrics(),
         )
         answer_question = AnswerQuestion(
             search_project=search_project,
