@@ -54,6 +54,22 @@ async def test_generate_text_returns_provider_result(provider):
 
 
 @pytest.mark.asyncio
+async def test_document_rate_limit_reaches_indexing_without_sdk_retries(provider):
+    from infrastructure.adapters import LLMEmbedder
+
+    provider.set_embedding_model("test", 2)
+    error = RuntimeError("sensitive provider message")
+    error.response = SimpleNamespace(status_code=429, headers={"Retry-After": "3"})
+    with patch.object(provider.client, "with_options") as options:
+        options.return_value.embeddings.create = AsyncMock(side_effect=error)
+        result = await LLMEmbedder(provider).embed(["one"])
+    options.assert_called_once_with(max_retries=0)
+    assert not result.success and result.status_code == 429
+    assert result.retry_after_seconds == 3
+    assert result.error == "RuntimeError"
+
+
+@pytest.mark.asyncio
 async def test_embed_text_unwraps_single_vector(provider):
     provider.set_embedding_model("text-embedding-3-small", embedding_size=2)
     response = MagicMock()

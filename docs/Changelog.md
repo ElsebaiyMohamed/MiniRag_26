@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Configure database indexing page size, embedding request batch size, concurrency, and bounded retries. Report affected chunk IDs and indexing progress, and expose Prometheus embedding and chunk metrics (`#82`).
 - Add a resumable 840-setup automotive benchmark campaign with a fresh baseline, four fixed generation samples per setup (2 EN and 2 AR), ordered paired EN/AR tables, and millisecond timings for loading, chunking, embedding, vector insertion/retrieval and generation. Exclude per-call Ollama model-loading durations while retaining raw timing evidence. Display scores/deltas to three decimal places and millisecond timings to two, preserving raw JSON precision.
 - Score short diagnostic answers against versioned reference phrases. Report exact-match accuracy, token precision, recall and F1 in per-run and global comparisons. Retain individual scores and references in JSON and reject incompatible checkpoints.
 - Separate evaluation document/query embedding, vector insertion/setup/cleanup, and vector retrieval timings; report EN/AR batch totals and call p50/p95 in individual reports and the global comparison.

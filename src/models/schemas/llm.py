@@ -14,3 +14,5 @@ class LLMResult(BaseModel):
     total_tokens: Optional[int] = Field(None, description="Total tokens used")
     success: bool = Field(..., description="Boolean flag indicating if the operation succeeded")
     error_message: Optional[str] = Field(None, description="Detailed error message if the call failed")
+    status_code: int | None = Field(None, exclude=True)
+    retry_after_seconds: float | None = Field(None, exclude=True)

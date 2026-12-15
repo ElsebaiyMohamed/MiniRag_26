@@ -248,7 +248,7 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
 
 **Cause:** embedding failed (invalid key, unknown model name, provider outage) or the insert failed.
 
-**Fix:** check the API log for the provider error. Verify the API key, `GENERATION_BACKEND` and `EMBEDDING_BACKEND` spelling (uppercase), and the model IDs.
+**Fix:** check the API log for the provider error and inspect `insertion_status.failed_chunk_ids` when present. Verify the API key, `GENERATION_BACKEND` and `EMBEDDING_BACKEND` spelling (uppercase), and the model IDs. Tune `EMBEDDING_BATCH_SIZE` for provider limits and `EMBEDDING_MAX_RETRIES` for transient rate limits.
 
 ### Nothing is indexed after a push
 

@@ -1,7 +1,10 @@
 import asyncio
 import logging
+import math
 import time
 from abc import ABC, abstractmethod
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Coroutine, Optional, Union, List
 
 from models.schemas import LLMResult
@@ -187,4 +190,27 @@ class LLMInterface(ABC):
                 latency_ms=round(latency_ms, 2),
                 success=False,
                 error_message=f"{error_type}",
+                status_code=getattr(e, "status_code", None) or getattr(
+                    getattr(e, "response", None), "status_code", None
+                ),
+                retry_after_seconds=self._retry_after_seconds(e),
             )
+
+    @staticmethod
+    def _retry_after_seconds(error) -> float | None:
+        response = getattr(error, "response", None)
+        headers = getattr(error, "headers", None) or getattr(response, "headers", None) or {}
+        value = next((v for k, v in headers.items() if k.lower() == "retry-after"), None)
+        try:
+            seconds = float(value)
+            return seconds if math.isfinite(seconds) and seconds >= 0 else None
+        except (TypeError, ValueError):
+            if value is None:
+                return None
+            try:
+                retry_at = parsedate_to_datetime(value)
+                if retry_at.tzinfo is None:
+                    retry_at = retry_at.replace(tzinfo=UTC)
+                return max(0.0, (retry_at - datetime.now(UTC)).total_seconds())
+            except (TypeError, ValueError, OverflowError):
+                return None

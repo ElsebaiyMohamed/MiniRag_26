@@ -57,6 +57,7 @@ class PgVectorStoreAdapter(VectorStore):
         return VectorInsertResult(
             success=int(result.get("success", 0)),
             failed=int(result.get("failed", 0)),
+            failed_chunk_ids=tuple(result.get("failed_chunk_ids", ())),
         )
 
     async def search(

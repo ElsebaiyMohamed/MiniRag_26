@@ -27,6 +27,12 @@ CHUNKER=default
 AR_NORMALIZE=off
 FILE_DEAFAULT_CHUNK_SIZE=256000
 PROCESSING_MAX_CONCURRENCY=2
+# Optional override. Defaults to 96 on Cohere and 100 on OpenAI.
+# EMBEDDING_BATCH_SIZE=64
+INDEX_PAGE_SIZE=500
+EMBEDDING_MAX_CONCURRENCY=1
+EMBEDDING_MAX_RETRIES=3
+EMBEDDING_RETRY_BASE_DELAY_SEC=0.5
 
 # ========================== API Authentication ======================
 # Disabled by default for backward compatibility. Store SHA-256 hashes only.

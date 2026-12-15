@@ -44,6 +44,8 @@ class LLMEmbedder(Embedder):
                 getattr(result, "total_tokens", None)
                 or getattr(result, "prompt_tokens", None)
             ),
+            status_code=getattr(result, "status_code", None),
+            retry_after_seconds=getattr(result, "retry_after_seconds", None),
         )
 
 class LLMQueryEmbedder(QueryEmbedder):

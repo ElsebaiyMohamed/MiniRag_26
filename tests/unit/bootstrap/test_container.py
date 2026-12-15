@@ -56,6 +56,11 @@ def make_settings():
         POSTGRES_PORT=5432,
         POSTGRES_MAIN_DATABASE="minirag",
         PROCESSING_MAX_CONCURRENCY=2,
+        EMBEDDING_BATCH_SIZE=None,
+        INDEX_PAGE_SIZE=500,
+        EMBEDDING_MAX_CONCURRENCY=1,
+        EMBEDDING_MAX_RETRIES=3,
+        EMBEDDING_RETRY_BASE_DELAY_SEC=0.5,
         GENERATION_BACKEND="OPENAI",
         GENERATION_MODEL_ID="generation-model",
         EMBEDDING_BACKEND="COHERE",
@@ -203,6 +208,29 @@ async def test_build_container_wires_use_cases_and_connects_resources(
     generation_client.close.assert_awaited_once_with()
     embedding_client.close.assert_awaited_once_with()
     engine.dispose.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("backend", "requested", "expected"), [
+    ("COHERE", None, 96), ("OPENAI", None, 100), ("COHERE", 128, 96),
+    ("OPENAI", 3000, 2048), ("OPENAI", 32, 32),
+])
+async def test_embedding_batch_limits(monkeypatch, caplog, backend, requested, expected):
+    settings = make_settings()
+    settings.EMBEDDING_BACKEND = backend
+    settings.EMBEDDING_BATCH_SIZE = requested
+    settings.INDEX_PAGE_SIZE = 321
+    patch_infrastructure(monkeypatch, SimpleNamespace(dispose=AsyncMock()), object())
+    install_provider_fakes(monkeypatch, settings, FakeVectorDBClient())
+    container = await container_module.build_container(settings)
+    try:
+        assert container.index_project.embedding_batch_size == expected
+        assert container.index_project.page_size == 321
+        assert ("Clamping EMBEDDING_BATCH_SIZE" in caplog.text) == (
+            requested is not None and requested > expected
+        )
+    finally:
+        await container.close()
 
 
 @pytest.mark.asyncio

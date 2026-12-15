@@ -338,20 +338,20 @@ class PgVector(VectorDBInterface):
                 try:
                     async with session.begin():
                         await session.execute(batch_insert_sql, values)
-                        batch_status = [True] * len(values)
-                        status.extend(batch_status)
-                except SQLAlchemyError  as e:
-                    self.logger.error(f'failed when insert some records into pgvector with error code: {e}')
-                    batch_status = [False] * len(values)
-                    status.extend(batch_status)
+                except SQLAlchemyError as error:
+                    self.logger.error("Vector batch insert failed (%s)", type(error).__name__)
+                    status.extend([False] * len(values))
+                else:
+                    status.extend([True] * len(values))
 
         await self.create_vector_index(collection_name=collection_name)
 
-
-        return {
-            'success': status.count(True),
-            'failed': status.count(False)
-        }
+        result = {"success": status.count(True), "failed": status.count(False)}
+        if result["failed"]:
+            result["failed_chunk_ids"] = [
+                chunk_id for chunk_id, ok in zip(record_ids, status, strict=True) if not ok
+            ]
+        return result
 
     async def search_by_vector(self, collection_name: str, vector: List, limit: int):
         if not collection_name.startswith(self.pgvector_table_prefix):

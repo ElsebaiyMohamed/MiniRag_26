@@ -185,6 +185,8 @@ class EmbeddingResult:
     success: bool
     error: str | None = None
     total_tokens: int | None = None
+    status_code: int | None = None
+    retry_after_seconds: float | None = None
 
 
 @dataclass(frozen=True)
@@ -193,6 +195,13 @@ class VectorInsertResult:
 
     success: int
     failed: int
+    failed_chunk_ids: tuple[int, ...] = ()
+
+
+class IndexingMetrics(Protocol):
+    def embedding(self, outcome: str, elapsed_seconds: float) -> None: ...
+
+    def chunks(self, outcome: str, count: int) -> None: ...
 
 
 class ChunkRepository(Protocol):
@@ -207,6 +216,9 @@ class ChunkRepository(Protocol):
         ...
 
     async def delete_project(self, project_id: int) -> int:
+        ...
+
+    async def count_asset_chunks(self, asset_id: int) -> int:
         ...
 
 

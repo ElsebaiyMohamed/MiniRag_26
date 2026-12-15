@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 
 import pytest
+from prometheus_client import REGISTRY
 
 from application.ports import (
     EmbeddingResult,
@@ -10,6 +11,7 @@ from application.ports import (
     VectorInsertResult,
 )
 from infrastructure.adapters.embedding_adapter import LLMEmbedder
+from infrastructure.adapters.indexing_metrics import PrometheusIndexingMetrics
 from infrastructure.adapters.repositories import (
     SqlAlchemyAssetRepository,
     SqlAlchemyChunkRepository,
@@ -18,6 +20,22 @@ from infrastructure.adapters.vector_store_adapter import (
     PgVectorStoreAdapter,
 )
 from models.enums import DocumentTypeEnum
+
+
+def test_indexing_metrics_track_attempts_duration_and_final_chunk_counts():
+    metrics = PrometheusIndexingMetrics()
+
+    def samples():
+        return (
+            REGISTRY.get_sample_value("embedding_requests_total", {"outcome": "failure"}) or 0,
+            REGISTRY.get_sample_value("embedding_batch_seconds_count") or 0,
+            REGISTRY.get_sample_value("indexing_chunks_total", {"outcome": "indexed"}) or 0,
+        )
+
+    attempts, observations, chunks = samples()
+    metrics.embedding("failure", 0.3)
+    metrics.chunks("indexed", 2)
+    assert samples() == (attempts + 1, observations + 1, chunks + 2)
 
 
 @pytest.mark.asyncio
@@ -248,7 +266,7 @@ async def test_pgvector_adapter_maps_insert_counts():
 
         async def insert_many(self, **kwargs):
             self.calls.append(kwargs)
-            return {"success": 8, "failed": 2}
+            return {"success": 1, "failed": 1, "failed_chunk_ids": [101]}
 
     client = FakeVectorDB()
     adapter = PgVectorStoreAdapter(client)
@@ -262,7 +280,7 @@ async def test_pgvector_adapter_maps_insert_counts():
         metadatas=[{"page": 1}, {"page": 2}],
     )
 
-    assert result == VectorInsertResult(success=8, failed=2)
+    assert result == VectorInsertResult(success=1, failed=1, failed_chunk_ids=(101,))
     assert client.calls == [
         {
             "collection_name": "collection_5",

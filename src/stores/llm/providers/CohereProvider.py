@@ -196,6 +196,8 @@ class CohereProvider(LLMInterface):
                 input_type=input_type,
                 output_dimension = self.embedding_size,
                 embedding_types=["float"],
+                **({"request_options": {"max_retries": 0}}
+                   if document_type == DocumentTypeEnum.DOCUMENT.value else {}),
             )
 
         result = await self._safe_call(

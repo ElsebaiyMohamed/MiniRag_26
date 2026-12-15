@@ -209,7 +209,7 @@ async def test_index_route_builds_command_with_boolean_reset_and_default_page_si
 
     assert response.status_code == 200
     assert use_case.commands == [
-        IndexProjectCommand(project_id=33, do_reset=True, page_size=10)
+        IndexProjectCommand(project_id=33, do_reset=True, page_size=None)
     ]
 
 

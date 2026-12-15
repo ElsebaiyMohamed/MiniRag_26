@@ -380,7 +380,7 @@ async def test_insert_many_counts_failed_batch_and_continues():
         batch_size=1,
     )
 
-    assert result == {"success": 1, "failed": 1}
+    assert result == {"success": 1, "failed": 1, "failed_chunk_ids": [1]}
     assert session.execute.await_count == 2
 
 

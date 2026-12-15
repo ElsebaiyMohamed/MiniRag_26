@@ -53,6 +53,11 @@ class Settings(DatabaseSettings):
 
     FILE_DEAFAULT_CHUNK_SIZE: int
     PROCESSING_MAX_CONCURRENCY: int = Field(default=2, ge=1)
+    EMBEDDING_BATCH_SIZE: int | None = Field(default=None, ge=1)
+    INDEX_PAGE_SIZE: int = Field(default=500, ge=1)
+    EMBEDDING_MAX_CONCURRENCY: int = Field(default=1, ge=1)
+    EMBEDDING_MAX_RETRIES: int = Field(default=3, ge=0)
+    EMBEDDING_RETRY_BASE_DELAY_SEC: float = Field(default=0.5, ge=0, allow_inf_nan=False)
 
     AUTH_ENABLED: bool = False
     API_KEYS: str = ""

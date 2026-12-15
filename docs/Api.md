@@ -366,7 +366,14 @@ Each asset is indexed independently. If an asset encounters an embedding or inse
 |---|---|---|---|
 | `do_reset` | integer | `0` | `1` resets the project's vector collection and reindexes assets in `CHUNKED` or `INDEXED` states. Useful after changing the embedding model. |
 
-The use case retrieves chunks in pages of 10 and embeds each page as a batch. Project existence and asset retrieval are handled by the application use case; the route does not construct repositories or inspect application state.
+Indexing reads `INDEX_PAGE_SIZE` chunks at a time and splits each page into requests
+of at most `EMBEDDING_BATCH_SIZE`. See [Indexing](Indexing.md) for provider limits and retries.
+
+When a batch fails, `insertion_status.failed_chunk_ids` lists the affected IDs,
+including on HTTP 200 if another file succeeded. The field is absent when there
+are no known failures. The `chunk_failed` counter includes all chunks rolled back
+for that file. For example, a single failed chunk in a 50-chunk file can yield
+`failed_chunk_ids: [12]` and `chunk_failed: 50`.
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
