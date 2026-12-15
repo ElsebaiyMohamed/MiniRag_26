@@ -60,6 +60,7 @@ It is now being developed beyond the course: new file formats, advanced chunking
   - Optional [recursive EN/AR chunking](docs/RecursiveChunking.md) respects structure and punctuation. The defaults remain `CHUNKER=default` and `AR_NORMALIZE=off`.
 - **Project indexing:** paginated chunk retrieval, batched embedding generation, and pgvector insertion through an application-level use case.
   - Tracks indexing status per asset.
+  - [Configure indexing batches](docs/Indexing.md) and inspect failed chunk IDs, retry behavior and throughput.
   - Handles asset-level failures independently, removing partial vectors when indexing fails.
   - Supports resetting a project's vector collection and reindexing existing assets.
 - **Pluggable LLM providers:** Cohere and any OpenAI-compatible API (including local models via [Ollama](#using-a-local-model-with-ollama)).
@@ -709,6 +710,7 @@ All settings are environment variables (`.env.app`).
 | `GENERATION_BACKEND`, `EMBEDDING_BACKEND` | `COHERE` or `OPENAI` (OpenAI-compatible, including Ollama) |
 | `GENERATION_MODEL_ID`, `EMBEDDING_MODEL_ID` | Model names for the chosen backends |
 | `EMBEDDING_MODEL_SIZE` | Embedding dimension. Must match the embedding model |
+| `EMBEDDING_BATCH_SIZE`, `INDEX_PAGE_SIZE`, `EMBEDDING_MAX_CONCURRENCY` | Provider-bounded document embedding batch size, database page size, and per-worker embedding request concurrency |
 | `COHERE_API_KEY` | Cohere key |
 | `LLM_REQUEST_TIMEOUT_SEC` | Request timeout in seconds for LLM provider calls (defaults to `60.0`) |
 | `OPENAI_API_KEY`, `OPENAI_API_URL` | Key and base URL for OpenAI or any compatible server |

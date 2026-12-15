@@ -166,6 +166,12 @@ elif provider == LLMEnum.ACME.value:
 
 Users then select the provider with `GENERATION_BACKEND="ACME"` and/or `EMBEDDING_BACKEND="ACME"`.
 
+Indexing configures `EMBEDDING_BATCH_SIZE` independently from `INDEX_PAGE_SIZE`.
+Map document embedding errors to `LLMResult.status_code` and `retry_after_seconds`.
+The shared wrapper recognizes numeric and HTTP-date `Retry-After` values. Disable
+SDK retries for document embeddings so indexing owns the retry budget. Register
+the provider's default and maximum batch size in `src/bootstrap/container.py`.
+
 ### 6. Verify
 
 Add mocked tests for successful responses and provider errors, then run the test suite described in [Development](Development.md#testing). If credentials and a reachable provider are available, also run the end-to-end flow from the README:

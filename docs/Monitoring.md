@@ -38,10 +38,13 @@ A middleware in `src/utils/metrics.py` records every request and exposes the res
 |---|---|---|---|
 | `http_requests_total` | counter | `method`, `endpoint`, `status` | Total requests handled |
 | `http_request_duration_seconds` | histogram | `method`, `endpoint` | Request latency in seconds |
+| `embedding_requests_total` | counter | `outcome` | Indexing attempts, including retries, by `success` or `failure` |
+| `embedding_batch_seconds` | histogram | none | Time per embedding attempt, excluding queue and retry delays |
+| `indexing_chunks_total` | counter | `outcome` | Chunks by final asset outcome, either `indexed` or `failed` |
 
 `endpoint` is the API route, so project IDs do not become separate series. The histogram uses the client library's default buckets, which suit fast endpoints. Answering a question can take several seconds because it waits on the LLM, so you may want custom buckets later.
 
-Beyond these two, the endpoint also exposes the default process and Python runtime metrics from the Prometheus client library.
+See [Indexing](Indexing.md) for batch settings and rollback behavior. The endpoint also exposes the default process and Python runtime metrics from the Prometheus client library.
 
 ### Scraping when API authentication is enabled
 

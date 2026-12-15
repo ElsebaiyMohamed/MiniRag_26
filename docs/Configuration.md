@@ -99,6 +99,11 @@ If you run behind the bundled Nginx, its own upload limit also applies. See [Dep
 | Variable                     | Required | Default  | Description                                                                                                        |
 |------------------------------|----------|----------|--------------------------------------------------------------------------------------------------------------------|
 | `PROCESSING_MAX_CONCURRENCY` | no       | `2`      | Maximum number of documents being loaded and split concurrently per application worker. Must be greater than zero. |
+| `EMBEDDING_BATCH_SIZE` | no | provider default | Chunks sent per embedding request. Defaults to 96 for Cohere and 100 for OpenAI-compatible providers. Cohere requests are capped at 96 and OpenAI-compatible requests at 2048. |
+| `INDEX_PAGE_SIZE` | no | `500` | Chunks read from the database per indexing page. |
+| `EMBEDDING_MAX_CONCURRENCY` | no | `1` | Maximum concurrent indexing embedding requests per worker. |
+| `EMBEDDING_MAX_RETRIES` | no | `3` | Maximum retries for rate limit and server errors. |
+| `EMBEDDING_RETRY_BASE_DELAY_SEC` | no | `0.5` | Base delay for exponential retry backoff. `Retry-After` is honored when supplied. |
 | `CSV_ROWS_PER_DOC`           | no       | `20`     | Number of CSV data rows grouped into each loaded document. Must be greater than zero.                              |
 | `CSV_MAX_ROWS`               | no       | `100000` | Maximum number of CSV data rows accepted per file. Files exceeding the limit are rejected.                         |
 | `XLSX_ROWS_PER_DOC`          | no       | `20`     | Number of XLSX data rows grouped into each loaded document, independently of CSV batching. Must be greater than zero. |
