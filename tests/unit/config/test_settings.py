@@ -57,6 +57,11 @@ def test_settings_load_required_values_and_preserve_declared_defaults(settings_v
     assert settings.CHUNKER == "default"
     assert settings.AR_NORMALIZE == "off"
     assert settings.PROCESSING_MAX_CONCURRENCY == 2
+    assert settings.EMBEDDING_BATCH_SIZE is None
+    assert settings.INDEX_PAGE_SIZE == 500
+    assert settings.EMBEDDING_MAX_CONCURRENCY == 1
+    assert settings.EMBEDDING_MAX_RETRIES == 3
+    assert settings.EMBEDDING_RETRY_BASE_DELAY_SEC == 0.5
     assert settings.AUTH_ENABLED is False
     assert settings.API_KEYS == ""
     assert settings.AUTH_HEADER == "X-API-Key"
@@ -104,9 +109,15 @@ def test_retrieval_settings_reject_unknown_values(settings_values, field, value)
         ("EPUB_MAX_CHARS", 0),
         ("EMBED_MAX_TOKENS", 0),
         ("PROCESSING_MAX_CONCURRENCY", 0),
+        ("EMBEDDING_BATCH_SIZE", 0),
+        ("INDEX_PAGE_SIZE", 0),
+        ("EMBEDDING_MAX_CONCURRENCY", 0),
+        ("EMBEDDING_MAX_RETRIES", -1),
+        ("EMBEDDING_RETRY_BASE_DELAY_SEC", -1),
+        ("EMBEDDING_RETRY_BASE_DELAY_SEC", float("inf")),
     ],
 )
-def test_positive_processing_limits_reject_zero(settings_values, field, invalid_value):
+def test_processing_limits_reject_invalid_values(settings_values, field, invalid_value):
     with pytest.raises(ValidationError):
         make_settings(settings_values, **{field: invalid_value})
 
