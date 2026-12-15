@@ -138,6 +138,14 @@ def test_process_response_covers_all_outcomes(outcome, status_code, expected):
     assert body(response) == expected
 
 
+@pytest.mark.parametrize("outcome", ["success", "failed"])
+def test_index_response_exposes_failed_ids_even_on_partial_success(outcome):
+    from dataclasses import replace
+
+    result = replace(index_result(outcome), failed_chunk_ids=[3, 8])
+    assert body(index_response(result))["insertion_status"]["failed_chunk_ids"] == [3, 8]
+
+
 @pytest.mark.parametrize(
     ("outcome", "status_code", "signal"),
     [

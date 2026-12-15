@@ -62,6 +62,8 @@ def index_response(result: IndexProjectResult) -> JSONResponse:
         "project_status_before_run": result.project_status_before_run,
         "call_status": result.call_status,
     }
+    if result.failed_chunk_ids:
+        insertion_status["failed_chunk_ids"] = result.failed_chunk_ids
 
     if result.outcome == "no_files":
         return JSONResponse(
