@@ -3,7 +3,7 @@ from typing import Union, Any, List, Optional
 
 from openai import AsyncOpenAI
 
-from models.enums import OpenAIEnum
+from models.enums import DocumentTypeEnum, OpenAIEnum
 from models.schemas import LLMResult
 from ..LLMInterface import LLMInterface
 
@@ -166,8 +166,10 @@ class OpenAiProvider(LLMInterface):
         texts = [self.process_text(prompts)] if single else [self.process_text(t) for t in prompts]
 
         async def _call():
-            return await self.client.embeddings.create(model=self.embedding_model_id,
-                                                       input=texts)
+            client = self.client
+            if document_type == DocumentTypeEnum.DOCUMENT.value:
+                client = client.with_options(max_retries=0)
+            return await client.embeddings.create(model=self.embedding_model_id, input=texts)
 
         result = await self._safe_call(
             operation="embed_text", provider_name="openai",
