@@ -30,7 +30,7 @@ from application.ports import (
     VectorInsertResult,
 )
 from application.use_cases.answer_question import AnswerQuestion
-from application.use_cases.index_project import IndexProject
+from application.use_cases.index_project import IndexProject, IndexProjectCommand
 from application.use_cases.ingest_file import IngestFile
 from application.use_cases.process_asset import ProcessAsset
 from application.use_cases.process_project import ProcessProject
@@ -100,6 +100,9 @@ class InMemoryChunkRepository:
             )
             self.next_id += 1
         return len(chunks)
+
+    async def count_asset_chunks(self, asset_id):
+        return sum(chunk.asset_id == asset_id for chunk in self.chunks)
 
     async def get_page(self, asset_id, page_no, page_size):
         matching = [
@@ -191,6 +194,39 @@ class InMemoryVectorStore:
 
     async def search(self, project_id, vector, limit):
         return [item["document"] for item in self.documents[:limit]]
+
+
+@pytest.mark.asyncio
+async def test_index_project_survives_two_rate_limits():
+    projects = InMemoryProjectRepository()
+    await projects.get_or_create(1)
+    assets = InMemoryAssetRepository()
+    assets.assets[1] = ProjectAsset(1, "battery.txt", AssetStatus.CHUNKED.value)
+    chunks = InMemoryChunkRepository()
+    chunks.chunks = [IndexableChunk(10, 1, "Battery", {"page": 2})]
+    vectors = InMemoryVectorStore()
+    delays = []
+
+    async def sleep(seconds):
+        delays.append(seconds)
+
+    class RateLimited(FakeEmbedder):
+        calls = 0
+
+        async def embed(self, texts):
+            self.calls += 1
+            if self.calls <= 2:
+                return EmbeddingResult([], False, status_code=429, retry_after_seconds=3)
+            return await super().embed(texts)
+
+    embedder = RateLimited()
+    index = IndexProject(projects, assets, chunks, embedder, vectors, sleep=sleep)
+    result = await index.execute(IndexProjectCommand(1))
+    assert result.outcome == "success"
+    assert result.failed_chunk_ids == []
+    assert embedder.calls == 3 and delays == [3, 3]
+    assert assets.assets[1].asset_status == AssetStatus.INDEXED.value
+    assert [item["document"].text for item in vectors.documents] == ["Battery"]
 
 
 class FakePromptBuilder:

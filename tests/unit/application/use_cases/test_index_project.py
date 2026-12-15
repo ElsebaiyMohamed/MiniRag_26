@@ -1,5 +1,8 @@
 
 import asyncio
+from unittest.mock import AsyncMock, Mock
+
+import pytest
 
 from application.ports import (
     EmbeddingResult,
@@ -41,6 +44,9 @@ class FakeChunkRepository:
     async def get_page(self, asset_id, page_no, page_size):
         self.calls.append((asset_id, page_no, page_size))
         return self.pages.get((asset_id, page_no), [])
+
+    async def count_asset_chunks(self, asset_id):
+        return sum(len(chunks) for (chunk_asset_id, _), chunks in self.pages.items() if chunk_asset_id == asset_id)
 
 
 class FakeEmbedder:
@@ -108,6 +114,7 @@ def build_use_case(
     embedding_result=None,
     insert_result=None,
     collection_result=True,
+    **options,
 ):
     asset_repository = FakeAssetRepository(assets)
     chunk_repository = FakeChunkRepository(pages)
@@ -123,6 +130,7 @@ def build_use_case(
         chunk_repository=chunk_repository,
         embedder=embedder,
         vector_store=vector_store,
+        **options,
     )
 
     return (
@@ -141,6 +149,69 @@ def make_chunk(chunk_id, asset_id=20):
         text=f"Chunk {chunk_id}",
         metadata={"source": "document.txt"},
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("size", "expected"), [
+    (0, []), (2, [[1, 2]]), (3, [[1, 2], [3]]), (5, [[1, 2], [3, 4], [5]]),
+])
+async def test_batch_boundaries(size, expected, caplog):
+    chunks = [make_chunk(i + 1) for i in range(size)]
+    case, _, repository, embedder, store = build_use_case(
+        [ProjectAsset(20, "file.txt", AssetStatus.CHUNKED.value)],
+        {(20, 1): chunks}, embedding_batch_size=2, page_size=7, max_concurrency=2,
+    )
+    active = peak = 0
+
+    async def embed(texts):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        await asyncio.sleep(0)
+        active -= 1
+        return EmbeddingResult([[float(text[-1])] * 3 for text in texts], True)
+
+    embedder.embed = AsyncMock(side_effect=embed)
+    store.insert_many = AsyncMock(side_effect=lambda **kw: VectorInsertResult(len(kw["texts"]), 0))
+    with caplog.at_level("INFO"):
+        result = await case.execute(IndexProjectCommand(1))
+    assert repository.calls[0] == (20, 1, 7)
+    assert peak == min(2, len(expected))
+    assert result.call_status["chunk_success"] == size
+    assert [call.kwargs["chunk_ids"] for call in store.insert_many.await_args_list] == expected
+    for call in store.insert_many.await_args_list:
+        assert [v[0] for v in call.kwargs["vectors"]] == call.kwargs["chunk_ids"]
+    if size:
+        assert f"done={size} total={size} rate=" in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("status", "attempts"), [(400, 1), (429, 4), (501, 4), (599, 4), (600, 1)])
+async def test_retry_budget_and_continue_after_failed_batch(status, attempts):
+    sleep = AsyncMock()
+    metrics = Mock()
+    case, assets, _, embedder, store = build_use_case(
+        [ProjectAsset(i, "file.txt", AssetStatus.CHUNKED.value) for i in (20, 21)],
+        {(20, 1): [make_chunk(1), make_chunk(2)], (21, 1): [make_chunk(3, 21)]},
+        embedding_batch_size=1, sleep=sleep, jitter=lambda low, high: high, metrics=metrics,
+    )
+
+    async def embed(texts):
+        if texts == ["Chunk 1"]:
+            return EmbeddingResult([], False, status_code=status)
+        return EmbeddingResult([[1, 2, 3]], True)
+
+    embedder.embed = AsyncMock(side_effect=embed)
+    result = await case.execute(IndexProjectCommand(1))
+    assert embedder.embed.await_count == attempts + 2
+    assert [call.args[0] for call in sleep.await_args_list] == [0.625, 1.25, 2.5][:attempts-1]
+    assert result.failed_chunk_ids == [1]
+    assert result.call_status["chunk_failed"] == 2
+    assert [call["chunk_ids"] for call in store.insert_calls] == [[2], [3]]
+    assert assets.status_updates == [(21, AssetStatus.INDEXED.value)]
+    assert metrics.embedding.call_count == attempts + 2
+    metrics.chunks.assert_any_call("failed", 2)
+    metrics.chunks.assert_any_call("indexed", 1)
 
 
 def test_index_project_success_with_pagination():
@@ -246,7 +317,7 @@ def test_index_project_deletes_all_asset_vectors_on_partial_failure():
             vectors=[[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]],
             success=True,
         ),
-        insert_result=VectorInsertResult(success=1, failed=1),
+        insert_result=VectorInsertResult(success=1, failed=1, failed_chunk_ids=(2,)),
     )
 
     result = asyncio.run(
@@ -254,6 +325,7 @@ def test_index_project_deletes_all_asset_vectors_on_partial_failure():
     )
 
     assert result.outcome == "failed"
+    assert result.failed_chunk_ids == [2]
     assert result.call_status == {
         "file_success": 0,
         "file_failed": 1,
