@@ -70,6 +70,7 @@ the exact string values rather than relying on message wording.
 | `VECTORDB_SEARCH_SUCCESS`             | `vectordb search success`                                               |
 | `RAG_ANSWER_SUCCESS`                  | `rag answer success`                                                    |
 | `RAG_ANSWER_ERROR`                    | `rag answer error`                                                      |
+| `NO_RELEVANT_CONTEXT`                 | `NO_RELEVANT_CONTEXT`                                                   |
 | `EMBEDDING_GENERATION_ERROR`           | `EMBEDDING_GENERATION_ERROR`                                             |
 
 `EMBEDDING_GENERATION_ERROR` is a `ResponseSignal` enum member and is returned
@@ -493,6 +494,8 @@ Results are sorted best first. A higher `score` means more similar. The search u
 
 Retrieval-augmented answer. The injected `AnswerQuestion` use case reuses `SearchProject`: the question is embedded, the closest chunks are retrieved, a prompt is built from the localized template, and the generation model answers using only those documents.
 
+When `RETRIEVAL_MIN_SCORE` is set, chunks with a lower normalized similarity score are excluded before prompt construction. The default is unset, which leaves retrieval unfiltered. If no chunks remain, the endpoint returns HTTP 200 with `signal: NO_RELEVANT_CONTEXT` and a localized no-answer message without calling the generation model. Cosine scores range from -1 to 1. Dot-product scores have no fixed range. The setting affects answer generation and does not change semantic-search results.
+
 **Body**: same query fields as search (`text`, `limit`), plus optional `debug` (boolean, default `false`). The shared request schema also exposes `debug` for search, but only the answer endpoint uses it.
 
 ```bash
@@ -544,6 +547,15 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/answer/1 \
 
 Without `"debug": true`, the successful response contains only `signal` and `answer`.
 
+If retrieval is empty or every chunk is below the configured score threshold, the endpoint returns:
+
+```json
+{
+  "signal": "NO_RELEVANT_CONTEXT",
+  "answer": "I couldn't find this in the project's documents."
+}
+```
+
 | Field          | Description                                                                                                         |
 |----------------|---------------------------------------------------------------------------------------------------------------------|
 | `answer`       | The model's reply                                                                                                   |
@@ -561,7 +573,8 @@ retrieved metadata but are omitted from the prompt to leave room for evidence.
 |--------|------------------------------|------------------------------------------------------------------------------------------|
 | `404`  | `project not found`          | The project does not exist                                                               |
 | `502`  | `EMBEDDING_GENERATION_ERROR` | Upstream embedding provider failed during query embedding                                |
-| `502`  | `rag answer error`           | Nothing was retrieved from the vector store, or the generation provider failed/timed out |
+| `200`  | `NO_RELEVANT_CONTEXT`        | No retrieved chunk met the optional score threshold, or the result set was empty         |
+| `502`  | `rag answer error`           | The generation provider failed or timed out                                              |
 
 ---
 

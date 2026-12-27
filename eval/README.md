@@ -24,6 +24,20 @@ The complete grid is:
 
 The campaign uses `qwen3:4b` for generation and `qwen3-embedding:4b` for 2560-dimensional embeddings. [The model manifest](ollama-model-manifest.json) records model digests and runtime details. Generation uses a 4096-token budget and compact citation metadata. Empty answers count as failures even when HTTP succeeds. The campaign saves a failed report and stops for diagnosis.
 
+## Retrieval threshold snapshot
+
+`RETRIEVAL_MIN_SCORE` is optional and only filters context before answer generation. Unset disables filtering. A no-context result returns `NO_RELEVANT_CONTEXT` without a generation call. Score direction is normalized so larger values indicate greater similarity. Cosine similarity ranges from -1 to 1, while dot-product similarity has no fixed range.
+
+Use the calibration command to inspect a small retrieval-only sample of answerable and unanswerable questions. It does not re-index the corpus and does not call generation. The defaults select five questions from each class per language, for 20 searches total. The project must already be indexed with the configured embedding model.
+
+```powershell
+.venv/Scripts/python.exe -m eval.calibrate_threshold --config eval/.env.app --project-id 100000 --output eval/results/threshold-snapshot.json
+```
+
+The JSON report includes dataset fingerprint, selected threshold, aggregate and EN/AR threshold curves, retrieved scores, and failures. Review the sample size and per-language false-refusal and evidence-retention rates before setting `RETRIEVAL_MIN_SCORE`. This snapshot is a quick calibration aid, not a full benchmark or a quality guarantee.
+
+The latest local snapshot used project `120000` and produced 20/20 successful searches. Its aggregate selected threshold was `0.508` with 0.900 answerable-evidence retention and 1.000 unanswerable refusal. EN was `0.508` with 1.000/1.000 retention/refusal. AR was `0.400` with 0.800/1.000 retention/refusal and a 0.200 false-refusal rate. These figures come from five answerable and five unanswerable questions per language and should be replaced when the corpus, embedding model, or retrieval policy changes.
+
 ## Generation scoring
 
 [generation.json](datasets/automotive/generation.json) selects the slow warm-up and idle fuel trim cases in each language by query ID. The evaluator sends the original question to search and asks for a short diagnostic phrase in the localized system prompt. Only the scorer reads the accepted answers. Reports include the IDs, scoring version and a fingerprint of the references and instructions. A changed fingerprint requires a fresh campaign directory.

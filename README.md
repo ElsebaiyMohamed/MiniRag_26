@@ -66,6 +66,7 @@ It is now being developed beyond the course: new file formats, advanced chunking
 - **Pluggable LLM providers:** Cohere and any OpenAI-compatible API (including local models via [Ollama](#using-a-local-model-with-ollama)).
 - **Vector search:** PostgreSQL + pgvector (the only supported vector backend today).
 - **Semantic search** and **RAG answering** with localized prompt templates (English and Arabic).
+  - Optional `RETRIEVAL_MIN_SCORE` filtering for answer generation. When no retrieved chunk meets the threshold, the API returns a localized `NO_RELEVANT_CONTEXT` response and skips generation. See [configuration](docs/Configuration.md) and [API behavior](docs/Api.md).
 - **Observability:** Prometheus metrics, Grafana, node-exporter and Postgres exporter included; `/metrics` supports API-key or dedicated scrape-token authentication.
 - **API security:** opt-in API-key authentication with SHA-256 hash storage, Bearer support, key rotation, and a public health endpoint.
 - **Containerized:** one `docker compose` command brings up the full stack, with Alembic migrations run on startup.

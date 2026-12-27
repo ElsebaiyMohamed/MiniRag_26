@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add optional retrieval score filtering before answer generation, localized `NO_RELEVANT_CONTEXT` responses when no evidence remains, grounded bilingual prompts, and a small retrieval-only threshold calibration snapshot for EN/AR answerable and unanswerable automotive questions (`#83`).
 - Configure database indexing page size, embedding request batch size, concurrency, and bounded retries. Report affected chunk IDs and indexing progress, and expose Prometheus embedding and chunk metrics (`#82`).
 - Add a resumable 840-setup automotive benchmark campaign with a fresh baseline, four fixed generation samples per setup (2 EN and 2 AR), ordered paired EN/AR tables, and millisecond timings for loading, chunking, embedding, vector insertion/retrieval and generation. Exclude per-call Ollama model-loading durations while retaining raw timing evidence. Display scores/deltas to three decimal places and millisecond timings to two, preserving raw JSON precision.
 - Score short diagnostic answers against versioned reference phrases. Report exact-match accuracy, token precision, recall and F1 in per-run and global comparisons. Retain individual scores and references in JSON and reject incompatible checkpoints.

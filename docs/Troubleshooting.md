@@ -266,9 +266,15 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
 
 ### Answer returns `rag answer error`
 
-**Cause:** retrieval found nothing, or the generation provider returned no text.
+**Cause:** the generation provider returned no text or failed.
 
 **Fix:** confirm search works for the same question and project. Then check the generation model ID, API key, `OPENAI_API_URL`, and the API log.
+
+### Answer returns `NO_RELEVANT_CONTEXT`
+
+**Cause:** retrieval returned no chunks, or every retrieved chunk scored below the optional `RETRIEVAL_MIN_SCORE` setting. Generation is intentionally skipped in this case.
+
+**Fix:** inspect the semantic-search results and scores. Leave `RETRIEVAL_MIN_SCORE` unset to disable filtering, or calibrate a threshold against representative answerable and unanswerable questions with `python -m eval.calibrate_threshold`. Cosine similarity is in `[-1, 1]`; dot-product scores have no fixed range. Calibration is a small retrieval-only snapshot and does not call the generation model.
 
 ### Answers are in the wrong language or ignore the documents
 
