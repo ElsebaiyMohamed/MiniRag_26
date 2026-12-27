@@ -126,7 +126,7 @@ curl http://localhost:8000/
 ```json
 {
   "app_name": "MiniRag_26",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Question Answering System"
 }
 ```
@@ -140,7 +140,7 @@ Returns the canonical application version declared in `pyproject.toml`.
 
 ```json
 {
-  "version": "1.5.0"
+  "version": "1.6.0"
 }
 ```
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "MiniRag_26",
     "description": "Question Answering System",
-    "version": "1.5.0"
+    "version": "1.6.0"
   },
   "paths": {
     "/": {
@@ -22,7 +22,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ]
       }
     },
     "/version": {
@@ -41,7 +46,36 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ]
+      }
+    },
+    "/formats": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Read Formats",
+        "operationId": "read_formats_formats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ]
       }
     },
     "/api/v1/data/upload/{project_id}": {
@@ -52,6 +86,11 @@
         ],
         "summary": "Upload",
         "operationId": "upload_api_v1_data_upload__project_id__post",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "project_id",
@@ -131,6 +170,11 @@
         ],
         "summary": "Process Endpoint",
         "operationId": "process_endpoint_api_v1_data_process__project_id__post",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "project_id",
@@ -203,6 +247,11 @@
         ],
         "summary": "Index Project",
         "operationId": "index_project_api_v1_nlp_index_push__project_id__post",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "project_id",
@@ -254,6 +303,11 @@
         ],
         "summary": "Index Search",
         "operationId": "index_search_api_v1_nlp_index_search__project_id__post",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "project_id",
@@ -305,6 +359,11 @@
         ],
         "summary": "Index Answer",
         "operationId": "index_answer_api_v1_nlp_index_answer__project_id__post",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "project_id",
@@ -355,7 +414,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File"
           }
         },
@@ -389,8 +448,7 @@
                 "type": "null"
               }
             ],
-            "title": "Chunker",
-            "default": "default"
+            "title": "Chunker"
           },
           "chunk_size": {
             "anyOf": [
@@ -526,6 +584,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
       }
     }
   }
