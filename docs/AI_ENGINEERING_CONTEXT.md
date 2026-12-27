@@ -1,8 +1,8 @@
-# MiniRag_26 — Repository Context (verified 2026-12-10)
+# MiniRag_26 — Repository Context (verified 2026-12-27)
 
 Repository: https://github.com/ElsebaiyMohamed/MiniRag_26
 Default branch: `main`; active integration/development branch: `dev`.
-Repository version in `pyproject.toml` at inspection: `1.5.0`.
+Repository version in `pyproject.toml` at inspection: `1.6.0`.
 Python requirement: `>=3.13.14`.
 
 ## Stack
