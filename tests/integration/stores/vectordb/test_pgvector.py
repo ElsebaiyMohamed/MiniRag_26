@@ -79,6 +79,18 @@ async def test_pgvector_collection_insert_search_and_asset_delete(pgvector_sessi
 
         results = await store.search_by_vector(collection_name, [1.0, 0.0], limit=2)
         assert [result.text for result in results] == ["nearest", "other asset"]
+        assert all(-1 <= result.score <= 1 for result in results)
+        dot_store = PgVector(
+            db_client=pgvector_session_factory,
+            default_vector_size=2,
+            distance_method="dot",
+            index_threshold=1000,
+        )
+        dot_results = await dot_store.search_by_vector(
+            collection_name, [2.0, 0.0], limit=2
+        )
+        assert [result.score for result in dot_results] == [2.0, 0.0]
+        assert dot_results[0].score > dot_results[1].score
         assert await store.delete_embeddings_by_asset_id(collection_name, asset_one.asset_id) == 1
         remaining = await store.search_by_vector(collection_name, [1.0, 0.0], limit=2)
         assert [result.text for result in remaining] == ["other asset"]

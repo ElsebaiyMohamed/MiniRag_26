@@ -11,6 +11,8 @@ system_prompt = Template("\n".join([
     "Ignore the documents that are not relevant to the user's query.",
     "You can applogize to the user if you are not able to generate a response.",
     "You have to generate response in the same language as the user's query.",
+    "Answer only from the provided context. If it does not contain the answer, say you could not find it and do not guess.",
+    "Cite source and page references from the context when they are available.",
     "Be polite and respectful to the user.",
     "Be precise and concise in your response. Avoid unnecessary information.",
 ]))

@@ -104,6 +104,7 @@ If you run behind the bundled Nginx, its own upload limit also applies. See [Dep
 | `EMBEDDING_MAX_CONCURRENCY` | no | `1` | Maximum concurrent indexing embedding requests per worker. |
 | `EMBEDDING_MAX_RETRIES` | no | `3` | Maximum retries for rate limit and server errors. |
 | `EMBEDDING_RETRY_BASE_DELAY_SEC` | no | `0.5` | Base delay for exponential retry backoff. `Retry-After` is honored when supplied. |
+| `RETRIEVAL_MIN_SCORE` | no | unset | Minimum normalized similarity score passed to answer generation. Unset disables score filtering. Cosine similarity is in `[-1, 1]`; dot-product similarity has no fixed range. |
 | `CSV_ROWS_PER_DOC`           | no       | `20`     | Number of CSV data rows grouped into each loaded document. Must be greater than zero.                              |
 | `CSV_MAX_ROWS`               | no       | `100000` | Maximum number of CSV data rows accepted per file. Files exceeding the limit are rejected.                         |
 | `XLSX_ROWS_PER_DOC`          | no       | `20`     | Number of XLSX data rows grouped into each loaded document, independently of CSV batching. Must be greater than zero. |

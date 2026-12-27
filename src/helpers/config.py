@@ -58,6 +58,7 @@ class Settings(DatabaseSettings):
     EMBEDDING_MAX_CONCURRENCY: int = Field(default=1, ge=1)
     EMBEDDING_MAX_RETRIES: int = Field(default=3, ge=0)
     EMBEDDING_RETRY_BASE_DELAY_SEC: float = Field(default=0.5, ge=0, allow_inf_nan=False)
+    RETRIEVAL_MIN_SCORE: float | None = Field(default=None, allow_inf_nan=False)
 
     AUTH_ENABLED: bool = False
     API_KEYS: str = ""
