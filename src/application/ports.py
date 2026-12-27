@@ -1,5 +1,5 @@
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Protocol
 
@@ -141,7 +141,7 @@ class ChunkerInfo(Protocol):
 class ChunkerResolver(Protocol):
     """Resolves a configured chunker."""
 
-    def get_chunker(self, name: str) -> ChunkerInfo:
+    def get_chunker(self, name: str | None) -> ChunkerInfo:
         ...
 
 
@@ -184,6 +184,9 @@ class EmbeddingResult:
     vectors: list[list[float]]
     success: bool
     error: str | None = None
+    total_tokens: int | None = None
+    status_code: int | None = None
+    retry_after_seconds: float | None = None
 
 
 @dataclass(frozen=True)
@@ -192,6 +195,13 @@ class VectorInsertResult:
 
     success: int
     failed: int
+    failed_chunk_ids: tuple[int, ...] = ()
+
+
+class IndexingMetrics(Protocol):
+    def embedding(self, outcome: str, elapsed_seconds: float) -> None: ...
+
+    def chunks(self, outcome: str, count: int) -> None: ...
 
 
 class ChunkRepository(Protocol):
@@ -206,6 +216,9 @@ class ChunkRepository(Protocol):
         ...
 
     async def delete_project(self, project_id: int) -> int:
+        ...
+
+    async def count_asset_chunks(self, asset_id: int) -> int:
         ...
 
 
@@ -281,6 +294,7 @@ class RetrievedChunk:
 
     text: str
     score: float
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class QueryEmbedder(Protocol):

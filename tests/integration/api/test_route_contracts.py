@@ -175,6 +175,19 @@ async def test_process_route_builds_command_and_records_per_file_metrics(monkeyp
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("body,expected", [({}, None), ({"chunker": None}, None), ({"chunker": "default"}, "default")])
+async def test_process_route_preserves_configured_strategy_selection(body, expected):
+    use_case = FakeUseCase(ProcessProjectResult(
+        outcome="processed", total_no_files=1, no_files_proceeds=1,
+        no_files_success=1, no_records_added=1, file_results=[],
+    ))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=build_app(process=use_case)), base_url="http://test") as client:
+        response = await client.post("/api/v1/data/process/32", json=body)
+    assert response.status_code == 200
+    assert use_case.commands[0].chunker == expected
+
+
+@pytest.mark.asyncio
 async def test_index_route_builds_command_with_boolean_reset_and_default_page_size():
     use_case = FakeUseCase(
         IndexProjectResult(
@@ -196,7 +209,7 @@ async def test_index_route_builds_command_with_boolean_reset_and_default_page_si
 
     assert response.status_code == 200
     assert use_case.commands == [
-        IndexProjectCommand(project_id=33, do_reset=True, page_size=10)
+        IndexProjectCommand(project_id=33, do_reset=True, page_size=None)
     ]
 
 
@@ -301,3 +314,31 @@ async def test_invalid_route_requests_return_validation_errors(method, path, kwa
 
     assert response.status_code == 422
     assert all(not use_case.commands for use_case in use_cases)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("chunk_size", "overlap_size"),
+    [(0, 0), (10, -1), (10, 10), (10, 11), (None, 0), (10, None)],
+)
+async def test_process_rejects_invalid_chunk_parameters(
+    chunk_size,
+    overlap_size,
+):
+    process = FakeUseCase(None)
+    app = build_app(process=process)
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        response = await client.post(
+            "/api/v1/data/process/1",
+            json={"chunk_size": chunk_size, "overlap_size": overlap_size},
+        )
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "signal": ResponseSignal.INVALID_CHUNK_PARAMS.value
+    }
+    assert process.commands == []

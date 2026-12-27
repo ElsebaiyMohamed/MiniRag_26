@@ -1,113 +1,80 @@
-from typing import Iterable, List
+"""Exact character windows over consecutive pages from one source file."""
 
-from .base import Chunk
+from collections.abc import Iterable
+from itertools import groupby
+
 from ..loaders import LoadedDocument
+from .base import Chunk
+from .metadata import chunk_metadata
 
 
 class DefaultChunker:
-    """Apply newline-based splitting while preserving document context."""
+    """Preserve loaded text verbatim; only size and overlap determine cuts."""
+
+    def __init__(self, max_tokens: int = 8192):
+        # Retained for callers of the old constructor/factory. It does not affect
+        # character windows; provider token limits belong outside this chunker.
+        if max_tokens <= 0:
+            raise ValueError("max_tokens must be positive")
 
     def chunk(
         self,
         documents: Iterable[LoadedDocument],
         chunk_size: int,
         chunk_overlap: int,
-    ) -> List[Chunk]:
-        # Note: chunk_overlap is accepted per protocol contract but ignored
-        # per legacy rules.
-        chunks: List[Chunk] = []
-        current_chunk_text = ""
-        current_metadata = {}
-        order = 1
+    ) -> list[Chunk]:
+        if (
+            not isinstance(chunk_size, int)
+            or isinstance(chunk_size, bool)
+            or not isinstance(chunk_overlap, int)
+            or isinstance(chunk_overlap, bool)
+            or chunk_size <= 0
+            or not 0 <= chunk_overlap < chunk_size
+        ):
+            raise ValueError("chunk_overlap must satisfy 0 <= overlap < chunk_size")
 
-        for doc in documents:
-            doc_text = doc.text or ""
-            doc_metadata = doc.metadata or {}
-
-            # Keep DOCX sections, XLSX worksheets, and EPUB chapters in
-            # separate chunks so metadata remains aligned with the content.
-            section_changed = (
-                "section" in doc_metadata
-                and doc_metadata.get("section")
-                != current_metadata.get("section")
-            )
-            sheet_context_changed = (
-                "sheet" in doc_metadata or "sheet" in current_metadata
-            ) and (
-                doc_metadata.get("sheet") != current_metadata.get("sheet")
-                or doc_metadata.get("columns") != current_metadata.get("columns")
-                or doc_metadata.get("source") != current_metadata.get("source")
-            )
-            chapter_context_changed = (
-                "chapter_index" in doc_metadata
-                or "chapter_index" in current_metadata
-            ) and (
-                doc_metadata.get("chapter_index")
-                != current_metadata.get("chapter_index")
-                or doc_metadata.get("source") != current_metadata.get("source")
-            )
-            if current_chunk_text and (
-                section_changed
-                or sheet_context_changed
-                or chapter_context_changed
-            ):
+        chunks = []
+        for _, group in groupby(documents, key=_source_identity):
+            pages = []
+            parts = []
+            offset = 0
+            for document in group:
+                text = document.text or ""
+                if text:
+                    pages.append((offset, offset + len(text), document))
+                    parts.append(text)
+                    offset += len(text)
+            text = "".join(parts)
+            first_page = 0
+            for start, end in self._windows(text, chunk_size, chunk_overlap):
+                while pages[first_page][1] <= start:
+                    first_page += 1
+                last_page = first_page
+                while last_page < len(pages) and pages[last_page][0] < end:
+                    last_page += 1
+                chunk_text = text[start:end]
                 chunks.append(
                     Chunk(
-                        text=current_chunk_text.strip(),
-                        order=order,
-                        metadata=current_metadata,
+                        text=chunk_text,
+                        order=len(chunks) + 1,
+                        metadata=chunk_metadata(
+                            pages[first_page:last_page], start, end, chunk_text
+                        ),
                     )
                 )
-                order += 1
-                current_chunk_text = ""
-
-            lines = doc_text.split("\n")
-            sheet_context = []
-            if "sheet" in doc_metadata:
-                sheet_context = [
-                    f"Sheet: {doc_metadata['sheet']}",
-                    f"Columns: {', '.join(doc_metadata.get('columns', []))}",
-                ]
-                if lines[:2] == sheet_context:
-                    lines = lines[2:]
-
-            for line in lines:
-                cleaned_line = line.strip()
-                # Discard lines of length <= 1
-                if len(cleaned_line) <= 1:
-                    continue
-
-                # Repeat XLSX sheet context at the start of each resulting chunk.
-                if not current_chunk_text:
-                    current_chunk_text = "\n".join(sheet_context)
-                    current_metadata = doc_metadata
-
-                current_chunk_text += (
-                    "\n" if current_chunk_text else ""
-                ) + cleaned_line
-
-                # If adding this line exceeds chunk_size, flush the current chunk.
-                if len(current_chunk_text) > chunk_size:
-                    chunks.append(
-                        Chunk(
-                            text=current_chunk_text.strip(),
-                            order=order,
-                            metadata=current_metadata,
-                        )
-                    )
-                    order += 1
-                    current_chunk_text = ""
-
-
-
-        # Flush any remaining text in the buffer
-        if current_chunk_text:
-            chunks.append(
-                Chunk(
-                    text=current_chunk_text.strip(),
-                    order=order,
-                    metadata=current_metadata,
-                )
-            )
-
         return chunks
+
+    def _windows(self, text: str, size: int, overlap: int):
+        for start in range(0, len(text), size - overlap):
+            end = min(start + size, len(text))
+            yield start, end
+            # Do not emit an extra chunk containing only overlap.
+            if end == len(text):
+                break
+
+
+def _source_identity(document: LoadedDocument):
+    metadata = document.metadata or {}
+    source = metadata.get("source") or metadata.get("file_path")
+    # Without file identity, joining pages could silently merge different files.
+    return str(source) if source else object()

@@ -1,5 +1,4 @@
 from application.ports import (
-    ProjectSearchVectorStore,
     RetrievedChunk,
     VectorInsertResult,
     VectorStore,
@@ -58,6 +57,7 @@ class PgVectorStoreAdapter(VectorStore):
         return VectorInsertResult(
             success=int(result.get("success", 0)),
             failed=int(result.get("failed", 0)),
+            failed_chunk_ids=tuple(result.get("failed_chunk_ids", ())),
         )
 
     async def search(
@@ -83,6 +83,7 @@ class PgVectorStoreAdapter(VectorStore):
             RetrievedChunk(
                 text=document.text,
                 score=document.score,
+                metadata=getattr(document, "metadata", {}) or {},
             )
             for document in result
         ]

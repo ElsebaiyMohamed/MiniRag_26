@@ -198,6 +198,21 @@ def test_parse_response_uses_billed_units_when_token_usage_is_unavailable(provid
 
 
 @pytest.mark.asyncio
+async def test_document_error_preserves_retry_metadata(provider):
+    provider.set_embedding_model("test", 3)
+    error = RuntimeError()
+    error.status_code = 503
+    error.headers = {"retry-after": "Wed, 21 Oct 2015 07:28:00 GMT"}
+    with patch.object(provider.client, "embed", new_callable=AsyncMock) as embed:
+        embed.side_effect = error
+        result = await provider.embed_text(["one"], document_type="document")
+    assert embed.await_args.kwargs["request_options"] == {"max_retries": 0}
+    assert result.status_code == 503 and result.retry_after_seconds == 0
+    assert "retry_after_seconds" not in result.model_dump()
+    assert "status_code" not in result.model_dump()
+
+
+@pytest.mark.asyncio
 async def test_embed_text_selects_query_input_type_and_forwards_batch(provider):
     provider.set_embedding_model("embed-english-v3.0", embedding_size=3)
     response = SimpleNamespace(

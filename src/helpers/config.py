@@ -3,6 +3,7 @@ import logging
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,15 +33,32 @@ class Settings(DatabaseSettings):
 
     FILE_ALLOWED_EXTENTIONS: list
     FILE_MAX_SIZE_IN_MB: int
+    PAGE_WIDTH_MM: float = Field(default=210, gt=0, allow_inf_nan=False)
+    PAGE_HEIGHT_MM: float = Field(default=297, gt=0, allow_inf_nan=False)
+    PAGE_MARGIN_MM: float = Field(default=20, ge=0, allow_inf_nan=False)
+    PAGE_CHARACTER_WIDTH_MM: float = Field(default=2.125, gt=0, allow_inf_nan=False)
+    PAGE_LINE_HEIGHT_MM: float = Field(default=5.14, gt=0, allow_inf_nan=False)
+    CSV_ROWS_PER_PAGE: int | None = Field(default=None, ge=1)
+    XLSX_ROWS_PER_PAGE: int | None = Field(default=None, ge=1)
     CSV_ROWS_PER_DOC: int = Field(default=20, ge=1)
     CSV_MAX_ROWS: int = Field(default=100_000, ge=1)
     XLSX_ROWS_PER_DOC: int = Field(default=20, ge=1)
     XLSX_MAX_CELLS: int = Field(default=1_000_000, ge=1)
     XLSX_SKIP_HIDDEN_SHEETS: bool = True
     EPUB_MAX_CHARS: int = Field(default=5_000_000, ge=1)
+    # Deprecated compatibility setting; default chunking is character-only.
+    EMBED_MAX_TOKENS: int = Field(default=8192, ge=1)
+    CHUNKER: Literal["default", "recursive"] = "default"
+    AR_NORMALIZE: Literal["off", "basic", "aggressive"] = "off"
 
     FILE_DEAFAULT_CHUNK_SIZE: int
     PROCESSING_MAX_CONCURRENCY: int = Field(default=2, ge=1)
+    EMBEDDING_BATCH_SIZE: int | None = Field(default=None, ge=1)
+    INDEX_PAGE_SIZE: int = Field(default=500, ge=1)
+    EMBEDDING_MAX_CONCURRENCY: int = Field(default=1, ge=1)
+    EMBEDDING_MAX_RETRIES: int = Field(default=3, ge=0)
+    EMBEDDING_RETRY_BASE_DELAY_SEC: float = Field(default=0.5, ge=0, allow_inf_nan=False)
+    RETRIEVAL_MIN_SCORE: float | None = Field(default=None, allow_inf_nan=False)
 
     AUTH_ENABLED: bool = False
     API_KEYS: str = ""
@@ -74,6 +92,8 @@ class Settings(DatabaseSettings):
 
     @model_validator(mode="after")
     def _check_provider_keys(self):
+        if min(self.PAGE_WIDTH_MM, self.PAGE_HEIGHT_MM) <= 2 * self.PAGE_MARGIN_MM:
+            raise ValueError("Page dimensions must exceed twice PAGE_MARGIN_MM")
         hashes = [value.strip() for value in self.API_KEYS.split(",") if value.strip()]
         if any(
             not re.fullmatch(r"[0-9a-fA-F]{64}", value)

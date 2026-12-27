@@ -1,8 +1,8 @@
-# MiniRag_26 — Repository Context (verified 2026-11-28)
+# MiniRag_26 — Repository Context (verified 2026-12-27)
 
 Repository: https://github.com/ElsebaiyMohamed/MiniRag_26
 Default branch: `main`; active integration/development branch: `dev`.
-Repository version in `pyproject.toml` at inspection: `1.3.0`.
+Repository version in `pyproject.toml` at inspection: `1.6.0`.
 Python requirement: `>=3.13.14`.
 
 ## Stack
@@ -22,7 +22,7 @@ Python, uv, FastAPI, Uvicorn, Pydantic v2, Pydantic Settings, SQLAlchemy async, 
 - `src/routes/`: base, data, and NLP HTTP routers. Routes do not read `request.app` or construct adapters/repositories.
 - `src/controllers/`: legacy controller classes; `NLPController` still contains collection-inspection helpers not exposed through the current HTTP routes.
 - `src/ingestion/loaders/`: DocumentLoader, LoaderRegistry, TXT/Markdown/CSV loaders, and optional PDF/DOCX/XLSX/EPUB loaders.
-- `src/ingestion/chunkers/`: Chunker protocol, default newline chunker, factory.
+- `src/ingestion/chunkers/`: Chunker protocol, default character chunker, factory.
 - `src/models/`: data models, Pydantic schemas, enums, SQLAlchemy schemas and Alembic.
 - `src/stores/llm/`: LLMInterface, LLMProviderFactory, Cohere/OpenAI providers, prompt parser and EN/AR templates.
 - `src/stores/vectordb/`: VectorDBInterface, VectorDBProviderFactory, pgvector provider.
@@ -32,6 +32,18 @@ Python, uv, FastAPI, Uvicorn, Pydantic v2, Pydantic Settings, SQLAlchemy async, 
 - `docs/`: Development, API, Configuration, Deployment, Monitoring, Troubleshooting, provider guide and changelog.
 
 ## Current architecture
+
+Loader update: all supported formats emit page-scoped documents with identical
+metadata keys; see `docs/LoaderPages.md`. `pagination.py` owns deterministic fallback
+layout, file/page totals and half-open section/row spans. DOCX heading changes can
+share a page; EPUB chapters may span logical pages. Page layout is configured in
+Settings and wired by the composition root. The default chunker slices exact character windows across pages of one file, with
+exact overlap and clipped `page_ranges`/`content_spans`; see `docs/Chunking.md`.
+An opt-in `recursive` strategy selects EN/AR structural boundaries using the same
+range attribution. `CHUNKER` selects the strategy for omitted/null process inputs;
+explicit requests override it. `AR_NORMALIZE` runs symmetrically in document/query
+embedding adapters, preserving stored text. Defaults remain `default`/`off`.
+See `docs/RecursiveChunking.md` for the boundary rules and measured tradeoffs.
 
 The application uses a ports-and-adapters architecture. The FastAPI layer is now thin and dependency-injected. `main.py` starts the application through its lifespan and stores the composed `Container` in `app.state.container`. `bootstrap/container.py` owns construction and cleanup. Routers receive use cases through `api/deps.py`, return mapped results through `api/responses.py`, and do not access `request.app`. `api/handlers.py` centrally maps domain exceptions. Do not reintroduce route-level infrastructure construction or app-attribute lookups.
 
@@ -44,7 +56,7 @@ The application uses a ports-and-adapters architecture. The FastAPI layer is now
 - **`SearchProject`** (`src/application/use_cases/search_project.py`): validates project existence, embeds a search query through `QueryEmbedder`, and retrieves relevant project chunks through `ProjectSearchVectorStore`.
 - **`AnswerQuestion`** (`src/application/use_cases/answer_question.py`): reuses `SearchProject`, delegates localized prompt construction to `RAGPromptBuilder`, and delegates generation to `AnswerGenerator`.
 
-All use cases remain independent of FastAPI, SQLAlchemy, and provider-specific models. `AnswerQuestion` preserves the untrusted retrieved-document boundary through `TemplateRAGPromptBuilder`.
+All use cases remain independent of FastAPI, SQLAlchemy, and provider-specific models. Pgvector retrieval metadata is propagated through `RetrievedChunk`. Localized RAG prompts include nonempty source, page, section, chapter and table attribution as JSON; repeated page snapshots, exact character spans and layout fields remain in stored/retrieved metadata rather than consuming prompt context. `TemplateRAGPromptBuilder` preserves separate untrusted-content boundaries for both chunk text and metadata.
 
 ### Infrastructure adapters and repository responsibilities
 
@@ -79,7 +91,7 @@ Domain errors currently include `UnsupportedUploadType`, `UploadTooLarge`, `File
 
 LLM generation and embedding backends are configured independently. Provider-specific SDK behavior belongs in provider implementations/adapters. pgvector is the only current vector-store implementation.
 
-Document loading uses a shared registry. TXT, Markdown, and CSV are always available; PDF, DOCX, XLSX, and EPUB are registered only when their `pdf`, `docx`, `xlsx`, and `epub` optional dependencies are installed. DOCX extraction preserves paragraph/table body order, records heading hierarchy in section metadata, and keeps chunks separated when section metadata changes. XLSX workbooks are streamed in read-only mode, grouped independently by worksheet, and preserve worksheet/column context in each chunk. XLSX row grouping, the workbook cell limit, and hidden-sheet filtering use XLSX-specific settings independent of CSV. EPUB follows spine order, emits one document per XHTML chapter, removes script/style/navigation elements, preserves language and chapter metadata, rejects packages containing `META-INF/encryption.xml`, and enforces extracted-text and decompressed-content limits through `EPUB_MAX_CHARS`. Chunking uses a strategy protocol/factory; the built-in default is newline-based. The overlap argument is accepted but not applied by the current default chunker.
+Document loading uses a shared registry. TXT, Markdown, and CSV are always available; PDF, DOCX, XLSX, and EPUB are registered only when their `pdf`, `docx`, `xlsx`, and `epub` optional dependencies are installed. DOCX extraction preserves paragraph/table body order, records heading hierarchy in section metadata, and preserves section context through exact chunk metadata ranges. XLSX workbooks are streamed in read-only mode, grouped independently by worksheet, and preserve worksheet/column context in each chunk. XLSX row grouping, the workbook cell limit, and hidden-sheet filtering use XLSX-specific settings independent of CSV. EPUB follows spine order, emits one document per native or logical page within each XHTML chapter, removes script/style/navigation elements, preserves language and chapter metadata, rejects packages containing `META-INF/encryption.xml`, and enforces extracted-text and decompressed-content limits through `EPUB_MAX_CHARS`. Chunking uses a strategy protocol/factory; the default chunk size is 1000 Unicode characters with hard cuts, verbatim text, and exact overlap. `EMBED_MAX_TOKENS` remains accepted but is ignored by the default chunker. PDF chunk metadata includes `page_start` and `page_end`, retaining `page` as an alias for the start page. The process endpoint validates that `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
 
 ## Tests and CI
 
@@ -93,7 +105,7 @@ Test coverage includes:
 
 CI currently:
 - runs on pushes to `master`, `main`, `dev`, and `release/**`, and on pull requests targeting `master`, `main`, or `dev`;
-- installs Python 3.13.14 and runs `uv sync --frozen`;
+- installs Python 3.13.14 and runs `uv sync --frozen` for the slim matrix variant and `uv sync --frozen --extra all` for the full-format variant;
 - provisions `pgvector/pgvector:0.8.7-pg18-trixie`;
 - generates chunker golden fixtures;
 - runs `uv run pytest tests/ -v --cov=src --cov-report=term-missing`;
@@ -102,12 +114,12 @@ CI currently:
 
 Local commands:
 ```bash
-uv sync
-uv run pytest tests/ --cov=src --cov-report=term-missing
+uv sync --extra all
+.\scripts\run-tests.ps1 --cov=src --cov-report=term-missing
 uvx ruff check tests/
 ```
 
-Set `PGVECTOR_TEST_DATABASE_URL` to run the real pgvector integration test locally. Provider tests use mocked SDK clients and should not require live credentials.
+The PowerShell test runner starts the Compose pgvector service, prepares the isolated `minirag26test` database, sets `PGVECTOR_TEST_DATABASE_URL` in-process, runs a connection preflight, and then invokes pytest. It does not use the application or retrieval-evaluation database. Provider tests use mocked SDK clients and should not require live credentials.
 
 ## Important project conventions
 

@@ -62,6 +62,8 @@ def index_response(result: IndexProjectResult) -> JSONResponse:
         "project_status_before_run": result.project_status_before_run,
         "call_status": result.call_status,
     }
+    if result.failed_chunk_ids:
+        insertion_status["failed_chunk_ids"] = result.failed_chunk_ids
 
     if result.outcome == "no_files":
         return JSONResponse(
@@ -174,6 +176,16 @@ def answer_response(
         return JSONResponse(
             status_code=status.HTTP_200_OK,
             content=content,
+        )
+
+    if result.outcome == "no_relevant_context":
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={
+                "signal": ResponseSignal.NO_RELEVANT_CONTEXT.value,
+                "answer": result.answer,
+                "telemetry": {"embedding_metrics": embedding_telemetry},
+            },
         )
 
     return JSONResponse(

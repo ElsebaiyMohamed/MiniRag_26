@@ -25,12 +25,12 @@ def test_load_txt_fixture(fixture_path: Path) -> None:
 
     documents = loader.load(fixture_path)
 
-    assert len(documents) == 1
-
-    document = documents[0]
-
-    assert document.text == fixture_path.read_text(encoding="utf-8")
-    assert document.metadata == {"source": str(fixture_path)}
+    assert documents
+    assert "".join(document.text for document in documents) == fixture_path.read_text(encoding="utf-8")
+    for number, document in enumerate(documents):
+        assert document.metadata["source"] == str(fixture_path.resolve())
+        assert document.metadata["page"] == number
+        assert document.metadata["total_pages"] == len(documents)
 
 
 def test_empty_fixture_returns_empty_text() -> None:
@@ -65,10 +65,11 @@ def test_no_trailing_newline_fixture_remains_without_newline() -> None:
 
 
 def test_long_single_line_fixture_remains_one_line() -> None:
-    document = TxtLoader().load(
+    documents = TxtLoader().load(
         TXT_FIXTURE_ROOT / "edge_cases" / "long_single_line.txt"
-    )[0]
+    )
 
-    assert len(document.text) > 70_000
-    assert "\n" not in document.text
-    assert "\r" not in document.text
+    text = "".join(document.text for document in documents)
+    assert len(text) > 70_000
+    assert "\n" not in text
+    assert "\r" not in text

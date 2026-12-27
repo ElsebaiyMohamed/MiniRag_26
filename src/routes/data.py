@@ -62,12 +62,45 @@ async def upload(
     return upload_response(result)
 
 
-@data_router.post("/process/{project_id}")
+@data_router.post(
+    "/process/{project_id}",
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "description": "Chunk size and overlap are outside the supported range.",
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "signal": {
+                                "type": "string",
+                                "enum": [ResponseSignal.INVALID_CHUNK_PARAMS.value],
+                            }
+                        },
+                        "required": ["signal"],
+                    }
+                }
+            },
+        }
+    },
+)
 async def process_endpoint(
     project_id: int,
     process_request: ProcessRequest,
     use_case: ProcessProject = Depends(get_process_project_use_case),
 ) -> JSONResponse:
+    if (
+        process_request.chunk_size is None
+        or process_request.overlap_size is None
+        or process_request.chunk_size <= 0
+        or process_request.overlap_size < 0
+        or process_request.overlap_size >= process_request.chunk_size
+    ):
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={"signal": ResponseSignal.INVALID_CHUNK_PARAMS.value},
+        )
+
     result = await use_case.execute(
         ProcessProjectCommand(
             project_id=project_id,

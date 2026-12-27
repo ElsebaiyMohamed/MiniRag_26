@@ -28,13 +28,14 @@ def test_preserves_paragraph_table_and_heading_order(loader):
 
     documents = loader.load(path)
 
-    assert [document.metadata["section"] for document in documents] == [
+    assert len(documents) == 1
+    assert documents[0].metadata["sections"] == [
         "Operations",
         "Operations > Controls",
         "Recovery",
     ]
 
-    operations, controls, recovery = documents
+    operations = controls = recovery = documents[0]
     assert operations.text.index("Operations") < operations.text.index(
         "Overview paragraph"
     )
@@ -102,3 +103,31 @@ def test_rejects_corrupt_zip_package(loader, tmp_path):
 
     with pytest.raises(DocumentLoadError, match="Invalid DOCX file"):
         loader.load(path)
+
+
+def test_native_dimensions_explicit_breaks_and_section_spans(tmp_path):
+    from docx import Document
+    from docx.enum.text import WD_BREAK
+    from docx.shared import Mm
+
+    from ingestion.loaders.pagination import PageLayout
+
+    path = tmp_path / "pages.docx"
+    document = Document()
+    document.sections[0].page_width = Mm(150)
+    document.sections[0].page_height = Mm(200)
+    document.add_heading("First", 1)
+    run = document.add_paragraph("before").add_run()
+    run.add_break(WD_BREAK.PAGE)
+    run.add_text("after")
+    document.add_heading("Second", 1)
+    document.add_paragraph("ending")
+    document.save(path)
+    pages = DocxLoader(PageLayout(90, 100, 10, 2, 5)).load(path)
+    assert len(pages) == 2
+    assert pages[0].text.endswith("\f")
+    assert "after" in pages[1].text
+    assert pages[0].metadata["sections"] == ["First"]
+    assert pages[1].metadata["sections"] == ["First", "Second"]
+    assert all(p.metadata["page_size"]["width"] == pytest.approx(150, abs=0.02) for p in pages)
+    assert all(p.metadata["page_size"]["origin"] == "native" for p in pages)

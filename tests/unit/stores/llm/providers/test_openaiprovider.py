@@ -54,6 +54,22 @@ async def test_generate_text_returns_provider_result(provider):
 
 
 @pytest.mark.asyncio
+async def test_document_rate_limit_reaches_indexing_without_sdk_retries(provider):
+    from infrastructure.adapters import LLMEmbedder
+
+    provider.set_embedding_model("test", 2)
+    error = RuntimeError("sensitive provider message")
+    error.response = SimpleNamespace(status_code=429, headers={"Retry-After": "3"})
+    with patch.object(provider.client, "with_options") as options:
+        options.return_value.embeddings.create = AsyncMock(side_effect=error)
+        result = await LLMEmbedder(provider).embed(["one"])
+    options.assert_called_once_with(max_retries=0)
+    assert not result.success and result.status_code == 429
+    assert result.retry_after_seconds == 3
+    assert result.error == "RuntimeError"
+
+
+@pytest.mark.asyncio
 async def test_embed_text_unwraps_single_vector(provider):
     provider.set_embedding_model("text-embedding-3-small", embedding_size=2)
     response = MagicMock()
@@ -70,6 +86,27 @@ async def test_embed_text_unwraps_single_vector(provider):
     assert result.success is True
     assert result.content == [0.11, 0.22]
     assert result.total_tokens == 4
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("content", ["", "   ", None])
+async def test_generation_rejects_empty_final_answer_even_with_usage(provider, content):
+    provider.set_generation_model("qwen3:4b")
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+        usage=SimpleNamespace(
+            prompt_tokens=10, completion_tokens=200, total_tokens=210
+        ),
+    )
+    with patch.object(
+        provider.client.chat.completions,
+        "create",
+        new_callable=AsyncMock,
+        return_value=response,
+    ):
+        result = await provider.generate_text("question")
+    assert result.success is False
+    assert result.content is None
 
 
 @pytest.mark.asyncio

@@ -99,18 +99,44 @@ If you run behind the bundled Nginx, its own upload limit also applies. See [Dep
 | Variable                     | Required | Default  | Description                                                                                                        |
 |------------------------------|----------|----------|--------------------------------------------------------------------------------------------------------------------|
 | `PROCESSING_MAX_CONCURRENCY` | no       | `2`      | Maximum number of documents being loaded and split concurrently per application worker. Must be greater than zero. |
+| `EMBEDDING_BATCH_SIZE` | no | provider default | Chunks sent per embedding request. Defaults to 96 for Cohere and 100 for OpenAI-compatible providers. Cohere requests are capped at 96 and OpenAI-compatible requests at 2048. |
+| `INDEX_PAGE_SIZE` | no | `500` | Chunks read from the database per indexing page. |
+| `EMBEDDING_MAX_CONCURRENCY` | no | `1` | Maximum concurrent indexing embedding requests per worker. |
+| `EMBEDDING_MAX_RETRIES` | no | `3` | Maximum retries for rate limit and server errors. |
+| `EMBEDDING_RETRY_BASE_DELAY_SEC` | no | `0.5` | Base delay for exponential retry backoff. `Retry-After` is honored when supplied. |
+| `RETRIEVAL_MIN_SCORE` | no | unset | Minimum normalized similarity score passed to answer generation. Unset disables score filtering. Cosine similarity is in `[-1, 1]`; dot-product similarity has no fixed range. |
 | `CSV_ROWS_PER_DOC`           | no       | `20`     | Number of CSV data rows grouped into each loaded document. Must be greater than zero.                              |
 | `CSV_MAX_ROWS`               | no       | `100000` | Maximum number of CSV data rows accepted per file. Files exceeding the limit are rejected.                         |
 | `XLSX_ROWS_PER_DOC`          | no       | `20`     | Number of XLSX data rows grouped into each loaded document, independently of CSV batching. Must be greater than zero. |
 | `XLSX_MAX_CELLS`             | no       | `1000000`| Maximum number of worksheet cells read across a workbook. Files exceeding the limit are rejected.                    |
 | `XLSX_SKIP_HIDDEN_SHEETS`    | no       | `true`   | Skip hidden and very-hidden worksheets. Set to `false` to include them.                                              |
 | `EPUB_MAX_CHARS`             | no       | `5000000` | Maximum total extracted EPUB chapter text characters. The loader also bounds decompressed EPUB package bytes while reading. Must be greater than zero. |
+| `EMBED_MAX_TOKENS`           | no       | `8192`    | Deprecated compatibility setting; ignored by the character-only default chunker. Existing values must remain greater than zero. |
+| `CHUNKER` | no | `default` | Strategy for process requests with omitted/null `chunker`: `default` or `recursive`. Explicit request values override it. |
+| `AR_NORMALIZE` | no | `off` | Symmetric document/query embedding normalization: `off`, `basic`, or lossy `aggressive`. Original stored text is unchanged. Reindex before querying with a changed policy. |
+
+The process API's `chunk_size` defaults to 1000 Unicode characters with hard cuts and exact overlap.
+Loaded text is preserved verbatim across pages of one file. Exact `page_ranges` and clipped content
+spans retain attribution; see [Chunking](Chunking.md). Reprocess and reindex existing content after
+changing chunking parameters.
+
+See [Recursive chunking](RecursiveChunking.md) for separator priority, normalization
+rules and rollout requirements. Reprocess and reindex when changing `CHUNKER`.
 
 XLSX workbooks are opened in read-only, data-only mode and streamed worksheet by worksheet. Formula cells expose cached results only; formulas without a cached result (for example, workbooks not recalculated by Excel) are read as empty values. Dates and times are rendered using ISO 8601. Legacy `.xls` and macro-enabled `.xlsm` files are not supported.
 
-EPUB books are traversed in spine reading order, with one loaded document per XHTML chapter, including empty-text chapters. `EPUB_MAX_CHARS` limits the total extracted text across the book; decompressed EPUB package content is separately bounded during reads. Files containing `META-INF/encryption.xml` are rejected.
+EPUB books are traversed in spine reading order, with one loaded document per native or logical page within each XHTML chapter, including empty-text chapters. `EPUB_MAX_CHARS` limits the total extracted text across the book; decompressed EPUB package content is separately bounded during reads. Files containing `META-INF/encryption.xml` are rejected.
 
 Document loading and chunking run in worker threads using `asyncio.to_thread()`.
+
+All loaders emit page documents with a [shared metadata schema](LoaderPages.md).
+Fallback layout settings are `PAGE_WIDTH_MM=210`, `PAGE_HEIGHT_MM=297`,
+`PAGE_MARGIN_MM=20`, `PAGE_CHARACTER_WIDTH_MM=2.125`, and `PAGE_LINE_HEIGHT_MM=5.14`.
+The defaults produce an A4 grid of 80 characters by 50 lines. Values must be finite,
+spacing positive, and dimensions greater than twice the nonnegative margin.
+Native page dimensions take precedence. `CSV_ROWS_PER_PAGE` and `XLSX_ROWS_PER_PAGE`
+optionally override their legacy `*_ROWS_PER_DOC` values and must be positive.
+Reprocess and reindex affected projects after changing these settings.
 An asyncio semaphore limits concurrent processing operations.
 
 The limit applies independently to each application worker. For example,
@@ -151,7 +177,7 @@ up to four documents concurrently.
 | `LLM_REQUEST_TIMEOUT_SEC`        | no              | Request timeout in seconds for LLM provider calls (defaults to `60.0`)                   |
 | `INPUT_DEFAULT_MAX_CHAR`         | no              | Passed to providers, but prompt truncation is currently disabled, so it has no effect    |
 | `DEAFAULT_MAX_OUTPUT_TOKENS`     | no              | Maximum tokens generated per answer                                                      |
-| `GENERATION_DEFAULT_TEMPERATURE` | no              | Sampling temperature for answers (the example uses `0.1`)                                |
+| `GENERATION_DEFAULT_TEMPERATURE` | no              | Sampling temperature for answers (the local Qwen3 example uses `0.6`)                                |
 
 The `*_BACKEND` values are the uppercase names of the provider enum, so `COHERE` and `OPENAI` are the only valid ones.
 
@@ -219,12 +245,21 @@ GENERATION_BACKEND="OPENAI"
 EMBEDDING_BACKEND="OPENAI"
 OPENAI_API_KEY="ollama"
 OPENAI_API_URL="http://localhost:11434/v1"
-GENERATION_MODEL_ID="<model you pulled>"
-EMBEDDING_MODEL_ID="bge-m3"
-EMBEDDING_MODEL_SIZE=1024
+GENERATION_MODEL_ID="qwen3:4b"
+EMBEDDING_MODEL_ID="qwen3-embedding:4b"
+EMBEDDING_MODEL_SIZE=2560
+VECTOR_DB_PGVEC_INDEX_THRESHOLD=1000000
 ```
 
 When the API runs inside Docker, `localhost` refers to the container. Use `http://host.docker.internal:11434/v1`. See [Troubleshooting](Troubleshooting.md#ollama-is-unreachable-from-docker).
+
+Both environment examples use these local models. The high index threshold keeps
+small local datasets on exact search: pgvector's standard `vector` HNSW index
+supports at most 2000 dimensions. This is not a scalable index configuration for
+large collections. Changing embedding dimensions requires a new collection and
+reindexing; do not query older embeddings with the new model.
+See [global evaluation comparison](../eval/benchmarks/COMPARISON.md) for measured
+EN/AR results and [evaluation commands](../eval/README.md) for adding future runs.
 
 ### Mixed: cloud embeddings, local generation
 
@@ -259,3 +294,7 @@ EMBEDDING_MODEL_SIZE=<its dimension>
 2. Add it to `../src/.env.example.app` and `docker/envv/.env.example.app`.
 3. Document it in this file.
 4. Mention it in `Changelog.md` under *Unreleased*.
+
+### Local Qwen3 output and timing
+
+The local examples use `DEAFAULT_MAX_OUTPUT_TOKENS=4096` and `LLM_REQUEST_TIMEOUT_SEC=1200`. Qwen3 thinking consumes the output budget; the previous 200-token value could produce no final answer. Empty final content is now a provider failure. Tune these settings for your hardware. The benchmark reports all durations in milliseconds and excludes Ollama model-loading durations using its native evaluation transport; see [evaluation](../eval/README.md).

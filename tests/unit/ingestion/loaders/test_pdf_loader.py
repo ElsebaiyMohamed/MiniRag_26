@@ -147,3 +147,21 @@ def test_exposes_normalized_creation_and_modification_dates(tmp_path: Path):
         "2026-11-16T05:13:40+05:30"
     )
     assert loaded[0].metadata["moddate"] == "2026-11-17T09:15:00-04:00"
+
+
+def test_native_sizes_and_empty_pages_override_fallback(tmp_path):
+    from ingestion.loaders.pagination import PageLayout
+
+    path = tmp_path / "sizes.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width=300, height=400)
+        page.insert_text((20, 30), "First page")
+        pdf.new_page(width=500, height=600)
+        pdf.save(path)
+    pages = PdfLoader(PageLayout(50, 60, 0, 1, 1)).load(path)
+    assert len(pages) == 2
+    assert pages[0].metadata["page_size"]["width"] == pytest.approx(300 * 25.4 / 72)
+    assert pages[1].metadata["page_size"]["height"] == pytest.approx(600 * 25.4 / 72)
+    assert all(p.metadata["pagination"] == "native" for p in pages)
+    assert pages[1].text == ""
+    assert pages[0].text.endswith("\n")

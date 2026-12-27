@@ -1,7 +1,7 @@
 import re
 import zipfile
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 from docx import Document
 from docx.oxml.table import CT_Tbl
@@ -12,6 +12,7 @@ from docx.text.paragraph import Paragraph
 from application.errors import DocumentLoadError
 
 from .base import LoadedDocument
+from .pagination import PageLayout, finalize_pages, paginate_spans
 
 _OLE_COMPOUND_FILE_SIGNATURE = bytes.fromhex("D0CF11E0A1B11AE1")
 _HEADING_STYLE = re.compile(r"^Heading\s*([1-6])$", re.IGNORECASE)
@@ -55,6 +56,9 @@ class DocxLoader:
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     )
 
+    def __init__(self, page_layout: PageLayout | None = None):
+        self.page_layout = page_layout or PageLayout()
+
     def load(self, path: Path) -> list[LoadedDocument]:
         path = path.resolve()
 
@@ -77,58 +81,125 @@ class DocxLoader:
         except DocumentLoadError:
             raise
         except Exception as exc:
-            raise DocumentLoadError(
-                f"Unable to read DOCX document: {path}"
-            ) from exc
+            raise DocumentLoadError(f"Unable to read DOCX document: {path}") from exc
 
-        source = str(path)
         section_path: dict[int, str] = {}
-        section_blocks: list[str] = []
-        loaded_documents: list[LoadedDocument] = []
+        pages: list[LoadedDocument] = []
+        sections = list(document.sections)
+        section_index = 0
+        parts: list[str] = []
+        spans: list[dict] = []
+        offset = 0
 
         def flush_section() -> None:
-            text = "\n".join(section_blocks).strip()
-            if not text:
-                section_blocks.clear()
-                return
-
-            loaded_documents.append(
-                LoadedDocument(
-                    text=text,
-                    metadata={
-                        "source": source,
-                        "file_path": source,
-                        "section": " > ".join(
-                            section_path[level]
-                            for level in sorted(section_path)
-                        ),
-                    },
-                )
+            nonlocal offset
+            section = sections[min(section_index, len(sections) - 1)]
+            fallback = self.page_layout
+            width = section.page_width.mm if section.page_width else fallback.width_mm
+            height = (
+                section.page_height.mm if section.page_height else fallback.height_mm
             )
-            section_blocks.clear()
+            layout = PageLayout(
+                width,
+                height,
+                min(fallback.margin_mm, width / 4, height / 4),
+                fallback.character_width_mm,
+                fallback.line_height_mm,
+            )
+            origin = (
+                "native" if section.page_width and section.page_height else "fallback"
+            )
+            if parts:
+                pages.extend(
+                    paginate_spans(
+                        "".join(parts),
+                        layout,
+                        spans,
+                        {
+                            "page_size": layout.metadata(origin),
+                            "format_metadata": {
+                                "section_index": section_index,
+                                "margins_mm": {
+                                    name: getattr(section, name).mm
+                                    if getattr(section, name) is not None
+                                    else None
+                                    for name in (
+                                        "top_margin",
+                                        "bottom_margin",
+                                        "left_margin",
+                                        "right_margin",
+                                    )
+                                },
+                            },
+                        },
+                    )
+                )
+            parts.clear()
+            spans.clear()
+            offset = 0
 
         for block in _iter_body_blocks(document):
             if isinstance(block, Paragraph):
-                text = block.text.strip()
-                if not text:
-                    continue
-
                 level = _heading_level(block)
                 if level is not None:
-                    flush_section()
                     section_path = {
                         current_level: heading
                         for current_level, heading in section_path.items()
                         if current_level < level
                     }
-                    section_path[level] = text
-
-                section_blocks.append(text)
-                continue
-
-            table_text = _render_table(block)
-            if table_text:
-                section_blocks.append(table_text)
+                    section_path[level] = block.text.strip()
+                # Paragraph.text omits page breaks; retain them from the run XML.
+                pieces = []
+                if block.paragraph_format.page_break_before and (parts or pages):
+                    pieces.append("\f")
+                for node in block._p.iter():
+                    tag = node.tag.rsplit("}", 1)[-1]
+                    if tag == "t":
+                        pieces.append(node.text or "")
+                    elif tag == "tab":
+                        pieces.append("\t")
+                    elif tag == "br":
+                        kind = node.get(
+                            "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}type"
+                        )
+                        pieces.append("\f" if kind == "page" else "\n")
+                    elif tag == "cr":
+                        pieces.append("\n")
+                text = "".join(pieces)
+                has_section_break = (
+                    block._p.pPr is not None and block._p.pPr.sectPr is not None
+                )
+            else:
+                text = _render_table(block)
+                has_section_break = False
+            if text or parts:
+                text += "\n"
+                heading = (
+                    " > ".join(section_path[key] for key in sorted(section_path))
+                    or None
+                )
+                spans.append(
+                    {"start": offset, "end": offset + len(text), "section": heading}
+                )
+                parts.append(text)
+                offset += len(text)
+            if has_section_break:
+                flush_section()
+                section_index += 1
 
         flush_section()
-        return loaded_documents
+        props = document.core_properties
+        return finalize_pages(
+            path,
+            pages,
+            layout=self.page_layout,
+            file_metadata={
+                "title": props.title or None,
+                "author": props.author or None,
+                "subject": props.subject or None,
+                "keywords": props.keywords or None,
+                "language": props.language or None,
+                "creationdate": props.created.isoformat() if props.created else None,
+                "moddate": props.modified.isoformat() if props.modified else None,
+            },
+        )

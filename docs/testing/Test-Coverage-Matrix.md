@@ -1,5 +1,22 @@
 # Source-to-Test Coverage Matrix
 
+Building on #78, `tests/unit/evaluation/test_history.py` covers
+immutable publication, model/dataset comparison boundaries and distinct EN/AR timing;
+`test_generation.py` covers localized real-use-case wiring, embedding compatibility,
+prompt policy and provider failures; `test_matrix.py` covers isolated workers and
+publication only after a successful complete report. Live model outputs are kept
+in `eval/benchmarks/COMPARISON.md`; mocked tests do not establish model quality.
+`test_timing.py` covers port timing on success/failure, language attribution for
+document embedding/vector insertion batches, shared setup and unknown/mixed sources.
+`test_ollama.py` verifies native load-duration exclusion and rejects missing timing;
+`test_campaign.py` verifies the 840-setup grid, resume, changed-input rejection and
+stopping on generation failures. Prompt adapter tests verify compact citation
+metadata, preservation of stored spans, and untrusted-content boundaries.
+Generation tests verify subtraction of both embedding and generation model loads,
+the fixed 2 EN and 2 AR sample selection, reference changes on resume, Arabic
+normalization, repeated tokens, failed answers, exact-match accuracy and token
+scores in both Markdown reports.
+
 > Generated inventory for `107 source modules and their top-level classes/functions/methods`. This is a traceability baseline, **not a claim that every listed symbol is already covered**.
 > Scenario status remains `Pending` until normal, boundary, failure, side-effect, and collaborator scenarios are explicitly reviewed and verified.
 > Phase 8A reconciliation: proposed owner paths were checked against the actual test tree. Package-only modules are classified as N/A or package-export contracts rather than behavior gaps. PostgreSQL-backed model and migration tests remain environment-gated. See `Phase-8A-Coverage-Audit.md` for the audited gaps and next work packages.
@@ -120,27 +137,26 @@
 
 | Scenario | Unit test | Expected contract |
 |---|---|---|
-| Empty iterable | `test_empty_document_collection_returns_no_chunks` | Empty list |
-| Empty/whitespace documents | `test_empty_and_whitespace_documents_return_no_chunks` | No empty chunks |
-| Multiple short lines | `test_short_lines_are_grouped_and_blank_lines_are_ignored` | Nonblank lines are joined in order |
-| Blank and one-character lines | `test_lines_with_one_or_zero_characters_are_discarded` | Lines with stripped length <= 1 are discarded |
-| Single oversized line | `test_a_single_long_line_is_not_split_and_can_exceed_chunk_size` | Soft size limit; individual lines are not split |
-| Oversized word | `test_a_single_long_word_is_not_split` | Individual words are not split |
-| Exact size boundary | `test_exact_chunk_size_boundary_does_not_flush_early` | A chunk exactly at the configured size is not flushed early |
-| Accumulated size overflow | `test_chunk_flushes_after_adding_a_line_that_exceeds_the_limit` | Flush occurs after appending the line that crosses the limit |
-| Sequential order | `test_chunk_order_is_sequential_across_documents` | Chunk order starts at 1 and increments |
-| Metadata passthrough | `test_metadata_is_preserved_for_each_chunk` | Source metadata is retained |
-| Missing metadata | `test_missing_metadata_is_normalized_to_an_empty_mapping` | Falsey metadata becomes an empty mapping |
-| Generator input | `test_document_iterables_are_consumed_once` | One-pass iterables are supported |
-| DOCX section boundary | `test_docx_section_change_flushes_the_previous_chunk` | Different sections do not share a chunk |
-| XLSX worksheet boundary | `test_xlsx_sheet_change_flushes_and_preserves_sheet_metadata` | Worksheet context is isolated |
-| XLSX column boundary | `test_xlsx_column_context_change_flushes_even_when_sheet_name_is_unchanged` | Column context changes isolate chunks even for the same sheet name |
-| XLSX context repetition | `test_xlsx_context_is_repeated_when_one_sheet_produces_multiple_chunks` | Sheet/column headers are repeated for each chunk |
-| EPUB chapter boundary | `test_epub_chapter_change_flushes_the_previous_chunk` | Different chapters do not share a chunk |
-| EPUB source boundary | `test_chapter_source_change_flushes_the_previous_chunk` | Same chapter number from different sources remains isolated |
-| Overlap argument | `test_chunk_overlap_is_accepted_but_does_not_change_output` | Current legacy contract ignores overlap |
+| Whitespace, multilingual text, hard limits and overlap | `test_exact_windows_preserve_every_character` | Reconstruct every loaded character, exact overlap, bounded windows |
+| No word/line/token handling | `test_hard_cuts_ignore_words_lines_and_token_budget` | Character count alone determines cuts |
+| Invalid parameters | `test_invalid_parameters_are_rejected_even_for_empty_input` | Positive integer size; integer overlap in range |
+| Empty input and overlap-only tails | `test_empty_iterable_and_exact_final_window_have_no_overlap_only_tail` | No empty or redundant chunks |
+| Page ranges and empty pages | `test_overlap_tracks_only_contributing_pages_and_empty_pages_are_excluded` | Exact ranges reconstruct each chunk |
+| Source identity | `test_source_changes_and_unknown_identity_never_merge_or_overlap` | Separate files and unknown identities remain isolated |
+| Section spans | `test_sections_are_clipped_at_cuts_including_overlap` | Include only intersecting sections |
+| Sheet/chapter/section transitions | `test_sheet_chapter_and_section_changes_do_not_change_text_boundaries` | Boundaries do not force cuts; preserve per-range context |
+| Sparse XLSX and CSV blank rows | `test_rows_are_filtered_to_intersecting_spans_with_original_row_numbers`, `test_csv_blank_rows_do_not_shift_row_value_attribution` | Attribute only intersecting rows and correct values |
+| Multi-sheet row context | `test_multi_sheet_rows_remain_in_their_own_page_ranges` | Never conflate row numbers across sheets |
+| Metadata independence | `test_metadata_is_independent_and_file_totals_are_preserved` | Independent mutable values and unchanged file totals |
+| Real loader round trips | `test_real_loader_text_and_page_ranges_round_trip` | Exact text and ranges across installed formats |
 
 ### `ChunkerFactory`
+
+Recursive regression coverage is in `test_recursive_chunker.py`: separator priority,
+EN/AR sentence ends, abbreviations/decimals, no-text-loss reconstruction, hard bounds,
+exact overlap, page ranges and configured versus explicit strategy selection.
+`test_normalization.py` covers off/basic/aggressive mappings and idempotence;
+embedding-adapter tests verify document/query symmetry without source mutation.
 
 | Scenario | Unit test | Expected contract |
 |---|---|---|
@@ -169,10 +185,6 @@ unit tests above does not mark those boundaries complete.
 
 ### Behavior questions to resolve before expanding chunker contracts
 
-- `chunk_overlap` is currently accepted but ignored. This increment records the
-  existing behavior; implementing overlap would be a separate behavioral change.
-- `chunk_size <= 0` has no explicit validation contract. Define whether it should
-  raise `ValueError` before adding boundary tests for these values.
 - When adjacent loaded documents have different generic metadata (for example,
   PDF page numbers) but no section/sheet/chapter boundary, they may be combined
   into one chunk whose metadata comes from the first document. Decide whether

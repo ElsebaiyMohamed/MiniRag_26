@@ -39,7 +39,6 @@ async def index_project(
         IndexProjectCommand(
             project_id=project_id,
             do_reset=bool(push_request.do_reset),
-            page_size=10,
         )
     )
     return index_response(result)

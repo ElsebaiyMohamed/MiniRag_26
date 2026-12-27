@@ -1,0 +1,3 @@
+# Evaluation fingerprints hash exact bytes; retain the measured corpus on every OS.
+eval/datasets/automotive/corpus/*.md -text whitespace=cr-at-eol,-blank-at-eof
+eval/datasets/automotive/queries.jsonl -text whitespace=cr-at-eol

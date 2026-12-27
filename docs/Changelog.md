@@ -6,6 +6,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-27
+
+### Added
+
+- Add optional retrieval score filtering before answer generation, localized `NO_RELEVANT_CONTEXT` responses when no evidence remains, grounded bilingual prompts, and a small retrieval-only threshold calibration snapshot for EN/AR answerable and unanswerable automotive questions (`#83`).
+- Configure database indexing page size, embedding request batch size, concurrency, and bounded retries. Report affected chunk IDs and indexing progress, and expose Prometheus embedding and chunk metrics (`#82`).
+- Add a resumable 840-setup automotive benchmark campaign with a fresh baseline, four fixed generation samples per setup (2 EN and 2 AR), ordered paired EN/AR tables, and millisecond timings for loading, chunking, embedding, vector insertion/retrieval and generation. Exclude per-call Ollama model-loading durations while retaining raw timing evidence. Display scores/deltas to three decimal places and millisecond timings to two, preserving raw JSON precision.
+- Score short diagnostic answers against versioned reference phrases. Report exact-match accuracy, token precision, recall and F1 in per-run and global comparisons. Retain individual scores and references in JSON and reject incompatible checkpoints.
+- Separate evaluation document/query embedding, vector insertion/setup/cleanup, and vector retrieval timings. Report EN/AR batch totals and call p50/p95 in individual reports and the global comparison.
+- Add an opt-in EN/AR `recursive` chunker with structural boundary priority, hard size limits, exact overlap and shared metadata ranges (`#80`). `CHUNKER` selects the strategy. `AR_NORMALIZE=off|basic|aggressive` applies to document and query embeddings while preserving original text. Reprocess and reindex after changing either setting. Defaults remain `default`/`off` based on the [initial results](RecursiveChunking.md#evaluation-and-rollout).
+- Add a synthetic automotive retrieval corpus (48 documents, 240 EN/AR questions), exact evidence validation, dataset fingerprints and a configuration matrix runner with language-specific metrics and matching-default deltas. Replace the historical cloud baseline with measured local Qwen3 embeddings. Add immutable run publication and a global Markdown comparison with separate EN/AR retrieval and generation latency reporting.
+- Add a shared page-level loader metadata schema for TXT, Markdown, PDF, DOCX, CSV, XLSX and EPUB, with file totals, native page dimensions, section/row offsets, and independent metadata on every page.
+- Add configurable A4 fallback pagination through `PAGE_*` settings and optional `CSV_ROWS_PER_PAGE` / `XLSX_ROWS_PER_PAGE` overrides. Retain spreadsheet print settings and explicit row breaks.
+- Preserve one-character lines, split oversized lines without loss, attach page ranges to chunks, and enforce an approximate configurable embedding token cap (`#81`).
+- Apply the process endpoint's `overlap_size` between default chunks, validate chunk parameters with `INVALID_CHUNK_PARAMS`, and add overlap regression coverage (`#79`).
+- Preserve overlap and page/row metadata across supported document formats without carrying overlap between source files (`#79`, `#81`). Add a PowerShell test runner that prepares the isolated `minirag26test` database and runs pytest.
+- Add a bilingual retrieval evaluation runner with recall and MRR metrics, language splits, latency and embedding usage reports, failure counts, baseline comparison, and a 100-query seed dataset (`#78`).
+
+### Changed
+
+- Configure local examples for Ollama `qwen3:4b` generation and `qwen3-embedding:4b` embeddings at 2560 dimensions, using exact vector search for small local evaluation datasets. Existing collections require reindexing after embedding model changes.
+- Replace default line/word/token splitting with exact Unicode-character windows and exact overlap across pages of one file (`#151`). Preserve all loaded whitespace and add precise `page_ranges` and clipped section/row spans. Stop repeating spreadsheet headers. `EMBED_MAX_TOKENS` is now a compatibility-only setting. **Upgrade:** reprocess and reindex; see [Chunking](Chunking.md).
+- Load text and reflowable documents as logical pages rather than whole files or heading sections. Keep native PDF/fixed-layout EPUB pages and DOCX section dimensions. **Upgrade:** reprocess and reindex projects to rebuild page metadata and changed boundaries; see [Loader pages](LoaderPages.md).
+- Set the default processing chunk size to 1000 characters and document reprocessing/reindexing after chunking changes (`#81`).
+- Update the chunking API, troubleshooting, README, and characterization coverage to document whitespace-safe overlap (`#79`).
+- Preserve pgvector metadata through retrieval and include JSON metadata in English and Arabic RAG prompts while retaining untrusted-content boundaries (`#78`).
+
+### Fixed
+
+- Reject empty final answers from the OpenAI-compatible provider; raise local Qwen3 example output budgets from 200 to 4096 tokens. Keep source/page/section/table attribution in generation prompts while excluding repeated page snapshots, exact character spans and empty metadata; full metadata remains stored and available through retrieval.
+- Match evaluation gold sources to uploaded filenames after storage sanitization, preventing false all-zero retrieval scores for hyphenated corpus filenames. Validate source-name collisions before ingesting evaluation data.
+- Fix slim-installation registry tests to validate missing EPUB dependencies independently of import order; cover disabled EPUB lookup with individual and combined missing dependencies.
+
+### Upgrade notes
+
+- Back up the PostgreSQL database and uploaded-file volume before upgrading. This release adds no database migrations, so the Alembic head remains unchanged.
+- Re-process and re-index every project after upgrading because loader page metadata, chunk boundaries, overlap handling, recursive chunking, and embedding models changed. Existing vector collections must be rebuilt when switching to the configured Qwen3 embedding model.
+- Review `CHUNKER`, `AR_NORMALIZE`, page-layout and indexing settings before deployment. The safe defaults remain `default` and `off`.
+- To roll back, redeploy the previous image and restore the database and uploaded-file volume from the pre-upgrade backup. No downgrade is required for this release.
+
+## [Unreleased]
+
 ## [1.5.0] - 2026-12-04
 
 

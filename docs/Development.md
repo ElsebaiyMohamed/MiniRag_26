@@ -1,5 +1,11 @@
 # Development guide
 
+Loader changes follow the [shared page contract](LoaderPages.md): one document per
+page, identical metadata keys, and half-open section/row offsets. Test text
+reconstruction, native size precedence, metadata independence and optional extras.
+Review intentional loader changes before regenerating chunker characterization
+fixtures. Filesystem timestamps and absolute paths are normalized in those fixtures.
+
 How the code is organized, how to run it while you work on it, and the recipes for the most common changes. For first-time setup, follow the README's [local development](../README.md#local-development-uv) section.
 
 ## Project layout
@@ -64,7 +70,7 @@ Routes handle HTTP concerns and delegate application operations to the appropria
 ## Running locally
 
 ```bash
-uv sync
+uv sync --extra all
 cp src/.env.example.app src/.env.app          # then edit it
 ```
 
@@ -76,6 +82,23 @@ docker compose up -d pgvector
 ```
 
 It is published on `localhost:5432`, so use `POSTGRES_HOST=localhost` in `src/.env.app`.
+
+### Running tests with PostgreSQL
+
+Install all supported document-format dependencies with `uv sync --extra all`. To run tests, including the pgvector integration tests, use the repository's isolated test database:
+
+```powershell
+.\scripts\run-tests.ps1
+```
+
+The script starts only the Compose `pgvector` service, prepares the dedicated `minirag26test` database, configures `PGVECTOR_TEST_DATABASE_URL`, runs a connection preflight, and then runs pytest in the same PowerShell session. It does not use the application database (`minirag26`) or the retrieval-evaluation database. The first run requires Docker Desktop and the local Docker Compose env files described in the README quickstart. Pass pytest arguments after the script path to narrow the run, for example `.\scripts\run-tests.ps1 tests/unit/ingestion -q`.
+
+CI also tests the slim installation (`uv sync --frozen`), which supports TXT,
+Markdown, and CSV. PDF, DOCX, XLSX, and EPUB are disabled when their optional
+dependencies are absent; their format-specific tests skip, while registry and
+unsupported-upload tests still run. For formats with several missing dependencies,
+the disabled reason names the first dependency encountered during import. Tests
+must verify that the named dependency is missing without assuming an import order.
 
 ### Alembic configuration
 
@@ -116,6 +139,10 @@ Open http://localhost:8000/docs to try every endpoint from the browser.
 | Reset one project's chunks | `data/process` with `"do_reset": 1` |
 | Wipe everything in Docker | `docker compose down -v` (**deletes all volumes**) |
 
+## Retrieval evaluation
+
+The [evaluation guide](../eval/README.md) covers the bilingual automotive corpus, generation scoring and comparisons. Configure a dedicated database in ignored `eval/.env.app`. From the repository root, run `uv run python -m eval.run --dataset eval/datasets/automotive --config eval/.env.app --reset --require-empty-project` for a single retrieval run on a fresh project. Reports go to `eval/results/`.
+
 ## Recipes
 
 ### Add or change an endpoint
@@ -145,7 +172,7 @@ For project indexing, `IndexProject` validates project existence, retrieves asse
 
 For semantic search, `SearchProject` uses `QueryEmbedder` to generate a query embedding and `ProjectSearchVectorStore` to retrieve project documents. `LLMQueryEmbedder` maps the embedding provider result into `QueryEmbeddingResult` and `EmbeddingTelemetry`, while `PgVectorStoreAdapter` maps provider results into `RetrievedChunk` objects.
 
-For RAG answering, `AnswerQuestion` reuses `SearchProject` rather than duplicating query embedding or vector retrieval. It handles the search outcomes, delegates prompt construction to `RAGPromptBuilder`, and delegates LLM invocation to `AnswerGenerator`. The prompt builder preserves the localized templates and the untrusted-document-content boundary. The generation adapter maps provider-specific results into application-level generation results and telemetry.
+For RAG answering, `AnswerQuestion` reuses `SearchProject` rather than duplicating query embedding or vector retrieval. It handles the search outcomes, delegates prompt construction to `RAGPromptBuilder`, and delegates LLM invocation to `AnswerGenerator`. Pgvector retrieval selects the JSONB metadata column, `PgVectorStoreAdapter` carries it into `RetrievedChunk`, and `TemplateRAGPromptBuilder` serializes it as JSON alongside the chunk text in the localized templates. Both values remain inside untrusted-content boundaries; CDATA terminators are escaped before interpolation. The generation adapter maps provider-specific results into application-level generation results and telemetry.
 
 The composition root constructs the answer use case and its adapters. `SearchProject` validates project existence before embedding or retrieval. The route receives `AnswerQuestion` through dependency injection and maps its result to the existing HTTP status codes, response signals, telemetry, and optional debug fields. The application use case does not depend on FastAPI, SQLAlchemy, or provider-specific models.
 
@@ -230,16 +257,21 @@ text and metadata.
 3. Add tests for chunk boundaries, ordering, metadata, and overlap behavior.
 4. Document the strategy name and behavior in the API reference.
 
-The built-in factory currently registers only the newline-based `default` strategy. Its `chunk_overlap` argument is accepted but not applied.
+The built-in factory registers the character-only `default` strategy. It slices loaded text verbatim with hard character limits and exact overlap across pages, sections, sheets, and chapters of one file. It never crosses source files. Exact page/content ranges preserve attribution; see [Chunking](Chunking.md). The process endpoint requires `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
+
+The factory additionally registers `recursive` for structure-aware EN/AR cuts.
+Shared range handling lives in the base character implementation; recursive
+chunking only selects window boundaries. Embedding adapters apply the same opt-in
+Arabic normalization to document and query text. See [Recursive chunking](RecursiveChunking.md).
 
 ## Testing
 
-Run the test suite with:
+Run the full suite, including pgvector integration tests, with:
 
-\`\`\`bash
-uv run pytest tests/ --cov=src --cov-report=term-missing
+```powershell
+.\scripts\run-tests.ps1 --cov=src --cov-report=term-missing
 uvx ruff check tests/
-\`\`\`
+```
 
 The test suite includes application use-case unit tests, infrastructure adapter tests, API route tests using FastAPI dependency overrides, lifespan tests, repository integration tests, and provider tests.
 
@@ -251,10 +283,10 @@ The test suite includes application use-case unit tests, infrastructure adapter 
 - API route tests override each use-case dependency with a fake and verify response status, signal, payload shape, and centralized domain-error handling. They do not start infrastructure clients.
 - Lifespan tests verify that the container is built once, exposed to requests, closed during shutdown, and cleared from application state.
 - Provider tests use mocked SDK clients and do not require API keys or external network calls.
-- The pgvector integration tests use a real PostgreSQL database with the pgvector extension. They are skipped locally unless `PGVECTOR_TEST_DATABASE_URL` is set.
+- The pgvector integration tests use a real PostgreSQL database with the pgvector extension. `scripts/run-tests.ps1` prepares the isolated `minirag26test` database and sets `PGVECTOR_TEST_DATABASE_URL`; direct pytest runs skip these tests unless that variable is set.
 - CI starts a PostgreSQL pgvector service for integration testing.
 
-This retains the existing testing instructions and coverage details while adding the `IndexProject` use-case and indexing-adapter tests introduced in #105.
+CI starts a separate PostgreSQL pgvector service and supplies its own disposable test database URL.
 
 ## Code style
 

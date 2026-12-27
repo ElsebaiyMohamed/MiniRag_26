@@ -61,6 +61,7 @@ the exact string values rather than relying on message wording.
 | `FILES_ALREADY_PROCESSED`             | `Project files are already up-to-date. No further processing required.` |
 | `PROCESSING_FAILED`                   | `file chunking failed`                                                  |
 | `PROCESSING_SUCCESS`                  | `file chunking success`                                                 |
+| `INVALID_CHUNK_PARAMS`                | `INVALID_CHUNK_PARAMS`                                                  |
 | `FILES_NEED_CHUNKING`                 | `chunk files first before indexing`                                     |
 | `NO_FILES_TO_BE_INDEXED`              | `project chunked files already indexed`                                 |
 | `INSERT_INTO_VECTORDB_ERROR`          | `failed to insert into vector database`                                 |
@@ -69,6 +70,7 @@ the exact string values rather than relying on message wording.
 | `VECTORDB_SEARCH_SUCCESS`             | `vectordb search success`                                               |
 | `RAG_ANSWER_SUCCESS`                  | `rag answer success`                                                    |
 | `RAG_ANSWER_ERROR`                    | `rag answer error`                                                      |
+| `NO_RELEVANT_CONTEXT`                 | `NO_RELEVANT_CONTEXT`                                                   |
 | `EMBEDDING_GENERATION_ERROR`           | `EMBEDDING_GENERATION_ERROR`                                             |
 
 `EMBEDDING_GENERATION_ERROR` is a `ResponseSignal` enum member and is returned
@@ -124,7 +126,7 @@ curl http://localhost:8000/
 ```json
 {
   "app_name": "MiniRag_26",
-  "version": "1.3.0",
+  "version": "1.6.0",
   "description": "Question Answering System"
 }
 ```
@@ -138,7 +140,7 @@ Returns the canonical application version declared in `pyproject.toml`.
 
 ```json
 {
-  "version": "1.3.0"
+  "version": "1.6.0"
 }
 ```
 
@@ -197,9 +199,9 @@ registered document loader, the MIME type must also be allowed by `FILE_ALLOWED_
 
 The accepted formats depend on the installed optional dependencies. TXT, Markdown, and CSV are always available. PDF requires the `pdf` extra; DOCX requires the `docx` extra; XLSX requires the `xlsx` extra; EPUB requires the `epub` extra. CSV uploads require a `.csv` filename extension and accept `text/csv`, `application/vnd.ms-excel`, or `text/plain`. DOCX uploads require the `.docx` extension and MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`. XLSX uploads require the `.xlsx` extension and MIME type `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. EPUB uploads require the `.epub` extension and MIME type `application/epub+zip`. Legacy `.xls` and macro-enabled `.xlsm` files are not supported. Use `GET /formats` to inspect the formats registered by the running application.
 
-DOCX extraction preserves paragraph/table order and records the current heading hierarchy in each loaded section's `section` metadata. Headers, footers, comments, and embedded images are ignored. Encrypted documents and legacy `.doc` files are not supported.
+DOCX extraction preserves paragraph/table order and records heading hierarchies in `sections` and exact `content_spans`. The singular `section` is null when a page spans several headings. Headers, footers, comments, and embedded images are ignored. Encrypted documents and legacy `.doc` files are not supported.
 
-EPUB extraction follows the spine order and emits one loaded document per XHTML chapter. Each document records `source`, zero-based `chapter_index`, `chapter_title`, `book_title`, and `language`. Chapter titles use the navigation TOC when available and otherwise the first HTML heading. Script, style, and navigation elements are removed while paragraph breaks and Unicode text are preserved. `EPUB_MAX_CHARS` limits total extracted text, and decompressed EPUB package content is bounded during reading. Files containing `META-INF/encryption.xml` are rejected; image-only chapters produce empty-text documents and are not OCR-processed.
+EPUB extraction follows the spine order and emits one loaded document per native or logical page within each XHTML chapter. Each document records `source`, zero-based `chapter_index`, `chapter_title`, `book_title`, and `language`. Chapter titles use the navigation TOC when available and otherwise the first HTML heading. Script, style, and navigation elements are removed while paragraph breaks and Unicode text are preserved. `EPUB_MAX_CHARS` limits total extracted text, and decompressed EPUB package content is bounded during reading. Files containing `META-INF/encryption.xml` are rejected; image-only chapters produce empty-text documents and are not OCR-processed.
 
 
 **pdf example**
@@ -264,9 +266,15 @@ The endpoint returns `200` with `PROCESSING_SUCCESS` after processing attempts. 
 
 ### CSV processing
 
+All loaders now emit page-scoped documents with the same metadata keys. Every page
+repeats file identity, size, available dates and totals, alongside page dimensions,
+zero-based page number and section/row/chapter context. Missing values remain null
+or empty. See [Loader pages](LoaderPages.md) for the complete schema and limitations.
+Response envelopes and signals are unchanged; reprocess and reindex existing projects.
+
 CSV files are loaded as row-oriented documents. Each non-empty cell is rendered as
 `<column>: <value>`, keeping the column name alongside its value. Rows are grouped
-according to `CSV_ROWS_PER_DOC`; each resulting document includes `source`,
+according to `CSV_ROWS_PER_PAGE` (falling back to `CSV_ROWS_PER_DOC`); each page includes `source`,
 `row_start`, `row_end`, and `columns` metadata.
 
 Files exceeding `CSV_MAX_ROWS` or containing invalid CSV data produce a per-file
@@ -280,20 +288,38 @@ Formula cells return their cached result. If the workbook has no cached formula 
 
 ### EPUB processing
 
-The loader follows the EPUB spine rather than manifest order and emits one document per XHTML chapter. The navigation TOC supplies `chapter_title` when available; otherwise the first heading is used. Metadata includes `source`, zero-based `chapter_index`, `chapter_title`, `book_title`, and `language`. Script, style, and navigation elements are removed, while paragraph breaks and Arabic Unicode are preserved. `EPUB_MAX_CHARS` limits the total extracted text; decompressed EPUB package reads also have a bounded byte budget. EPUBs containing `META-INF/encryption.xml` are rejected. Image-only chapters produce an empty-text document because OCR is not performed.
+The loader follows the EPUB spine rather than manifest order and emits one document per native or logical page within each XHTML chapter. The navigation TOC supplies `chapter_title` when available; otherwise the first heading is used. Metadata includes `source`, zero-based `chapter_index`, `chapter_title`, `book_title`, and `language`. Script, style, and navigation elements are removed, while paragraph breaks and Arabic Unicode are preserved. `EPUB_MAX_CHARS` limits the total extracted text; decompressed EPUB package reads also have a bounded byte budget. EPUBs containing `META-INF/encryption.xml` are rejected. Image-only chapters produce an empty-text document because OCR is not performed.
 
 **Body**
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `chunker` | string | `"default"` | Name of the chunking strategy. The default factory currently registers `default` |
-| `chunk_size` | integer | `100` | Character threshold for the default chunker. Lines are kept whole, so an individual long line can exceed it; set this explicitly |
-| `overlap_size` | integer | `20` | Accepted but not applied yet |
+| `chunker` | string or null | `null` | Omitted/null uses configured `CHUNKER` (initially `default`). Explicit `default` or `recursive` overrides it; unknown names retain the default-strategy fallback |
+| `chunk_size` | integer | `1000` | Maximum Unicode-character count per default chunk, including overlap |
+| `overlap_size` | integer | `20` | Exact number of characters repeated from the previous chunk of the same file. Must satisfy `0 <= overlap_size < chunk_size` |
 | `do_reset` | integer | `0` | `1` deletes the project's existing chunks and reprocesses all files |
 
-The `default` strategy splits documents on newline boundaries, trims each line, drops lines with one or
-fewer characters, and groups the remaining lines into ordered chunks. The strategy interface allows
-additional chunkers to be registered; only `default` is registered by the built-in factory today.
+The `default` strategy takes exact character slices of concatenated loaded pages from one file.
+It preserves whitespace, adds no separators, repeats no context headers, and uses no word,
+sentence, newline, or token boundaries. Overlap is exactly `overlap_size` characters; it can
+cross pages, sections, sheets, and chapters, but never files. `EMBED_MAX_TOKENS` is a deprecated
+compatibility setting and does not constrain default chunks.
+
+Chunks include `page_start`, `page_end`, and exact `page_ranges` with contributing page-local,
+file-local, and chunk-local offsets. Section/row content spans are clipped to each chunk,
+including overlap. Conflicting sheet/chapter/page-size values are null at the top level and
+remain available per page range. The existing `page` field is deprecated and remains a
+backward-compatible alias for `page_start` for one release. See [Chunking](Chunking.md) for the
+metadata schema. The factory also registers `recursive`, a structure-aware EN/AR
+strategy with the same hard character limit, exact overlap and metadata contract;
+see [Recursive chunking](RecursiveChunking.md). `AR_NORMALIZE` applies equally to
+document and query embeddings and never alters returned original text.
+
+Changing the chunk size or overlap only affects newly processed content. To replace existing chunks and
+their embeddings, process with `do_reset: 1`, then reindex with `do_reset: 1`.
+
+Invalid chunk parameters return HTTP `400` with `{"signal":"INVALID_CHUNK_PARAMS"}`. The request is
+rejected unless `chunk_size > 0` and `0 <= overlap_size < chunk_size`.
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/data/process/1 \
@@ -319,10 +345,11 @@ If no assets are waiting for processing, the endpoint returns `200` with `FILES_
 
 **Errors**
 
-| Status | `signal`            | Cause                              |
-|--------|---------------------|------------------------------------|
-| `404`  | `project not found` | The project does not exist         |
-| `404`  | `project is empty`  | No files uploaded for this project |
+| Status | `signal`               | Cause                                                                       |
+|--------|------------------------|-----------------------------------------------------------------------------|
+| `400`  | `INVALID_CHUNK_PARAMS` | `chunk_size` must be positive and `overlap_size` must be in `[0, chunk_size)` |
+| `404`  | `project not found`    | The project does not exist                                                  |
+| `404`  | `project is empty`     | No files uploaded for this project                                          |
 
 ---
 
@@ -340,7 +367,14 @@ Each asset is indexed independently. If an asset encounters an embedding or inse
 |---|---|---|---|
 | `do_reset` | integer | `0` | `1` resets the project's vector collection and reindexes assets in `CHUNKED` or `INDEXED` states. Useful after changing the embedding model. |
 
-The use case retrieves chunks in pages of 10 and embeds each page as a batch. Project existence and asset retrieval are handled by the application use case; the route does not construct repositories or inspect application state.
+Indexing reads `INDEX_PAGE_SIZE` chunks at a time and splits each page into requests
+of at most `EMBEDDING_BATCH_SIZE`. See [Indexing](Indexing.md) for provider limits and retries.
+
+When a batch fails, `insertion_status.failed_chunk_ids` lists the affected IDs,
+including on HTTP 200 if another file succeeded. The field is absent when there
+are no known failures. The `chunk_failed` counter includes all chunks rolled back
+for that file. For example, a single failed chunk in a 50-chunk file can yield
+`failed_chunk_ids: [12]` and `chunk_failed: 50`.
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
@@ -460,6 +494,8 @@ Results are sorted best first. A higher `score` means more similar. The search u
 
 Retrieval-augmented answer. The injected `AnswerQuestion` use case reuses `SearchProject`: the question is embedded, the closest chunks are retrieved, a prompt is built from the localized template, and the generation model answers using only those documents.
 
+When `RETRIEVAL_MIN_SCORE` is set, chunks with a lower normalized similarity score are excluded before prompt construction. The default is unset, which leaves retrieval unfiltered. If no chunks remain, the endpoint returns HTTP 200 with `signal: NO_RELEVANT_CONTEXT` and a localized no-answer message without calling the generation model. Cosine scores range from -1 to 1. Dot-product scores have no fixed range. The setting affects answer generation and does not change semantic-search results.
+
 **Body**: same query fields as search (`text`, `limit`), plus optional `debug` (boolean, default `false`). The shared request schema also exposes `debug` for search, but only the answer endpoint uses it.
 
 ```bash
@@ -511,6 +547,15 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/answer/1 \
 
 Without `"debug": true`, the successful response contains only `signal` and `answer`.
 
+If retrieval is empty or every chunk is below the configured score threshold, the endpoint returns:
+
+```json
+{
+  "signal": "NO_RELEVANT_CONTEXT",
+  "answer": "I couldn't find this in the project's documents."
+}
+```
+
 | Field          | Description                                                                                                         |
 |----------------|---------------------------------------------------------------------------------------------------------------------|
 | `answer`       | The model's reply                                                                                                   |
@@ -518,13 +563,18 @@ Without `"debug": true`, the successful response contains only `signal` and `ans
 | `full_prompt`  | The documents and question exactly as sent to the model. Useful for debugging retrieval quality                     |
 | `chat_history` | The messages sent before the final question. Depending on the provider, the final user message may also appear here |
 
+Generation prompts include nonempty source, page, section, chapter and table
+attribution. Detailed page snapshots and character spans remain in stored and
+retrieved metadata but are omitted from the prompt to leave room for evidence.
+
 **Errors**
 
 | Status | `signal`                     | Cause                                                                                    |
 |--------|------------------------------|------------------------------------------------------------------------------------------|
 | `404`  | `project not found`          | The project does not exist                                                               |
 | `502`  | `EMBEDDING_GENERATION_ERROR` | Upstream embedding provider failed during query embedding                                |
-| `502`  | `rag answer error`           | Nothing was retrieved from the vector store, or the generation provider failed/timed out |
+| `200`  | `NO_RELEVANT_CONTEXT`        | No retrieved chunk met the optional score threshold, or the result set was empty         |
+| `502`  | `rag answer error`           | The generation provider failed or timed out                                              |
 
 ---
 

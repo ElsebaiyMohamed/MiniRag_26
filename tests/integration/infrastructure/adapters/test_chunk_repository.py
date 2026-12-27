@@ -85,6 +85,8 @@ async def test_get_page_maps_chunk_fields_and_normalizes_empty_metadata(
     repository = SqlAlchemyChunkRepository(pgvector_session_factory)
 
     page = await repository.get_page(asset_id, page_no=1, page_size=1)
+    assert await repository.count_asset_chunks(asset_id) == 2
+    assert await repository.count_asset_chunks(asset_id + 100) == 0
     second_page = await repository.get_page(asset_id, page_no=2, page_size=1)
 
     assert len(page) == 1

@@ -56,6 +56,12 @@ def make_settings():
         POSTGRES_PORT=5432,
         POSTGRES_MAIN_DATABASE="minirag",
         PROCESSING_MAX_CONCURRENCY=2,
+        EMBEDDING_BATCH_SIZE=None,
+        INDEX_PAGE_SIZE=500,
+        EMBEDDING_MAX_CONCURRENCY=1,
+        EMBEDDING_MAX_RETRIES=3,
+        EMBEDDING_RETRY_BASE_DELAY_SEC=0.5,
+        RETRIEVAL_MIN_SCORE=None,
         GENERATION_BACKEND="OPENAI",
         GENERATION_MODEL_ID="generation-model",
         EMBEDDING_BACKEND="COHERE",
@@ -68,11 +74,21 @@ def make_settings():
         FILE_MAX_SIZE_IN_MB=10,
         FILE_DEAFAULT_CHUNK_SIZE=1024,
         CSV_ROWS_PER_DOC=20,
+        PAGE_WIDTH_MM=210,
+        PAGE_HEIGHT_MM=297,
+        PAGE_MARGIN_MM=20,
+        PAGE_CHARACTER_WIDTH_MM=2.125,
+        PAGE_LINE_HEIGHT_MM=5.14,
+        CSV_ROWS_PER_PAGE=None,
+        XLSX_ROWS_PER_PAGE=None,
         CSV_MAX_ROWS=100_000,
         XLSX_ROWS_PER_DOC=20,
         XLSX_MAX_CELLS=1_000_000,
         XLSX_SKIP_HIDDEN_SHEETS=True,
         EPUB_MAX_CHARS=5_000_000,
+        EMBED_MAX_TOKENS=8192,
+        CHUNKER="default",
+        AR_NORMALIZE="off",
     )
 
 
@@ -129,7 +145,7 @@ def patch_infrastructure(monkeypatch, engine, session_factory):
     monkeypatch.setattr(
         container_module,
         "create_default_chunker_factory",
-        lambda: object(),
+        lambda **kwargs: object(),
     )
     for name in (
         "SqlAlchemyProjectRepository",
@@ -151,7 +167,7 @@ def patch_infrastructure(monkeypatch, engine, session_factory):
     monkeypatch.setattr(
         container_module,
         "LLMEmbedder",
-        lambda client: SimpleNamespace(embedding_size=client.embedding_size),
+        lambda client, **kwargs: SimpleNamespace(embedding_size=client.embedding_size),
     )
 
 
@@ -193,6 +209,54 @@ async def test_build_container_wires_use_cases_and_connects_resources(
     generation_client.close.assert_awaited_once_with()
     embedding_client.close.assert_awaited_once_with()
     engine.dispose.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("backend", "requested", "expected"), [
+    ("COHERE", None, 96), ("OPENAI", None, 100), ("COHERE", 128, 96),
+    ("OPENAI", 3000, 2048), ("OPENAI", 32, 32),
+])
+async def test_embedding_batch_limits(monkeypatch, caplog, backend, requested, expected):
+    settings = make_settings()
+    settings.EMBEDDING_BACKEND = backend
+    settings.EMBEDDING_BATCH_SIZE = requested
+    settings.INDEX_PAGE_SIZE = 321
+    settings.RETRIEVAL_MIN_SCORE = 0.42
+    patch_infrastructure(monkeypatch, SimpleNamespace(dispose=AsyncMock()), object())
+    install_provider_fakes(monkeypatch, settings, FakeVectorDBClient())
+    container = await container_module.build_container(settings)
+    try:
+        assert container.index_project.embedding_batch_size == expected
+        assert container.index_project.page_size == 321
+        assert container.answer_question.retrieval_min_score == 0.42
+        assert ("Clamping EMBEDDING_BATCH_SIZE" in caplog.text) == (
+            requested is not None and requested > expected
+        )
+    finally:
+        await container.close()
+
+
+@pytest.mark.asyncio
+async def test_container_wires_configured_chunker_and_symmetric_normalization(monkeypatch):
+    from infrastructure.adapters.embedding_adapter import LLMEmbedder, LLMQueryEmbedder
+    from ingestion.chunkers import RecursiveChunker, create_default_chunker_factory
+
+    settings = make_settings()
+    settings.CHUNKER = "recursive"
+    settings.AR_NORMALIZE = "basic"
+    vector_client = FakeVectorDBClient()
+    patch_infrastructure(monkeypatch, SimpleNamespace(dispose=AsyncMock()), object())
+    install_provider_fakes(monkeypatch, settings, vector_client)
+    monkeypatch.setattr(container_module, "create_default_chunker_factory", create_default_chunker_factory)
+    monkeypatch.setattr(container_module, "LLMEmbedder", LLMEmbedder)
+    monkeypatch.setattr(container_module, "LLMQueryEmbedder", LLMQueryEmbedder)
+    container = await container_module.build_container(settings)
+    try:
+        assert type(container.chunker_factory.get_chunker(None)) is RecursiveChunker
+        assert container.index_project.embedder.normalization == "basic"
+        assert container.search_project.query_embedder.normalization == "basic"
+    finally:
+        await container.close()
 
 
 @pytest.mark.asyncio

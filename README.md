@@ -1,5 +1,15 @@
 # MiniRag_26
 
+Document loaders emit one document per native or logical page with a
+[shared metadata schema](docs/LoaderPages.md), configurable A4 fallback layout,
+and CSV/XLSX row limits. Native dimensions are retained. Reprocess and reindex
+existing projects after upgrading to populate the new metadata.
+
+Local evaluation uses `qwen3:4b` generation and `qwen3-embedding:4b` embeddings
+at 2560 dimensions. See the [global EN/AR comparison](eval/benchmarks/COMPARISON.md)
+for retrieval metrics, stage latencies, generation scores and failures,
+and the [evaluation guide](eval/README.md) for adding future runs.
+
 ## Tech stack
 
 | Layer                    | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -38,20 +48,25 @@ It is now being developed beyond the course: new file formats, advanced chunking
   - PDFs are processed with PyMuPDF, extracting text page by page.
   - DOCX files preserve paragraph/table reading order, heading-based section metadata, and table rows.
   - XLSX workbooks are streamed sheet by sheet, skip hidden sheets by default, preserve sheet/column context, and group rows independently of CSV. Formula cells use cached values; legacy `.xls` and macro-enabled `.xlsm` files are not supported.
-  - EPUB books are read in spine order, with one document per XHTML chapter and metadata for chapter title, book title, and language. Scripts, styles, and navigation are removed; DRM-protected books are rejected.
+  - EPUB books are read in spine order, with one document per native or logical page within each XHTML chapter and metadata for chapter title, book title, and language. Scripts, styles, and navigation are removed; DRM-protected books are rejected.
   - Markdown files preserve headings, lists, tables, and code blocks.
   - Markdown YAML front matter and HTML comments are removed during loading.
   - Optional format dependencies are installed through format-specific extras.
   - `GET /formats` reports supported, disabled, and not-yet-implemented formats.
 - **Project-based isolation:** each `project_id` has its own files, chunks and vector collection.
-- **Chunking:** a strategy-based interface with a registered `default` newline-based chunker and configurable chunk size.
+- **Chunking:** a strategy-based interface with a registered `default` character chunker and configurable chunk size.
+  - Defaults to 1000 Unicode characters with hard cuts and exact overlap. Preserves loaded text verbatim across pages; see [Chunking](docs/Chunking.md).
+  - Chunks expose exact `page_ranges` and clipped section/row metadata; `page` remains the deprecated start-page alias.
+  - Optional [recursive EN/AR chunking](docs/RecursiveChunking.md) respects structure and punctuation. The defaults remain `CHUNKER=default` and `AR_NORMALIZE=off`.
 - **Project indexing:** paginated chunk retrieval, batched embedding generation, and pgvector insertion through an application-level use case.
   - Tracks indexing status per asset.
+  - [Configure indexing batches](docs/Indexing.md) and inspect failed chunk IDs, retry behavior and throughput.
   - Handles asset-level failures independently, removing partial vectors when indexing fails.
   - Supports resetting a project's vector collection and reindexing existing assets.
 - **Pluggable LLM providers:** Cohere and any OpenAI-compatible API (including local models via [Ollama](#using-a-local-model-with-ollama)).
 - **Vector search:** PostgreSQL + pgvector (the only supported vector backend today).
 - **Semantic search** and **RAG answering** with localized prompt templates (English and Arabic).
+  - Optional `RETRIEVAL_MIN_SCORE` filtering for answer generation. When no retrieved chunk meets the threshold, the API returns a localized `NO_RELEVANT_CONTEXT` response and skips generation. See [configuration](docs/Configuration.md) and [API behavior](docs/Api.md).
 - **Observability:** Prometheus metrics, Grafana, node-exporter and Postgres exporter included; `/metrics` supports API-key or dedicated scrape-token authentication.
 - **API security:** opt-in API-key authentication with SHA-256 hash storage, Bearer support, key rotation, and a public health endpoint.
 - **Containerized:** one `docker compose` command brings up the full stack, with Alembic migrations run on startup.
@@ -112,7 +127,7 @@ The data routes delegate uploads to `IngestFile` and project-level processing to
 
 Each use case coordinates its workflow through application-level ports and remains independent of FastAPI and infrastructure implementations. Infrastructure adapters connect these ports to the configured embedding and generation clients, pgvector, SQLAlchemy repositories, and local file storage. `SqlAlchemyAssetRepository` provides the shared project-asset persistence contract for ingestion, processing, and indexing; `SqlAlchemyChunkRepository` provides paginated reads and project-level chunk deletion.
 
-For RAG answering, `AnswerQuestion` reuses `SearchProject` for project validation, query embedding, and document retrieval. It then delegates localized prompt construction to `TemplateRAGPromptBuilder` and LLM invocation to `LLMAnswerGenerator`.
+For RAG answering, `AnswerQuestion` reuses `SearchProject` for project validation, query embedding, and document retrieval. Retrieved pgvector metadata is preserved in `RetrievedChunk` objects and included as JSON alongside each chunk in the localized prompt. `TemplateRAGPromptBuilder` keeps both chunk content and metadata inside untrusted-content boundaries before delegating LLM invocation to `LLMAnswerGenerator`.
 
 A legacy vector-collection inspection helper remains in `NLPController`, but it is not exposed through an HTTP endpoint. The existing SQLAlchemy models and PostgreSQL database remain the persistence foundation for projects, assets, chunks, and vector data.
 
@@ -696,6 +711,7 @@ All settings are environment variables (`.env.app`).
 | `GENERATION_BACKEND`, `EMBEDDING_BACKEND` | `COHERE` or `OPENAI` (OpenAI-compatible, including Ollama) |
 | `GENERATION_MODEL_ID`, `EMBEDDING_MODEL_ID` | Model names for the chosen backends |
 | `EMBEDDING_MODEL_SIZE` | Embedding dimension. Must match the embedding model |
+| `EMBEDDING_BATCH_SIZE`, `INDEX_PAGE_SIZE`, `EMBEDDING_MAX_CONCURRENCY` | Provider-bounded document embedding batch size, database page size, and per-worker embedding request concurrency |
 | `COHERE_API_KEY` | Cohere key |
 | `LLM_REQUEST_TIMEOUT_SEC` | Request timeout in seconds for LLM provider calls (defaults to `60.0`) |
 | `OPENAI_API_KEY`, `OPENAI_API_URL` | Key and base URL for OpenAI or any compatible server |
@@ -788,7 +804,7 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 
 - Supported formats are `.txt`, `.pdf`, `.md`, `.markdown`, `.csv`, `.docx`, `.xlsx`, and `.epub` when their optional dependencies are installed; uploads must pass both MIME-type and filename-extension checks.
 - XLSX extraction uses `openpyxl` read-only mode, detects the first non-empty row as each sheet header, skips hidden sheets by default, and stores sheet, row-range, and column metadata. Formula cells without cached results are empty; `.xls` and `.xlsm` are unsupported.
-- EPUB extraction follows the package spine order, emits one document per XHTML chapter, preserves Arabic Unicode, and records `chapter_index`, `chapter_title`, `book_title`, and `language`. Script, style, and navigation elements are removed. `EPUB_MAX_CHARS` limits total extracted text; decompressed EPUB package content is also bounded. EPUBs containing `META-INF/encryption.xml` are rejected. Image-only chapters produce empty-text chapter documents; OCR is not performed.
+- EPUB extraction follows the package spine order, emits one document per native or logical page within each XHTML chapter, preserves Arabic Unicode, and records `chapter_index`, `chapter_title`, `book_title`, and `language`. Script, style, and navigation elements are removed. `EPUB_MAX_CHARS` limits total extracted text; decompressed EPUB package content is also bounded. EPUBs containing `META-INF/encryption.xml` are rejected. Image-only chapters produce empty-text chapter documents; OCR is not performed.
 - DOCX extraction preserves body paragraph/table order and heading-based section metadata. Headers, footers, comments, embedded images, and legacy `.doc` files are not processed. Encrypted Word documents are rejected.
 - TXT files are read as UTF-8. Markdown files support automatic encoding detection.
 - PDF extraction is text-based and page-by-page. Scanned or image-only PDFs do not undergo OCR and may produce empty extracted text.
@@ -796,7 +812,7 @@ Add `"debug": true` to an answer request to include the full prompt and chat his
 - Corrupted PDFs that cannot be opened, or that contain no recoverable pages, are rejected.
 - PDF metadata is preserved where available, including source path, file path, page number, total page count, and normalized creation/modification dates.
 - No authentication. Don't expose the service to the public internet as-is.
-- `overlap_size` is accepted by the process endpoint but not applied yet.
+- `overlap_size` repeats a whole-word suffix from the previous chunk when a boundary is available. It must satisfy `0 <= overlap_size < chunk_size`; invalid values return HTTP 400 with `INVALID_CHUNK_PARAMS`.
 
 ## Contributing
 

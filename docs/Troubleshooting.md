@@ -1,5 +1,24 @@
 # Troubleshooting
 
+## Local Qwen3 returns empty answers
+
+Qwen3 spends output tokens on thinking before producing final answer content. The old 200-token setting exhausted its budget and returned empty content. Increasing the budget alone did not fix an oversized RAG prompt: repeated page metadata produced 31,413 characters against a local 4,096-token context. The prompt builder now sends nonempty source/page/section/chapter/table attribution and leaves detailed page snapshots and character spans in stored/retrieved metadata. All three compact-prompt English samples completed at 2048 tokens, but Arabic still exhausted that budget. The local examples now use `DEAFAULT_MAX_OUTPUT_TOKENS=4096`, `GENERATION_DEFAULT_TEMPERATURE=0.6` and `LLM_REQUEST_TIMEOUT_SEC=1200`; verification is in the benchmark reports. Larger retrieval limits may still require a larger model context. The OpenAI-compatible provider rejects empty/whitespace final content as a failure. Never use reasoning text as a substitute for the answer. An attempted thinking toggle did not work with the installed model; its original template was restored.
+
+The final local preflight completed all five samples (3 EN, 2 AR) with nonempty answers in the requested language, zero failures and no output-budget exhaustion. All generation calls ended with `done_reason=stop`; the longest used 2561 tokens. See the [measured preflight](../eval/benchmarks/8261c3720915353a.md). This verifies operation on those samples, not diagnostic answer quality or reliability across the full grid.
+
+The campaign measures native Ollama `load_duration` per call and excludes it from model and enclosing pipeline timings. This also handles embedding/generation model swaps. See [evaluation reporting](../eval/README.md).
+
+## Windows evaluation worker exits after saving a report
+
+On Windows, a worker can exit with code `3221225477` (`0xC0000005`) after writing its report. The campaign logs this exit and checks the saved report against the expected dataset, project and questions before publishing it. A missing report or failed validation stops the run. Inspect the worker log and the current setup in `state.json` before resuming. The [campaign guide](../eval/README.md#start-or-resume) lists the resume command.
+
+## Loader pages differ from Word or print preview
+
+Logical pages use a deterministic character grid, not font-dependent rendering.
+Native dimensions and explicit page breaks are retained where available. Tune
+`PAGE_*`, `CSV_ROWS_PER_PAGE` or `XLSX_ROWS_PER_PAGE`, then reprocess and reindex.
+See [Loader pages](LoaderPages.md) for numbering, metadata and format limitations.
+
 Each entry lists the symptom, the cause, and the fix. Start with the logs:
 
 ```bash
@@ -182,15 +201,21 @@ MIME type is not included in `FILE_ALLOWED_EXTENTIONS`.
 
 ### A file is not processed or produces no chunks
 
-**Cause:** the loader returned no usable text or chunking produced no chunks. Typical reasons are a scanned PDF with no text layer, an empty file, or a `chunk_size` far larger than the document. The current process route still returns `200` with `file chunking success` after processing attempts; inspect `no_files_success` and `no_records_added` to identify unsuccessful files. The enum signal `file chunking failed` is not currently emitted by this route.
+**Cause:** the loader returned no usable text or chunking produced no chunks. Typical reasons are a scanned PDF with no text layer, an empty file, or an empty extracted page. The current process route still returns `200` with `file chunking success` after processing attempts; inspect `no_files_success` and `no_records_added` to identify unsuccessful files. The enum signal `file chunking failed` is not currently emitted by this route.
 
 **Fix:** open the file and confirm it contains selectable text. Scanned documents need OCR, which is on the [roadmap](../README.md#roadmap).
 
 ### Chunks look wrong or very small
 
-**Cause:** `chunk_size` defaults to `100` characters, which is tiny. `overlap_size` is accepted but not applied yet.
+**Cause:** `chunk_size` defaults to `1000` characters. The default chunker uses hard Unicode-character cuts and exact overlap, preserving whitespace. Words, lines, and pages can cross cuts. `EMBED_MAX_TOKENS` is retained for compatibility but does not affect chunking. See [Chunking](Chunking.md).
 
-**Fix:** pass an explicit `chunk_size`, for example a few hundred to about a thousand characters, and tune it by checking search results.
+**Fix:** pass an explicit `chunk_size` and tune it by checking search results. Keep `0 <= overlap_size < chunk_size`; otherwise the process endpoint returns HTTP `400` with `INVALID_CHUNK_PARAMS`. After changing chunking settings, process the project with `do_reset: 1` and reindex it with `do_reset: 1`.
+
+With `recursive`, a higher-priority paragraph boundary may produce a shorter chunk
+than a hard character window. This is expected. Omit `chunker` to use `CHUNKER`, or
+send an explicit strategy to override it. If retrieval changes after toggling
+`AR_NORMALIZE`, rebuild the index so document and query policies match. See
+[Recursive chunking](RecursiveChunking.md).
 
 ### CSV processing fails
 
@@ -223,7 +248,7 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
 
 **Cause:** embedding failed (invalid key, unknown model name, provider outage) or the insert failed.
 
-**Fix:** check the API log for the provider error. Verify the API key, `GENERATION_BACKEND` and `EMBEDDING_BACKEND` spelling (uppercase), and the model IDs.
+**Fix:** check the API log for the provider error and inspect `insertion_status.failed_chunk_ids` when present. Verify the API key, `GENERATION_BACKEND` and `EMBEDDING_BACKEND` spelling (uppercase), and the model IDs. Tune `EMBEDDING_BATCH_SIZE` for provider limits and `EMBEDDING_MAX_RETRIES` for transient rate limits.
 
 ### Nothing is indexed after a push
 
@@ -241,9 +266,15 @@ curl -X POST http://localhost:8000/api/v1/nlp/index/push/1 \
 
 ### Answer returns `rag answer error`
 
-**Cause:** retrieval found nothing, or the generation provider returned no text.
+**Cause:** the generation provider returned no text or failed.
 
 **Fix:** confirm search works for the same question and project. Then check the generation model ID, API key, `OPENAI_API_URL`, and the API log.
+
+### Answer returns `NO_RELEVANT_CONTEXT`
+
+**Cause:** retrieval returned no chunks, or every retrieved chunk scored below the optional `RETRIEVAL_MIN_SCORE` setting. Generation is intentionally skipped in this case.
+
+**Fix:** inspect the semantic-search results and scores. Leave `RETRIEVAL_MIN_SCORE` unset to disable filtering, or calibrate a threshold against representative answerable and unanswerable questions with `python -m eval.calibrate_threshold`. Cosine similarity is in `[-1, 1]`; dot-product scores have no fixed range. Calibration is a small retrieval-only snapshot and does not call the generation model.
 
 ### Answers are in the wrong language or ignore the documents
 

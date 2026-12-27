@@ -160,3 +160,6 @@ class SqlAlchemyChunkRepository(ChunkRepository):
 
     async def delete_project(self, project_id: int) -> int:
         return await self.model.delete_chunks_by_project_id(project_id)
+
+    async def count_asset_chunks(self, asset_id: int) -> int:
+        return await self.model.count_project_asset_chunks(asset_id)
