@@ -31,6 +31,12 @@ def test_real_rag_locale_templates_render_required_variables(
     assert expected_question in footer
     assert "test query" in footer
     assert system
+    if language == "en":
+        assert "Answer only from the provided context" in system
+        assert "Cite source and page references" in system
+    else:
+        assert "أجب اعتمادا على السياق المقدم فقط" in system
+        assert "اذكر المصدر ورقم الصفحة" in system
 
 
 def test_template_parser_switches_between_real_locales():

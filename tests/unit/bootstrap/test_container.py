@@ -61,6 +61,7 @@ def make_settings():
         EMBEDDING_MAX_CONCURRENCY=1,
         EMBEDDING_MAX_RETRIES=3,
         EMBEDDING_RETRY_BASE_DELAY_SEC=0.5,
+        RETRIEVAL_MIN_SCORE=None,
         GENERATION_BACKEND="OPENAI",
         GENERATION_MODEL_ID="generation-model",
         EMBEDDING_BACKEND="COHERE",
@@ -220,12 +221,14 @@ async def test_embedding_batch_limits(monkeypatch, caplog, backend, requested, e
     settings.EMBEDDING_BACKEND = backend
     settings.EMBEDDING_BATCH_SIZE = requested
     settings.INDEX_PAGE_SIZE = 321
+    settings.RETRIEVAL_MIN_SCORE = 0.42
     patch_infrastructure(monkeypatch, SimpleNamespace(dispose=AsyncMock()), object())
     install_provider_fakes(monkeypatch, settings, FakeVectorDBClient())
     container = await container_module.build_container(settings)
     try:
         assert container.index_project.embedding_batch_size == expected
         assert container.index_project.page_size == 321
+        assert container.answer_question.retrieval_min_score == 0.42
         assert ("Clamping EMBEDDING_BATCH_SIZE" in caplog.text) == (
             requested is not None and requested > expected
         )

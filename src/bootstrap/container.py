@@ -261,6 +261,7 @@ async def build_container(settings: Settings | None = None) -> Container:
             search_project=search_project,
             prompt_builder=TemplateRAGPromptBuilder(template_parser),
             answer_generator=LLMAnswerGenerator(generation_client),
+            retrieval_min_score=settings.RETRIEVAL_MIN_SCORE,
         )
 
         return Container(

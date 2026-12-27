@@ -62,6 +62,7 @@ def test_settings_load_required_values_and_preserve_declared_defaults(settings_v
     assert settings.EMBEDDING_MAX_CONCURRENCY == 1
     assert settings.EMBEDDING_MAX_RETRIES == 3
     assert settings.EMBEDDING_RETRY_BASE_DELAY_SEC == 0.5
+    assert settings.RETRIEVAL_MIN_SCORE is None
     assert settings.AUTH_ENABLED is False
     assert settings.API_KEYS == ""
     assert settings.AUTH_HEADER == "X-API-Key"
@@ -115,6 +116,8 @@ def test_retrieval_settings_reject_unknown_values(settings_values, field, value)
         ("EMBEDDING_MAX_RETRIES", -1),
         ("EMBEDDING_RETRY_BASE_DELAY_SEC", -1),
         ("EMBEDDING_RETRY_BASE_DELAY_SEC", float("inf")),
+        ("RETRIEVAL_MIN_SCORE", float("nan")),
+        ("RETRIEVAL_MIN_SCORE", float("inf")),
     ],
 )
 def test_processing_limits_reject_invalid_values(settings_values, field, invalid_value):

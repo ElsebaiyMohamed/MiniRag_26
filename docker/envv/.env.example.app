@@ -33,6 +33,9 @@ INDEX_PAGE_SIZE=500
 EMBEDDING_MAX_CONCURRENCY=1
 EMBEDDING_MAX_RETRIES=3
 EMBEDDING_RETRY_BASE_DELAY_SEC=0.5
+# Optional score threshold for answer generation. Leave unset to disable filtering.
+# Cosine similarity ranges from -1 to 1. Dot-product similarity has no fixed range.
+# RETRIEVAL_MIN_SCORE=0.25
 
 # ========================== API Authentication ======================
 # Disabled by default for backward compatibility. Store SHA-256 hashes only.

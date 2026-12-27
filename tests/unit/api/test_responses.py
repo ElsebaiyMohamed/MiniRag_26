@@ -217,12 +217,13 @@ def test_search_response_covers_all_outcomes(outcome, status_code, signal):
 def answer_result(
     outcome,
     *,
+    answer=None,
     error=None,
     generation_success=True,
 ):
     return AnswerQuestionResult(
         outcome=outcome,
-        answer="grounded answer" if outcome == "success" else None,
+        answer=answer or ("grounded answer" if outcome == "success" else None),
         embedding_telemetry=embedding_telemetry(
             success=outcome != "embedding_error",
             error_message=error if outcome == "embedding_error" else None,
@@ -272,6 +273,22 @@ def test_answer_response_success_and_debug_fields(debug):
     else:
         assert "full_prompt" not in content
         assert "chat_history" not in content
+
+
+def test_answer_response_no_relevant_context_contract():
+    response = answer_response(
+        answer_result(
+            "no_relevant_context",
+            answer="لم أجد هذه المعلومة في مستندات المشروع.",
+        ),
+        debug=True,
+    )
+
+    assert response.status_code == 200
+    content = body(response)
+    assert content["signal"] == ResponseSignal.NO_RELEVANT_CONTEXT.value
+    assert content["answer"] == "لم أجد هذه المعلومة في مستندات المشروع."
+    assert "generation_metrics" not in content["telemetry"]
 
 
 @pytest.mark.parametrize(

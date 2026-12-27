@@ -39,10 +39,12 @@ class AnswerQuestion:
         search_project: SearchProject,
         prompt_builder: RAGPromptBuilder,
         answer_generator: AnswerGenerator,
+        retrieval_min_score: float | None = None,
     ):
         self.search_project = search_project
         self.prompt_builder = prompt_builder
         self.answer_generator = answer_generator
+        self.retrieval_min_score = retrieval_min_score
 
     async def execute(
         self,
@@ -67,7 +69,26 @@ class AnswerQuestion:
                 ),
             )
 
-        if search_result.outcome != "success" or not search_result.documents:
+        if search_result.outcome == "success":
+            documents = search_result.documents
+            if self.retrieval_min_score is not None:
+                documents = [
+                    document
+                    for document in documents
+                    if document.score >= self.retrieval_min_score
+                ]
+            if not documents:
+                answer = (
+                    "لم أجد هذه المعلومة في مستندات المشروع."
+                    if _contains_arabic_script(command.text)
+                    else "I couldn't find this in the project's documents."
+                )
+                return AnswerQuestionResult(
+                    outcome="no_relevant_context",
+                    answer=answer,
+                    embedding_telemetry=search_result.telemetry,
+                )
+        else:
             return AnswerQuestionResult(
                 outcome="no_documents",
                 answer=None,
@@ -77,7 +98,7 @@ class AnswerQuestion:
 
         prompt_bundle = self.prompt_builder.build(
             query=command.text,
-            documents=search_result.documents,
+            documents=documents,
         )
 
         # Keep the application-level representation provider-independent.
@@ -112,3 +133,14 @@ class AnswerQuestion:
             full_prompt=prompt_bundle.user_prompt,
             chat_history=chat_history,
         )
+
+
+def _contains_arabic_script(text: str) -> bool:
+    return any(
+        "\u0600" <= character <= "\u06ff"
+        or "\u0750" <= character <= "\u077f"
+        or "\u08a0" <= character <= "\u08ff"
+        or "\ufb50" <= character <= "\ufdff"
+        or "\ufe70" <= character <= "\ufeff"
+        for character in text
+    )

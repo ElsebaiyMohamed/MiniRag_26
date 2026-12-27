@@ -99,7 +99,7 @@ def make_generation_result(
     )
 
 
-def build_use_case(search_result, generation_result=None):
+def build_use_case(search_result, generation_result=None, retrieval_min_score=None):
     search_project = FakeSearchProject(search_result)
     prompt_builder = FakePromptBuilder()
     answer_generator = FakeAnswerGenerator(
@@ -110,6 +110,7 @@ def build_use_case(search_result, generation_result=None):
         search_project=search_project,
         prompt_builder=prompt_builder,
         answer_generator=answer_generator,
+        retrieval_min_score=retrieval_min_score,
     )
 
     return (
@@ -244,14 +245,61 @@ async def test_answer_question_handles_empty_search_results():
         )
     )
 
-    assert result.outcome == "no_documents"
-    assert result.answer is None
-    assert result.error == (
-        "No relevant documents found in vector database"
-    )
+    assert result.outcome == "no_relevant_context"
+    assert result.answer == "I couldn't find this in the project's documents."
+    assert result.error is None
 
     assert prompt_builder.calls == []
     assert answer_generator.calls == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("What is the pinout?", "I couldn't find this in the project's documents."),
+        ("ما هو ترتيب الأطراف؟", "لم أجد هذه المعلومة في مستندات المشروع."),
+    ],
+)
+async def test_threshold_filters_all_documents_and_skips_generation(question, answer):
+    search_result = SearchProjectResult(
+        outcome="success",
+        documents=[RetrievedChunk("loosely related content", score=0.24)],
+        telemetry=make_embedding_telemetry(),
+    )
+    use_case, _, prompt_builder, answer_generator = build_use_case(
+        search_result, retrieval_min_score=0.25
+    )
+
+    result = await use_case.execute(AnswerQuestionCommand(12, question))
+
+    assert result.outcome == "no_relevant_context"
+    assert result.answer == answer
+    assert result.generation_telemetry is None
+    assert prompt_builder.calls == []
+    assert answer_generator.calls == []
+
+
+@pytest.mark.asyncio
+async def test_threshold_keeps_documents_at_or_above_threshold():
+    documents = [
+        RetrievedChunk("below", score=0.24),
+        RetrievedChunk("at threshold", score=0.25),
+        RetrievedChunk("above threshold", score=0.8),
+    ]
+    search_result = SearchProjectResult(
+        outcome="success",
+        documents=documents,
+        telemetry=make_embedding_telemetry(),
+    )
+    use_case, _, prompt_builder, _ = build_use_case(
+        search_result, retrieval_min_score=0.25
+    )
+
+    result = await use_case.execute(AnswerQuestionCommand(12, "Question?"))
+
+    assert result.outcome == "success"
+    assert prompt_builder.calls[0]["documents"] == documents[1:]
 
 
 @pytest.mark.asyncio

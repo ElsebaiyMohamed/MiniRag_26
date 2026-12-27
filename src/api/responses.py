@@ -178,6 +178,16 @@ def answer_response(
             content=content,
         )
 
+    if result.outcome == "no_relevant_context":
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={
+                "signal": ResponseSignal.NO_RELEVANT_CONTEXT.value,
+                "answer": result.answer,
+                "telemetry": {"embedding_metrics": embedding_telemetry},
+            },
+        )
+
     return JSONResponse(
         status_code=status.HTTP_502_BAD_GATEWAY,
         content={
