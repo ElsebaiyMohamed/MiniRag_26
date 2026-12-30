@@ -1,0 +1,92 @@
+name: Feature request
+description: Propose a new capability, endpoint, loader, chunker, or provider behind clean ports.
+title: ""
+labels: ["type::feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep each issue focused on **one atomic task**. Add matching `area::*` and `priority::*` labels (plus `impact::breaking` if upgrade action is required).
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why is this change needed? What problem does it solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: Clear, single-sentence statement of the desired behavior.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Primary area
+      options:
+        - area::domain
+        - area::application
+        - area::api
+        - area::ingestion
+        - area::llm
+        - area::vectordb
+        - area::db
+        - area::multimodal
+        - area::eval
+        - area::config
+        - area::infra
+        - area::observability
+        - area::docs
+        - area::testing
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - priority::critical
+        - priority::high
+        - priority::medium
+        - priority::low
+    validations:
+      required: true
+
+  - type: textarea
+    id: contract_impact
+    attributes:
+      label: API / Signal / Config / DB contract impact
+      description: Detail any new or changed endpoints, request/response schemas, signals/error codes, env vars, optional extras, or Alembic migrations. Write `None` for areas unaffected.
+      placeholder: |
+        - API / OpenAPI: None
+        - Signals / Errors: None
+        - Config / .env.example: None
+        - Database / Migration: None
+        - Security / Untrusted input: None
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance criteria
+      description: Testable exit conditions for this task.
+      placeholder: |
+        - [ ] Behavior implemented in the proper layer
+        - [ ] Unit/integration/contract tests added and passing
+        - [ ] Docs, env examples, OpenAPI, and CHANGELOG updated if applicable
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies / blockers
+      description: List any blocking issue numbers (e.g., `#160`), or write `None`.
+      value: "None"

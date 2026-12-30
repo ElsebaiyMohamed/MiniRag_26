@@ -1,0 +1,89 @@
+name: Bug report
+description: Report a defect, crash, broken contract, or runtime warning.
+title: "[Bug] "
+labels: ["type::bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every issue must carry at least one `type::*`, one `area::*`, and one `priority::*` label before implementation begins.
+
+  - type: textarea
+    id: symptom
+    attributes:
+      label: Symptom
+      description: What happened, and what did you expect instead?
+      placeholder: Concise description of the observed failure and expected behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, HTTP requests, or test invocation that reproduce the issue.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Primary area
+      options:
+        - area::domain
+        - area::application
+        - area::api
+        - area::ingestion
+        - area::llm
+        - area::vectordb
+        - area::db
+        - area::multimodal
+        - area::eval
+        - area::config
+        - area::infra
+        - area::observability
+        - area::docs
+        - area::testing
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - priority::critical
+        - priority::high
+        - priority::medium
+        - priority::low
+    validations:
+      required: true
+
+  - type: textarea
+    id: affected_paths
+    attributes:
+      label: Affected layer / files
+      description: Known modules, endpoints, or tests involved (if identified).
+      placeholder: e.g., src/ingestion/loaders/epub.py
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance criteria & regression test
+      description: Conditions required to close this issue, including the regression test to add.
+      placeholder: |
+        - [ ] Root cause fixed
+        - [ ] Regression test added and passing
+        - [ ] Docs/changelog updated if user- or contract-visible
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies / blockers
+      description: List any blocking issue numbers (e.g., `#160`), or write `None`.
+      value: "None"

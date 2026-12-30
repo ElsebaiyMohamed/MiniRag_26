@@ -2,9 +2,9 @@ name: MiniRag CI
 
 on:
   push:
-    branches: [ master, main, dev, "release/**" ]
+    branches: [ main, test, dev]
   pull_request:
-    branches: [ master, main, dev ]
+    branches: [ main, test, dev ]
 
 jobs:
   test:
