@@ -23,7 +23,15 @@ For rotation, temporarily configure both old and new hashes, update clients to t
 
 ## Conventions
 
-**Projects.** Every data and NLP endpoint takes an integer `{project_id}`. Upload creates the project if it does not exist. Other operations require an existing project; a typo in the ID returns a project-not-found error instead of targeting a new, empty project.
+**Projects.** Every data and NLP endpoint takes a positive integer `{project_id}` (`> 0`). Non-integer, zero, or negative values (such as `abc`, `0`, or `-1`) return `422` `VALIDATION_FAILED` (`application/problem+json`).
+
+| Route | Missing project behavior |
+|-------|--------------------------|
+| `POST /api/v1/data/upload/{project_id}` | Creates the project if it does not exist |
+| `POST /api/v1/data/process/{project_id}` | Returns `404 PROJECT_NOT_FOUND` (does not create) |
+| `POST /api/v1/nlp/index/push/{project_id}` | Returns `404 PROJECT_NOT_FOUND` (does not create) |
+| `POST /api/v1/nlp/index/search/{project_id}` | Returns `404 PROJECT_NOT_FOUND` (does not create) |
+| `POST /api/v1/nlp/index/answer/{project_id}` | Returns `404 PROJECT_NOT_FOUND` (does not create) |
 
 **Signals & Error Format.** Success (`200 OK`) responses carry a `signal` string describing the outcome. All `4xx`/`5xx` error responses use **RFC 9457 Problem Details** (`Content-Type: application/problem+json`):
 
