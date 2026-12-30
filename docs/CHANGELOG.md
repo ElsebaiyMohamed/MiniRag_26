@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add pure stdlib `minirag.domain.rag` (`models`, `rules`, `errors`) centralizing retrieval score filtering, localized EN/AR abstention replies, prompt metadata curation, CDATA terminator escaping, and untrusted-document framing; slim `AnswerQuestion` and `TemplateRAGPromptBuilder` to delegate directly with no compatibility aliases (`#172`).
 - Add pure stdlib `minirag.domain.indexing` (`models`, `rules`, `errors`) covering provider embedding batch-size clamping, config validation, batch slicing, retry/backoff and `Retry-After` decisions, per-asset rollback accounting, and project outcome resolution; wire `IndexProject` and `bootstrap/container.py` to reuse it (`#171`).
 - Add pure stdlib `minirag.domain.ingestion` (`checks`, `errors`, `models`, `pagination`, `chunking`), move chunk-parameter validation out of `routes/data.py` into `ProcessProject`, move upload MIME/size validation into `domain/ingestion/checks.py`, and reuse filename sanitization and safe-asset-name guards in `LocalFileStorage` (`#170`).
 - Add pure stdlib `minirag.domain.projects` (`AssetType`, `AssetStatus`, `ProjectAssetSummary`, `ProjectStatusSnapshot`, `plan_processing`, `plan_indexing`) and migrate `ProcessProject`, `IndexProject`, and `IngestFile` off `models.enums` (`#169`).

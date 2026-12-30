@@ -11,7 +11,10 @@ from minirag.application.use_cases.search_project import (
     SearchProject,
     SearchProjectCommand,
 )
-from minirag.domain.language import contains_arabic_script as _contains_arabic_script
+from minirag.domain.rag import (
+    filter_by_min_score,
+    no_relevant_context_message,
+)
 
 
 @dataclass(frozen=True)
@@ -71,22 +74,14 @@ class AnswerQuestion:
             )
 
         if search_result.outcome == "success":
-            documents = search_result.documents
-            if self.retrieval_min_score is not None:
-                documents = [
-                    document
-                    for document in documents
-                    if document.score >= self.retrieval_min_score
-                ]
+            documents = filter_by_min_score(
+                search_result.documents,
+                self.retrieval_min_score,
+            )
             if not documents:
-                answer = (
-                    "لم أجد هذه المعلومة في مستندات المشروع."
-                    if _contains_arabic_script(command.text)
-                    else "I couldn't find this in the project's documents."
-                )
                 return AnswerQuestionResult(
                     outcome="no_relevant_context",
-                    answer=answer,
+                    answer=no_relevant_context_message(command.text),
                     embedding_telemetry=search_result.telemetry,
                 )
         else:
