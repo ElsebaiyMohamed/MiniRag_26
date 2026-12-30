@@ -667,9 +667,8 @@ async def test_docx_upload_returns_unsupported_signal_without_extra(
         )
 
     assert response.status_code == 400
-    assert response.json()["signal"] == (
-        ResponseSignal.FILE_TYPE_NOT_SUPPORTED.value
-    )
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["code"] == "UNSUPPORTED_UPLOAD_TYPE"
     assert projects.projects == set()
 
 
