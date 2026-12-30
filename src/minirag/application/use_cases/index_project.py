@@ -5,6 +5,16 @@ import time
 from dataclasses import dataclass, field
 
 from minirag.application.errors import ApplicationError, ErrorCode
+from minirag.domain.indexing import (
+    JITTER_RATIO,
+    MAX_RETRY_DELAY_SECONDS,
+    decide_retry,
+    evaluate_asset_indexing,
+    is_retryable_status,
+    resolve_project_index_outcome,
+    slice_batches,
+    validate_indexing_config,
+)
 from minirag.domain.projects import (
     AssetStatus,
     AssetType,
@@ -72,11 +82,13 @@ class IndexProject:
         self.sleep = sleep or asyncio.sleep
         self.metrics = metrics
         self.jitter = jitter or random.uniform
-        if embedding_batch_size < 1 or page_size < 1 or max_concurrency < 1:
-            raise ValueError("Indexing batch, page, and concurrency sizes must be positive")
-
-        if max_retries < 0 or retry_base_delay < 0:
-            raise ValueError("Retry settings must be nonnegative")
+        validate_indexing_config(
+            page_size=page_size,
+            embedding_batch_size=embedding_batch_size,
+            max_concurrency=max_concurrency,
+            max_retries=max_retries,
+            retry_base_delay=retry_base_delay,
+        )
         self.embedding_semaphore = asyncio.Semaphore(max_concurrency)
 
     async def execute(
@@ -176,10 +188,7 @@ class IndexProject:
                 if not chunks:
                     break
 
-                batches = [
-                    chunks[offset:offset + self.embedding_batch_size]
-                    for offset in range(0, len(chunks), self.embedding_batch_size)
-                ]
+                batches = slice_batches(chunks, self.embedding_batch_size)
                 results = await asyncio.gather(*(
                     self._embed_with_retries([chunk.text for chunk in batch])
                     for batch in batches
@@ -219,30 +228,30 @@ class IndexProject:
                 page_no += 1
 
             # An asset is indexed only when every chunk was inserted.
-            if failed or processed == 0:
-                call_status["file_failed"] += 1
-                call_status["chunk_failed"] += processed
+            asset_outcome = evaluate_asset_indexing(
+                processed=processed,
+                failed=failed,
+            )
+            call_status["file_success"] += asset_outcome.file_success_delta
+            call_status["file_failed"] += asset_outcome.file_failed_delta
+            call_status["chunk_success"] += asset_outcome.chunk_success_delta
+            call_status["chunk_failed"] += asset_outcome.chunk_failed_delta
 
+            if asset_outcome.should_rollback_vectors:
                 await self.vector_store.delete_asset_vectors(
                     project_id=command.project_id,
                     asset_id=asset.asset_id,
                 )
-            else:
+            elif asset_outcome.should_mark_indexed:
                 await self.asset_repository.set_status(
                     asset_id=asset.asset_id,
                     status=AssetStatus.INDEXED.value,
                 )
-                call_status["file_success"] += 1
-                call_status["chunk_success"] += processed
 
             if self.metrics:
                 self.metrics.chunks("failed" if failed else "indexed", processed)
 
-        outcome = (
-            "success"
-            if call_status["file_success"] > 0
-            else "failed"
-        )
+        outcome = resolve_project_index_outcome(call_status["file_success"])
 
         return IndexProjectResult(
             outcome=outcome,
@@ -253,7 +262,7 @@ class IndexProject:
         )
 
     async def _embed_with_retries(self, texts: list[str]) -> EmbeddingResult:
-        delay = min(self.retry_base_delay, 30.0)
+        delay = min(self.retry_base_delay, MAX_RETRY_DELAY_SECONDS)
         for attempt in range(self.max_retries + 1):
             async with self.embedding_semaphore:
                 started = time.perf_counter()
@@ -268,12 +277,19 @@ class IndexProject:
                         "success" if valid else "failure", time.perf_counter() - started
                     )
 
-            status = result.status_code or 0
-            if result.success or (status != 429 and not 500 <= status < 600):
+            if result.success or not is_retryable_status(result.status_code):
                 break
             if attempt == self.max_retries:
                 break
-            backoff = min(30.0, delay + self.jitter(0, delay * 0.25))
-            await self.sleep(max(result.retry_after_seconds or 0, backoff))
-            delay = min(delay * 2, 30.0)
+            decision = decide_retry(
+                success=result.success,
+                status_code=result.status_code,
+                attempt=attempt,
+                max_retries=self.max_retries,
+                base_delay=delay,
+                jitter_value=self.jitter(0, delay * JITTER_RATIO),
+                retry_after_seconds=result.retry_after_seconds,
+            )
+            await self.sleep(decision.delay_seconds)
+            delay = decision.next_base_delay_seconds
         return result
