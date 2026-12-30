@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from minirag.application.ports import ChatMessage
+from minirag.application.use_cases.rag.ports import ChatMessage
 from minirag.infrastructure.adapters.generation_adapter import LLMAnswerGenerator
 
 

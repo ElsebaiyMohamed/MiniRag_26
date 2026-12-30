@@ -27,8 +27,8 @@ def test_get_available_formats():
     result = use_case.execute()
 
     assert isinstance(result, AvailableFormatsResult)
-    assert result.supported == [".markdown", ".md", ".txt"]
-    assert result.disabled == [
+    assert result.supported == (".markdown", ".md", ".txt")
+    assert result.disabled == (
         DisabledFormat(
             extension=".docx",
             reason="Missing optional dependency: python-docx",
@@ -49,5 +49,5 @@ def test_get_available_formats():
             extension=".xlsm",
             reason="Macro-enabled workbooks are not supported; save as .xlsx.",
         ),
-    ]
-    assert result.not_implemented == []
+    )
+    assert result.not_implemented == ()

@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from minirag.application.errors import ApplicationError, ErrorCode
-from minirag.application.ports import NewAsset
+from minirag.application.use_cases.ingestion.ports import NewAsset
 from minirag.infrastructure.adapters import repositories
 
 

@@ -7,13 +7,13 @@ from pathlib import Path
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
-from minirag.application.use_cases.answer_question import AnswerQuestion
+from minirag.application.use_cases.rag.answer_question import AnswerQuestion
 from minirag.application.use_cases.get_available_formats import GetAvailableFormats
-from minirag.application.use_cases.index_project import IndexProject
-from minirag.application.use_cases.ingest_file import IngestFile
-from minirag.application.use_cases.process_asset import ProcessAsset
-from minirag.application.use_cases.process_project import ProcessProject
-from minirag.application.use_cases.search_project import SearchProject
+from minirag.application.use_cases.indexing.index_project import IndexProject
+from minirag.application.use_cases.ingestion.ingest_file import IngestFile
+from minirag.application.use_cases.ingestion.process_asset import ProcessAsset
+from minirag.application.use_cases.ingestion.process_project import ProcessProject
+from minirag.application.use_cases.rag.search_project import SearchProject
 from minirag.domain.indexing import (
     EMBEDDING_BATCH_LIMITS,
     resolve_embedding_batch_size,

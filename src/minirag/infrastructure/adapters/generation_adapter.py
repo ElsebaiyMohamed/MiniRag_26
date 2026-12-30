@@ -1,4 +1,4 @@
-from minirag.application.ports import (
+from minirag.application.use_cases.rag.ports import (
     AnswerGenerator,
     GenerationResult,
     GenerationTelemetry,

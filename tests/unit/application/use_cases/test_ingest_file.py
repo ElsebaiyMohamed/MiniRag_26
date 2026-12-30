@@ -4,8 +4,11 @@ import asyncio
 import pytest
 
 from minirag.application.errors import ApplicationError, ErrorCode
-from minirag.application.ports import AssetRecord, NewAsset
 from minirag.application.use_cases import IngestFile, IngestFileCommand
+from minirag.application.use_cases.ingestion.ports import (
+    AssetRecord,
+    NewAsset,
+)
 from minirag.ingestion.loaders import create_default_loader_registry
 
 

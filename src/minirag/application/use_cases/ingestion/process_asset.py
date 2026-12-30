@@ -1,10 +1,8 @@
 import asyncio
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 from minirag.application.errors import ApplicationError, ErrorCode
-from minirag.application.ports import (
+from minirag.application.use_cases.ingestion.ports import (
     AssetFileResolver,
     AssetProcessingRepository,
     ChunkerResolver,
@@ -13,22 +11,10 @@ from minirag.application.ports import (
     LoaderResolver,
     NewChunk,
 )
-
-
-@dataclass(frozen=True)
-class ProcessAssetCommand:
-    project_id: int
-    asset_id: int
-    asset_name: str
-    chunker: str | None = None
-    chunk_size: int = 1000
-    overlap_size: int = 20
-
-
-@dataclass(frozen=True)
-class ProcessAssetResult:
-    success: bool
-    chunk_count: int = 0
+from minirag.application.use_cases.ingestion.views import (
+    ProcessAssetCommand,
+    ProcessAssetResult,
+)
 
 
 class ProcessAsset:
@@ -110,9 +96,7 @@ class ProcessAsset:
         if not documents:
             return None
 
-        chunker = self.chunker_factory.get_chunker(
-            name=chunker_name
-        )
+        chunker = self.chunker_factory.get_chunker(name=chunker_name)
 
         return chunker.chunk(
             documents,

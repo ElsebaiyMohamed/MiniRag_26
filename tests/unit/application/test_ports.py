@@ -6,12 +6,21 @@ from typing import get_type_hints
 
 import pytest
 
-from minirag.application import ports
+from minirag.application.use_cases.indexing import ports as indexing_ports
+from minirag.application.use_cases.ingestion import ports as ingestion_ports
+from minirag.application.use_cases.rag import ports as rag_ports
+
+
+def _get_symbol(name: str):
+    for module in (ingestion_ports, indexing_ports, rag_ports):
+        if hasattr(module, name):
+            return getattr(module, name)
+    raise AttributeError(f"Symbol {name!r} not found in any feature-slice ports module")
 
 
 @pytest.fixture
 def dto_samples():
-    telemetry = ports.EmbeddingTelemetry(
+    telemetry = rag_ports.EmbeddingTelemetry(
         content=["query"],
         provider="provider",
         model="model",
@@ -19,7 +28,7 @@ def dto_samples():
         latency_ms=1.5,
         success=True,
     )
-    generation_telemetry = ports.GenerationTelemetry(
+    generation_telemetry = rag_ports.GenerationTelemetry(
         provider="provider",
         model="model",
         operation="generate_text",
@@ -27,20 +36,20 @@ def dto_samples():
         success=True,
     )
     return [
-        (ports.NewAsset(1, "file", "doc.txt", 12, 0), {"project_id": 1, "asset_type": "file", "asset_name": "doc.txt", "asset_size": 12, "asset_status": 0}),
-        (ports.AssetRecord("doc.txt"), {"asset_name": "doc.txt"}),
-        (ports.ProjectAsset(2, "doc.txt", 1), {"asset_id": 2, "asset_name": "doc.txt", "asset_status": 1}),
-        (ports.NewChunk(1, 2, "chunk", 0, {"source": "doc.txt"}), {"project_id": 1, "asset_id": 2, "text": "chunk", "order": 0, "metadata": {"source": "doc.txt"}}),
-        (ports.IndexableChunk(3, 2, "chunk", {"source": "doc.txt"}), {"chunk_id": 3, "asset_id": 2, "text": "chunk", "metadata": {"source": "doc.txt"}}),
-        (ports.EmbeddingResult([[0.1, 0.2]], True), {"vectors": [[0.1, 0.2]], "success": True, "error": None, "total_tokens": None, "status_code": None, "retry_after_seconds": None}),
-        (ports.VectorInsertResult(1, 0), {"success": 1, "failed": 0, "failed_chunk_ids": ()}),
+        (ingestion_ports.NewAsset(1, "file", "doc.txt", 12, 0), {"project_id": 1, "asset_type": "file", "asset_name": "doc.txt", "asset_size": 12, "asset_status": 0}),
+        (ingestion_ports.AssetRecord("doc.txt"), {"asset_name": "doc.txt"}),
+        (ingestion_ports.ProjectAsset(2, "doc.txt", 1), {"asset_id": 2, "asset_name": "doc.txt", "asset_status": 1}),
+        (ingestion_ports.NewChunk(1, 2, "chunk", 0, {"source": "doc.txt"}), {"project_id": 1, "asset_id": 2, "text": "chunk", "order": 0, "metadata": {"source": "doc.txt"}}),
+        (indexing_ports.IndexableChunk(3, 2, "chunk", {"source": "doc.txt"}), {"chunk_id": 3, "asset_id": 2, "text": "chunk", "metadata": {"source": "doc.txt"}}),
+        (indexing_ports.EmbeddingResult([[0.1, 0.2]], True), {"vectors": [[0.1, 0.2]], "success": True, "error": None, "total_tokens": None, "status_code": None, "retry_after_seconds": None}),
+        (indexing_ports.VectorInsertResult(1, 0), {"success": 1, "failed": 0, "failed_chunk_ids": ()}),
         (telemetry, {"content": ["query"], "provider": "provider", "model": "model", "operation": "embed_text", "latency_ms": 1.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}),
-        (ports.QueryEmbeddingResult([0.1, 0.2], telemetry), {"vector": [0.1, 0.2], "telemetry": {"content": ["query"], "provider": "provider", "model": "model", "operation": "embed_text", "latency_ms": 1.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}}),
-        (ports.RetrievedChunk("text", 0.9), {"text": "text", "score": 0.9, "metadata": {}}),
-        (ports.PromptBundle("system", "user"), {"system_prompt": "system", "user_prompt": "user"}),
-        (ports.ChatMessage("user", "hello"), {"role": "user", "content": "hello"}),
+        (rag_ports.QueryEmbeddingResult([0.1, 0.2], telemetry), {"vector": [0.1, 0.2], "telemetry": {"content": ["query"], "provider": "provider", "model": "model", "operation": "embed_text", "latency_ms": 1.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}}),
+        (rag_ports.RetrievedChunk("text", 0.9), {"text": "text", "score": 0.9, "metadata": {}}),
+        (rag_ports.PromptBundle("system", "user"), {"system_prompt": "system", "user_prompt": "user"}),
+        (rag_ports.ChatMessage("user", "hello"), {"role": "user", "content": "hello"}),
         (generation_telemetry, {"provider": "provider", "model": "model", "operation": "generate_text", "latency_ms": 2.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}),
-        (ports.GenerationResult("answer", generation_telemetry), {"content": "answer", "telemetry": {"provider": "provider", "model": "model", "operation": "generate_text", "latency_ms": 2.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}}),
+        (rag_ports.GenerationResult("answer", generation_telemetry), {"content": "answer", "telemetry": {"provider": "provider", "model": "model", "operation": "generate_text", "latency_ms": 2.5, "success": True, "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "error_message": None}}),
     ]
 
 
@@ -59,7 +68,7 @@ def test_all_application_data_contracts_preserve_values_and_are_frozen(dto_sampl
     ("dto", "expected"),
     [
         (
-            ports.EmbeddingTelemetry(
+            rag_ports.EmbeddingTelemetry(
                 content="input",
                 provider="provider",
                 model="model",
@@ -75,7 +84,7 @@ def test_all_application_data_contracts_preserve_values_and_are_frozen(dto_sampl
             },
         ),
         (
-            ports.GenerationTelemetry(
+            rag_ports.GenerationTelemetry(
                 provider="provider",
                 model="model",
                 operation="generate_text",
@@ -124,7 +133,7 @@ def test_telemetry_optional_fields_default_to_none(dto, expected):
     ],
 )
 def test_protocol_declares_expected_methods(protocol_name, methods, async_methods):
-    protocol = getattr(ports, protocol_name)
+    protocol = _get_symbol(protocol_name)
     declared_methods = {
         name
         for name, member in vars(protocol).items()
@@ -171,7 +180,7 @@ def test_protocol_declares_expected_methods(protocol_name, methods, async_method
     ],
 )
 def test_protocol_method_parameter_names_are_stable(protocol_name, method_name, parameters):
-    method = getattr(getattr(ports, protocol_name), method_name)
+    method = getattr(_get_symbol(protocol_name), method_name)
 
     assert list(inspect.signature(method).parameters) == parameters
 

@@ -4,7 +4,7 @@ from string import ascii_lowercase, digits
 
 import aiofiles
 
-from minirag.application.ports import UploadSource
+from minirag.application.use_cases.ingestion.ports import UploadSource
 from minirag.domain.ingestion import ensure_safe_asset_name, sanitize_filename
 
 

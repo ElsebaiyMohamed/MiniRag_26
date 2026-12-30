@@ -4,16 +4,14 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from minirag.application.ports import (
+from minirag.application.use_cases.indexing.index_project import IndexProject
+from minirag.application.use_cases.indexing.ports import (
     EmbeddingResult,
     IndexableChunk,
-    ProjectAsset,
     VectorInsertResult,
 )
-from minirag.application.use_cases.index_project import (
-    IndexProject,
-    IndexProjectCommand,
-)
+from minirag.application.use_cases.indexing.views import IndexProjectCommand
+from minirag.application.use_cases.ingestion.ports import ProjectAsset
 from minirag.models.enums.asset_type_enums import AssetStatus
 
 
@@ -205,7 +203,7 @@ async def test_retry_budget_and_continue_after_failed_batch(status, attempts):
     result = await case.execute(IndexProjectCommand(1))
     assert embedder.embed.await_count == attempts + 2
     assert [call.args[0] for call in sleep.await_args_list] == [0.625, 1.25, 2.5][:attempts-1]
-    assert result.failed_chunk_ids == [1]
+    assert result.failed_chunk_ids == (1,)
     assert result.call_status["chunk_failed"] == 2
     assert [call["chunk_ids"] for call in store.insert_calls] == [[2], [3]]
     assert assets.status_updates == [(21, AssetStatus.INDEXED.value)]
@@ -325,7 +323,7 @@ def test_index_project_deletes_all_asset_vectors_on_partial_failure():
     )
 
     assert result.outcome == "failed"
-    assert result.failed_chunk_ids == [2]
+    assert result.failed_chunk_ids == (2,)
     assert result.call_status == {
         "file_success": 0,
         "file_failed": 1,

@@ -10,18 +10,12 @@ from minirag.api.deps import (
     get_search_project_use_case,
 )
 from minirag.api.responses import answer_response, index_response, search_response
-from minirag.application.use_cases.answer_question import (
-    AnswerQuestion,
-    AnswerQuestionCommand,
-)
-from minirag.application.use_cases.index_project import (
-    IndexProject,
-    IndexProjectCommand,
-)
-from minirag.application.use_cases.search_project import (
-    SearchProject,
-    SearchProjectCommand,
-)
+from minirag.application.use_cases.rag.answer_question import AnswerQuestion
+from minirag.application.use_cases.rag.views import AnswerQuestionCommand
+from minirag.application.use_cases.indexing.index_project import IndexProject
+from minirag.application.use_cases.indexing.views import IndexProjectCommand
+from minirag.application.use_cases.rag.search_project import SearchProject
+from minirag.application.use_cases.rag.views import SearchProjectCommand
 from minirag.models.schemas import PushRequest, SearchRequest
 
 nlp_router = APIRouter(

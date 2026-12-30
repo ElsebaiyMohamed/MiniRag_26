@@ -1,15 +1,17 @@
-
-from dataclasses import dataclass
+import logging
 from pathlib import Path
 
 from minirag.application.errors import ApplicationError, ErrorCode
-from minirag.application.ports import (
+from minirag.application.use_cases.ingestion.ports import (
     AssetRepository,
     FileStorage,
     LoaderResolver,
     NewAsset,
     ProjectRepository,
-    UploadSource,
+)
+from minirag.application.use_cases.ingestion.views import (
+    IngestFileCommand,
+    IngestFileResult,
 )
 from minirag.domain.ingestion import (
     UnsupportedUploadTypeError,
@@ -19,16 +21,7 @@ from minirag.domain.ingestion import (
 )
 from minirag.domain.projects import AssetStatus, AssetType
 
-
-@dataclass(frozen=True)
-class IngestFileCommand:
-    project_id: int
-    file: UploadSource
-
-
-@dataclass(frozen=True)
-class IngestFileResult:
-    file_id: str
+logger = logging.getLogger(__name__)
 
 
 class IngestFile:
@@ -115,9 +108,7 @@ class IngestFile:
                 )
             except Exception:
                 # Preserve the duplicate response even if cleanup fails.
-                import logging
-
-                logging.getLogger(__name__).exception(
+                logger.exception(
                     "Failed to remove duplicate upload file: %s",
                     stored_filename,
                 )

@@ -13,11 +13,11 @@ from minirag.api.deps import (
     get_search_project_use_case,
 )
 from minirag.api.handlers import PROBLEM_MEDIA_TYPE, install_exception_handlers
-from minirag.application.use_cases.answer_question import AnswerQuestion
-from minirag.application.use_cases.index_project import IndexProject
-from minirag.application.use_cases.ingest_file import IngestFile
-from minirag.application.use_cases.process_project import ProcessProject
-from minirag.application.use_cases.search_project import SearchProject
+from minirag.application.use_cases.indexing.index_project import IndexProject
+from minirag.application.use_cases.ingestion.ingest_file import IngestFile
+from minirag.application.use_cases.ingestion.process_project import ProcessProject
+from minirag.application.use_cases.rag.answer_question import AnswerQuestion
+from minirag.application.use_cases.rag.search_project import SearchProject
 from minirag.helpers import get_settings
 from minirag.routes.data import data_router
 from minirag.routes.nlp import nlp_router

@@ -1,14 +1,12 @@
 import asyncio
 
-from minirag.application.ports import (
+from minirag.application.use_cases.rag.ports import (
     EmbeddingTelemetry,
     QueryEmbeddingResult,
     RetrievedChunk,
 )
-from minirag.application.use_cases.search_project import (
-    SearchProject,
-    SearchProjectCommand,
-)
+from minirag.application.use_cases.rag.search_project import SearchProject
+from minirag.application.use_cases.rag.views import SearchProjectCommand
 
 
 class FakeProjectRepository:
@@ -102,7 +100,7 @@ def test_search_project_success_preserves_documents_and_order():
     )
 
     assert result.outcome == "success"
-    assert result.documents == documents
+    assert result.documents == tuple(documents)
     assert [doc.text for doc in result.documents] == [
         "First result",
         "Second result",
@@ -145,7 +143,7 @@ def test_search_project_embedding_failure_skips_vector_search():
     )
 
     assert result.outcome == "embedding_error"
-    assert result.documents == []
+    assert result.documents == ()
     assert result.telemetry.success is False
     assert result.telemetry.error_message == (
         "Embedding provider unavailable"
@@ -178,7 +176,7 @@ def test_search_project_empty_results_returns_success():
     )
 
     assert result.outcome == "success"
-    assert result.documents == []
+    assert result.documents == ()
     assert result.telemetry.content == []
 
     assert len(vector_store.calls) == 1
@@ -208,7 +206,7 @@ def test_search_project_missing_collection_returns_search_error():
     )
 
     assert result.outcome == "search_error"
-    assert result.documents == []
+    assert result.documents == ()
     assert result.telemetry.content == []
 
     assert len(vector_store.calls) == 1

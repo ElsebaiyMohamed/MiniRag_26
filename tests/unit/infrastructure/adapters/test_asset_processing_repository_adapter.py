@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from minirag.application.ports import NewChunk
+from minirag.application.use_cases.ingestion.ports import NewChunk
 from minirag.infrastructure.adapters.repositories import (
     SqlAlchemyAssetProcessingRepository,
 )

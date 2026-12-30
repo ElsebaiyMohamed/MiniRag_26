@@ -7,10 +7,10 @@ from minirag.application.errors import (
     DocumentLoadError,
     ErrorCode,
 )
-from minirag.application.ports import ProjectAsset
-from minirag.application.use_cases.process_asset import ProcessAssetResult
-from minirag.application.use_cases.process_project import (
-    ProcessProject,
+from minirag.application.use_cases.ingestion.ports import ProjectAsset
+from minirag.application.use_cases.ingestion.process_project import ProcessProject
+from minirag.application.use_cases.ingestion.views import (
+    ProcessAssetResult,
     ProcessProjectCommand,
 )
 from minirag.models.enums import AssetStatus
