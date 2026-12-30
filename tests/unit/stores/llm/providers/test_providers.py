@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pydantic import SecretStr
 
 # This legacy combined suite constructs both SDK clients. The provider-specific
 # suites test each SDK independently and skip only the unavailable provider.
@@ -17,9 +18,9 @@ from minirag.stores.llm.llm_provider_factory import LLMProviderFactory
 def app_settings(monkeypatch):
     """Mocks required configuration settings for testing."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "OPENAI_API_KEY", "test-openai-key")
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", SecretStr("test-openai-key"))
     monkeypatch.setattr(settings, "OPENAI_API_URL", "https://openai.example")
-    monkeypatch.setattr(settings, "COHERE_API_KEY", "test-cohere-key")
+    monkeypatch.setattr(settings, "COHERE_API_KEY", SecretStr("test-cohere-key"))
     monkeypatch.setattr(settings, "INPUT_DEFAULT_MAX_CHAR", 1000)
     monkeypatch.setattr(settings, "DEAFAULT_MAX_OUTPUT_TOKENS", 100)
     monkeypatch.setattr(settings, "GENERATION_DEFAULT_TEMPERATURE", 0.1)
