@@ -19,6 +19,7 @@ from minirag.application.use_cases.process_asset import (
     ProcessAsset,
     ProcessAssetCommand,
 )
+from minirag.domain.ingestion import InvalidChunkParamsError, validate_chunk_params
 from minirag.domain.projects import (
     AssetStatus,
     AssetType,
@@ -33,8 +34,8 @@ logger = logging.getLogger(__name__)
 class ProcessProjectCommand:
     project_id: int
     chunker: str | None = None
-    chunk_size: int = 1000
-    overlap_size: int = 20
+    chunk_size: int | None = 1000
+    overlap_size: int | None = 20
     do_reset: bool = False
 
 
@@ -80,6 +81,17 @@ class ProcessProject:
         self,
         command: ProcessProjectCommand,
     ) -> ProcessProjectResult:
+        try:
+            chunk_size, overlap_size = validate_chunk_params(
+                command.chunk_size,
+                command.overlap_size,
+            )
+        except InvalidChunkParamsError as exc:
+            raise ApplicationError(
+                ErrorCode.INVALID_CHUNK_PARAMS,
+                str(exc),
+            ) from exc
+
         if not await self.project_repository.exists(command.project_id):
             raise ApplicationError(
                 ErrorCode.PROJECT_NOT_FOUND,
@@ -146,8 +158,8 @@ class ProcessProject:
                             asset_id=asset.asset_id,
                             asset_name=asset.asset_name,
                             chunker=command.chunker,
-                            chunk_size=command.chunk_size,
-                            overlap_size=command.overlap_size,
+                            chunk_size=chunk_size,
+                            overlap_size=overlap_size,
                         )
                     )
                 if result.success:

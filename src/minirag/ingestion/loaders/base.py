@@ -1,12 +1,7 @@
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, List, Tuple
+from typing import List, Protocol, Tuple
 
-
-@dataclass
-class LoadedDocument:
-    text: str
-    metadata: dict
+from minirag.domain.ingestion.models import LoadedDocument
 
 
 class DocumentLoader(Protocol):
@@ -15,3 +10,6 @@ class DocumentLoader(Protocol):
 
     def load(self, path: Path) -> List[LoadedDocument]:
         ...
+
+
+__all__ = ["DocumentLoader", "LoadedDocument"]
