@@ -14,10 +14,7 @@ from minirag.application.use_cases.ingestion.ingest_file import IngestFile
 from minirag.application.use_cases.ingestion.process_asset import ProcessAsset
 from minirag.application.use_cases.ingestion.process_project import ProcessProject
 from minirag.application.use_cases.rag.search_project import SearchProject
-from minirag.domain.indexing import (
-    EMBEDDING_BATCH_LIMITS,
-    resolve_embedding_batch_size,
-)
+from minirag.domain.indexing import resolve_embedding_batch_size
 from minirag.helpers import Settings, get_settings
 from minirag.infrastructure.adapters import (
     LLMAnswerGenerator,
@@ -35,7 +32,7 @@ from minirag.infrastructure.adapters import (
 from minirag.infrastructure.adapters.indexing_metrics import PrometheusIndexingMetrics
 from minirag.ingestion.chunkers import create_default_chunker_factory
 from minirag.ingestion.loaders import create_default_loader_registry
-from minirag.ingestion.loaders.pagination import PageLayout
+from minirag.domain.ingestion.pagination import PageLayout
 
 logger = logging.getLogger(__name__)
 

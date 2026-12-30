@@ -3,16 +3,16 @@ from pathlib import Path
 
 import pytest
 
-from minirag.ingestion.loaders import create_default_loader_registry
-from minirag.ingestion.loaders.csv import CsvLoader
-from minirag.ingestion.loaders.markdown import MarkdownLoader
-from minirag.ingestion.loaders.pagination import (
+from minirag.domain.ingestion.pagination import (
     METADATA_DEFAULTS,
     PageLayout,
     finalize_pages,
     paginate_spans,
     text_pages,
 )
+from minirag.ingestion.loaders import create_default_loader_registry
+from minirag.ingestion.loaders.csv import CsvLoader
+from minirag.ingestion.loaders.markdown import MarkdownLoader
 from minirag.ingestion.loaders.txt import TxtLoader
 
 

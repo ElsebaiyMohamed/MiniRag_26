@@ -12,8 +12,12 @@ from ebooklib import ITEM_DOCUMENT, ITEM_NAVIGATION, epub
 
 from minirag.application.errors import DocumentLoadError
 
-from .base import LoadedDocument
-from .pagination import PageLayout, finalize_pages, text_pages
+from minirag.domain.ingestion.models import LoadedDocument
+from minirag.domain.ingestion.pagination import (
+    PageLayout,
+    finalize_pages,
+    text_pages,
+)
 
 _CONTAINER_PATH = "META-INF/container.xml"
 _ENCRYPTION_PATH = "META-INF/encryption.xml"

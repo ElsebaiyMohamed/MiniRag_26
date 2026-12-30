@@ -1,7 +1,10 @@
-from .base import Chunk, Chunker
-from .default import DefaultChunker
+from minirag.domain.ingestion.models import (
+    Chunk,
+    Chunker,
+)
+from minirag.domain.ingestion.chunking.default import DefaultChunker
 from .factory import ChunkerFactory
-from .recursive import RecursiveChunker
+from minirag.domain.ingestion.chunking.recursive import RecursiveChunker
 
 
 def create_default_chunker_factory(max_tokens: int = 8192, default_name: str = "default") -> ChunkerFactory:

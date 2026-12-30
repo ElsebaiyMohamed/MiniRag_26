@@ -1,4 +1,3 @@
-from .asset_type_enums import AssetType, AssetStatus
 from .database_enums import DataBaseEnum
 from .llm_enums import DocumentTypeEnum
 from .llm_enums import LLMEnum, OpenAIEnum, CohereEnum

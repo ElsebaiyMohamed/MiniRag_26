@@ -157,7 +157,7 @@ def test_uses_first_heading_when_toc_has_no_chapter_title(
 
 
 def test_reflowable_chapters_paginate_without_losing_extracted_text():
-    from minirag.ingestion.loaders.pagination import PageLayout
+    from minirag.domain.ingestion.pagination import PageLayout
 
     path = FIXTURES / "small" / "alice_public_domain.epub"
     original = EpubLoader().load(path)
@@ -171,7 +171,7 @@ def test_reflowable_chapters_paginate_without_losing_extracted_text():
 def test_fixed_layout_viewport_is_preserved(tmp_path):
     from ebooklib import epub as epub_library
 
-    from minirag.ingestion.loaders.pagination import PageLayout
+    from minirag.domain.ingestion.pagination import PageLayout
 
     path = tmp_path / "fixed.epub"
     book = epub_library.EpubBook()
@@ -195,8 +195,11 @@ def test_fixed_layout_viewport_is_preserved(tmp_path):
 
 
 def test_epub_page_break_survives_html_extraction():
+    from minirag.domain.ingestion.pagination import (
+        PageLayout,
+        text_pages,
+    )
     from minirag.ingestion.loaders.epub import _extract_html
-    from minirag.ingestion.loaders.pagination import PageLayout, text_pages
 
     text, _ = _extract_html(b'<html><body><p>Before</p><span epub:type="pagebreak"/><p>After</p></body></html>')
     pages = text_pages(text, PageLayout())

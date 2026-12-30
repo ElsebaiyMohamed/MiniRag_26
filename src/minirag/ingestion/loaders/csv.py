@@ -6,8 +6,11 @@ from charset_normalizer import from_bytes
 
 from minirag.application.errors import DocumentLoadError
 
-from .base import LoadedDocument
-from .pagination import PageLayout, finalize_pages
+from minirag.domain.ingestion.models import LoadedDocument
+from minirag.domain.ingestion.pagination import (
+    PageLayout,
+    finalize_pages,
+)
 
 
 class CsvLoader:
