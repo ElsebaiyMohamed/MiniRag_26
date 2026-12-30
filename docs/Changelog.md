@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Add `GET /about` returning canonical `name`, `version`, and `description` from `pyproject.toml` (`#164`).
 
+### Fixed
+
+- Parse XML-declared EPUB navigation and chapter documents with BeautifulSoup's `xml` parser to eliminate `XMLParsedAsHTMLWarning` (`#165`).
+
 ### Changed
 
 - Simplify `GET /` to return `{"status": "ok"}` (`#164`).

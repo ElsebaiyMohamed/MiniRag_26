@@ -135,6 +135,12 @@ def _validate_archive_uncompressed_size(
         )
 
 
+def _parse_markup(content: bytes) -> BeautifulSoup:
+    """Use the XML parser for XML/XHTML documents to avoid HTML-parser warnings."""
+    parser = "xml" if content.lstrip().startswith(b"<?xml") else "lxml"
+    return BeautifulSoup(content, parser)
+
+
 def _nav_toc_titles(
     archive: zipfile.ZipFile,
     book,
@@ -155,7 +161,7 @@ def _nav_toc_titles(
             max_decompressed_bytes - decompressed_bytes,
         )
         decompressed_bytes += len(content)
-        soup = BeautifulSoup(content, "lxml")
+        soup = _parse_markup(content)
         for nav in soup.find_all("nav"):
             nav_type = nav.get("epub:type") or nav.get("type") or ""
             if "toc" not in str(nav_type).split():
@@ -212,7 +218,7 @@ def _read_chapter(
 
 def _extract_html(content: bytes) -> tuple[str, str | None]:
     try:
-        soup = BeautifulSoup(content, "lxml")
+        soup = _parse_markup(content)
     except Exception as exc:
         raise DocumentLoadError("Unable to parse EPUB chapter XHTML.") from exc
 
@@ -328,7 +334,7 @@ class EpubLoader:
                         "book_title": title,
                         "language": language,
                     }
-                    soup = BeautifulSoup(content, "lxml")
+                    soup = _parse_markup(content)
                     viewport = soup.find("meta", attrs={"name": "viewport"})
                     size = dict(
                         re.findall(
