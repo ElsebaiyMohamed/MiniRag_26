@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Request, UploadFile, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Request, UploadFile, status
 from fastapi.responses import JSONResponse
 
 from minirag.api.auth import require_api_key
@@ -57,7 +59,7 @@ data_router = APIRouter(
     },
 )
 async def upload(
-    project_id: int,
+    project_id: Annotated[int, Path(gt=0)],
     file: UploadFile,
     use_case: IngestFile = Depends(get_ingest_file_use_case),
 ) -> JSONResponse:
@@ -79,7 +81,7 @@ async def upload(
     },
 )
 async def process_endpoint(
-    project_id: int,
+    project_id: Annotated[int, Path(gt=0)],
     request: Request,
     process_request: ProcessRequest,
     use_case: ProcessProject = Depends(get_process_project_use_case),
