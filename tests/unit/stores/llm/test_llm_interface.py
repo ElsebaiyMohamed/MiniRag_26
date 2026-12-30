@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from models.schemas import LLMResult
-from stores.llm.LLMInterface import LLMInterface
+from minirag.models.schemas import LLMResult
+from minirag.stores.llm.llm_interface import LLMInterface
 
 
 class _ConcreteLLM(LLMInterface):

@@ -5,18 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from ingestion.chunkers import create_default_chunker_factory
+from minirag.ingestion.chunkers import create_default_chunker_factory
 
 ROOT = Path(__file__).resolve().parents[3]
-SRC = ROOT / "src"
 DOCS_DIR = ROOT / "tests" / "fixtures" / "docs"
 GOLDEN_DIR = ROOT / "tests" / "fixtures" / "golden"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
 
 from scripts.generate_chunker_goldens import (
     SUPPORTED_EXTENSIONS,

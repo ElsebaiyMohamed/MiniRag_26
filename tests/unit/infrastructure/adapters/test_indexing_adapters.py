@@ -4,22 +4,22 @@ from types import SimpleNamespace
 import pytest
 from prometheus_client import REGISTRY
 
-from application.ports import (
+from minirag.application.ports import (
     EmbeddingResult,
     IndexableChunk,
     ProjectAsset,
     VectorInsertResult,
 )
-from infrastructure.adapters.embedding_adapter import LLMEmbedder
-from infrastructure.adapters.indexing_metrics import PrometheusIndexingMetrics
-from infrastructure.adapters.repositories import (
+from minirag.infrastructure.adapters.embedding_adapter import LLMEmbedder
+from minirag.infrastructure.adapters.indexing_metrics import PrometheusIndexingMetrics
+from minirag.infrastructure.adapters.repositories import (
     SqlAlchemyAssetRepository,
     SqlAlchemyChunkRepository,
 )
-from infrastructure.adapters.vector_store_adapter import (
+from minirag.infrastructure.adapters.vector_store_adapter import (
     PgVectorStoreAdapter,
 )
-from models.enums import DocumentTypeEnum
+from minirag.models.enums import DocumentTypeEnum
 
 
 def test_indexing_metrics_track_attempts_duration_and_final_chunk_counts():
@@ -57,7 +57,7 @@ async def test_asset_repository_maps_project_assets(monkeypatch):
         return assets
 
     monkeypatch.setattr(
-        "infrastructure.adapters.repositories.AssetDataModel",
+        "minirag.infrastructure.adapters.repositories.AssetDataModel",
         lambda db_client: SimpleNamespace(
             get_all_project_assets=fake_get_all_project_assets,
         ),
@@ -84,7 +84,7 @@ async def test_asset_repository_updates_status(monkeypatch):
         calls.append((asset_id, status))
 
     monkeypatch.setattr(
-        "infrastructure.adapters.repositories.AssetDataModel",
+        "minirag.infrastructure.adapters.repositories.AssetDataModel",
         lambda db_client: SimpleNamespace(
             set_asset_status=fake_set_asset_status,
         ),
@@ -125,7 +125,7 @@ async def test_chunk_repository_maps_page_and_empty_metadata(monkeypatch):
         return chunks
 
     monkeypatch.setattr(
-        "infrastructure.adapters.repositories.ChunkDataModel",
+        "minirag.infrastructure.adapters.repositories.ChunkDataModel",
         lambda db_client: SimpleNamespace(
             get_project_asset_chunks=fake_get_project_asset_chunks,
         ),
@@ -302,7 +302,7 @@ async def test_chunk_repository_deletes_project_chunks(monkeypatch):
         return 7
 
     monkeypatch.setattr(
-        "infrastructure.adapters.repositories.ChunkDataModel",
+        "minirag.infrastructure.adapters.repositories.ChunkDataModel",
         lambda db_client: SimpleNamespace(
             delete_chunks_by_project_id=fake_delete_chunks_by_project_id,
         ),

@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from stores.llm import providers
+from minirag.stores.llm import providers
 
 
 def test_provider_package_declares_lazy_public_exports():
@@ -12,8 +12,8 @@ def test_provider_package_declares_lazy_public_exports():
 @pytest.mark.parametrize(
     ("attribute", "module_path", "class_name"),
     [
-        ("CohereProvider", ".CohereProvider", "CohereProvider"),
-        ("OpenAiProvider", ".OpenAiProvider", "OpenAiProvider"),
+        ("CohereProvider", ".cohere_provider", "CohereProvider"),
+        ("OpenAiProvider", ".openai_provider", "OpenAiProvider"),
     ],
 )
 def test_provider_package_resolves_exports_lazily(
@@ -33,7 +33,7 @@ def test_provider_package_resolves_exports_lazily(
     monkeypatch.setattr(providers, "import_module", fake_import_module)
     try:
         assert getattr(providers, attribute) is sentinel
-        assert calls == [(module_path, "stores.llm.providers")]
+        assert calls == [(module_path, "minirag.stores.llm.providers")]
     finally:
         if cached_export is not None:
             setattr(providers, attribute, cached_export)

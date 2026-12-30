@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from infrastructure.adapters.file_storage import LocalFileStorage
+from minirag.infrastructure.adapters.file_storage import LocalFileStorage
 
 
 class FakeUpload:
@@ -41,7 +41,7 @@ async def test_store_generates_unique_sanitized_filename(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ):
-    import infrastructure.adapters.file_storage as storage_module
+    import minirag.infrastructure.adapters.file_storage as storage_module
 
     generated_prefixes = iter(["a", "a", "bc"])
 

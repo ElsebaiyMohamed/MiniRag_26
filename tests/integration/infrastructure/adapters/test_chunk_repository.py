@@ -1,9 +1,9 @@
 import pytest
 from sqlalchemy import func, select
 
-from infrastructure.adapters.repositories import SqlAlchemyChunkRepository
-from models.db_schemas import Asset, DataChunk, Project
-from models.enums.AssetTypeEnums import AssetStatus
+from minirag.infrastructure.adapters.repositories import SqlAlchemyChunkRepository
+from minirag.models.db_schemas import Asset, DataChunk, Project
+from minirag.models.enums.asset_type_enums import AssetStatus
 
 
 @pytest.mark.asyncio

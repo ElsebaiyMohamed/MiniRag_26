@@ -4,9 +4,9 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from application.errors import AssetAlreadyExists
-from application.ports import NewAsset
-from infrastructure.adapters import repositories
+from minirag.application.errors import AssetAlreadyExists
+from minirag.application.ports import NewAsset
+from minirag.infrastructure.adapters import repositories
 
 
 class FakeDatabaseError(Exception):

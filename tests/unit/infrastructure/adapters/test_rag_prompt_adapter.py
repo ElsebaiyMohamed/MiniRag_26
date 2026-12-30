@@ -1,8 +1,8 @@
 from string import Template
 from typing import ClassVar
 
-from application.ports import RetrievedChunk
-from infrastructure.adapters.rag_prompt_adapter import TemplateRAGPromptBuilder
+from minirag.application.ports import RetrievedChunk
+from minirag.infrastructure.adapters.rag_prompt_adapter import TemplateRAGPromptBuilder
 
 
 class FakeTemplateParser:

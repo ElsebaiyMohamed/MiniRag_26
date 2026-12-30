@@ -1,8 +1,8 @@
 
 from pathlib import Path
 
-from main import app
-from models.enums import ResponseSignal
+from minirag.main import app
+from minirag.models.enums import ResponseSignal
 
 API_DOC_PATH = Path(__file__).resolve().parents[3] / "docs" / "Api.md"
 

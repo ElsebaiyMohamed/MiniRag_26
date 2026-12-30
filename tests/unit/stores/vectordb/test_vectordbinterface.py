@@ -2,7 +2,7 @@ import inspect
 
 import pytest
 
-from stores.vectordb.VectorDBInterface import VectorDBInterface
+from minirag.stores.vectordb.vectordb_interface import VectorDBInterface
 
 
 @pytest.mark.unit

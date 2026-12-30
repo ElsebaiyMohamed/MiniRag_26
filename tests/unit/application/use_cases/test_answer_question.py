@@ -1,17 +1,17 @@
 import pytest
 
-from application.ports import (
+from minirag.application.ports import (
     ChatMessage,
     EmbeddingTelemetry,
     GenerationResult,
     GenerationTelemetry,
     RetrievedChunk,
 )
-from application.use_cases.answer_question import (
+from minirag.application.use_cases.answer_question import (
     AnswerQuestion,
     AnswerQuestionCommand,
 )
-from application.use_cases.search_project import (
+from minirag.application.use_cases.search_project import (
     SearchProjectCommand,
     SearchProjectResult,
 )
@@ -32,7 +32,7 @@ class FakePromptBuilder:
         self.calls = []
 
     def build(self, query, documents):
-        from application.ports import PromptBundle
+        from minirag.application.ports import PromptBundle
 
         self.calls.append({
             "query": query,

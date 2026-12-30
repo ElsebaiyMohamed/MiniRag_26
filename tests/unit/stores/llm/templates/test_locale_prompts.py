@@ -1,6 +1,6 @@
 import pytest
 
-from stores.llm.templates.template_parser import TemplateParser
+from minirag.stores.llm.templates.template_parser import TemplateParser
 
 
 @pytest.mark.parametrize(

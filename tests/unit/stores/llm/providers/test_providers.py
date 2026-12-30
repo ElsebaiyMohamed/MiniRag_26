@@ -7,10 +7,10 @@ import pytest
 pytest.importorskip("cohere", reason="Cohere provider tests require the Cohere SDK")
 pytest.importorskip("openai", reason="OpenAI provider tests require the OpenAI SDK")
 
-from helpers import get_settings
-from models.enums import LLMEnum
-from models.schemas import LLMResult
-from stores.llm.LLMProviderFactory import LLMProviderFactory
+from minirag.helpers import get_settings
+from minirag.models.enums import LLMEnum
+from minirag.models.schemas import LLMResult
+from minirag.stores.llm.llm_provider_factory import LLMProviderFactory
 
 
 @pytest.fixture

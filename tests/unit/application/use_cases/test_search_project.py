@@ -1,11 +1,11 @@
 import asyncio
 
-from application.ports import (
+from minirag.application.ports import (
     EmbeddingTelemetry,
     QueryEmbeddingResult,
     RetrievedChunk,
 )
-from application.use_cases.search_project import (
+from minirag.application.use_cases.search_project import (
     SearchProject,
     SearchProjectCommand,
 )
@@ -216,7 +216,7 @@ def test_search_project_missing_collection_returns_search_error():
 def test_search_project_rejects_missing_project_before_embedding():
     import pytest
 
-    from application.errors import ProjectNotFound
+    from minirag.application.errors import ProjectNotFound
 
     class MissingProjectRepository:
         async def exists(self, project_id):

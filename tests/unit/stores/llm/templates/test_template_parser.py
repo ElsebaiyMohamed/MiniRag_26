@@ -1,6 +1,6 @@
 
 
-from stores.llm.templates.template_parser import TemplateParser
+from minirag.stores.llm.templates.template_parser import TemplateParser
 
 
 def test_template_parser_substitutes_prompt_variables():

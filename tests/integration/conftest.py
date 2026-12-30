@@ -13,7 +13,7 @@ from sqlalchemy.pool import NullPool
 
 ROOT = Path(__file__).resolve().parents[2]
 ALEMBIC_CONFIG_PATH = (
-    ROOT / "src/models/db_schemas/minirag26/alembic.ini.example"
+    ROOT / "src/minirag/models/db_schemas/minirag26/alembic.ini.example"
 )
 
 

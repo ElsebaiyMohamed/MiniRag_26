@@ -1,6 +1,6 @@
 import pytest
 
-from infrastructure.adapters.asset_file_resolver import (
+from minirag.infrastructure.adapters.asset_file_resolver import (
     LocalAssetFileResolver,
 )
 

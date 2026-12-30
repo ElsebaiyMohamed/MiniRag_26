@@ -3,9 +3,9 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from helpers import get_settings
-from main import app as application
-from routes.base import base_router
+from minirag.helpers import get_settings
+from minirag.main import app as application
+from minirag.routes.base import base_router
 
 
 def build_version_test_app():
@@ -41,8 +41,8 @@ def test_root_endpoint_uses_canonical_version():
 
 
 def test_formats_endpoint_returns_supported_disabled_and_unimplemented_formats():
-    from api.deps import get_available_formats_use_case
-    from application.use_cases.get_available_formats import (
+    from minirag.api.deps import get_available_formats_use_case
+    from minirag.application.use_cases.get_available_formats import (
         AvailableFormatsResult,
         DisabledFormat,
     )

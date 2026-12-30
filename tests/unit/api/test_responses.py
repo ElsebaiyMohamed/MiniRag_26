@@ -2,28 +2,28 @@ import json
 
 import pytest
 
-from api.responses import (
+from minirag.api.responses import (
     answer_response,
     index_response,
     process_response,
     search_response,
     upload_response,
 )
-from application.ports import (
+from minirag.application.ports import (
     ChatMessage,
     EmbeddingTelemetry,
     GenerationTelemetry,
     RetrievedChunk,
 )
-from application.use_cases.answer_question import AnswerQuestionResult
-from application.use_cases.index_project import IndexProjectResult
-from application.use_cases.ingest_file import IngestFileResult
-from application.use_cases.process_project import (
+from minirag.application.use_cases.answer_question import AnswerQuestionResult
+from minirag.application.use_cases.index_project import IndexProjectResult
+from minirag.application.use_cases.ingest_file import IngestFileResult
+from minirag.application.use_cases.process_project import (
     ProcessedFile,
     ProcessProjectResult,
 )
-from application.use_cases.search_project import SearchProjectResult
-from models.enums import ResponseSignal
+from minirag.application.use_cases.search_project import SearchProjectResult
+from minirag.models.enums import ResponseSignal
 
 
 def body(response):
