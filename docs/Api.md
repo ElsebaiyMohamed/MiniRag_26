@@ -25,20 +25,33 @@ For rotation, temporarily configure both old and new hashes, update clients to t
 
 **Projects.** Every data and NLP endpoint takes an integer `{project_id}`. Upload creates the project if it does not exist. Other operations require an existing project; a typo in the ID returns a project-not-found error instead of targeting a new, empty project.
 
-**Signals.** Responses carry a `signal` string that describes the outcome. Clients can match on it. Signals are returned verbatim, so treat changing one as a breaking change.
+**Signals & Error Format.** Success (`200 OK`) responses carry a `signal` string describing the outcome. All `4xx`/`5xx` error responses use **RFC 9457 Problem Details** (`Content-Type: application/problem+json`):
+
+```json
+{
+  "type": "urn:minirag:error:project-not-found",
+  "title": "Project not found",
+  "status": 404,
+  "detail": "Project 42 was not found.",
+  "instance": "/api/v1/nlp/index/search/42",
+  "code": "PROJECT_NOT_FOUND"
+}
+```
+
+Clients should branch on `code` (stable and additive). Validation errors (`422 VALIDATION_FAILED`) include an `errors: [{"field", "message"}]` array.
 
 **Status codes.**
 
 | Code  | Meaning                                                                   |
 |-------|---------------------------------------------------------------------------|
-| `200` | Success                                                                   |
-| `400` | The request was understood but could not be completed. See the `signal`   |
-| `401` | Missing or invalid API key when authentication is enabled                 |
-| `404` | The requested project or resource does not exist                          |
-| `409` | Conflict — an asset name already exists in the project                     |
-| `422` | The request body or parameters failed validation (FastAPI default format) |
-| `500` | Unexpected server error, for example a failed file write                  |
-| `502` | Bad Gateway — upstream LLM provider or vector database operation failed   |
+| `200` | Success (`application/json` with `signal`)                                |
+| `400` | Bad request (`application/problem+json`; see `code`)                      |
+| `401` | Missing or invalid API key (`application/problem+json`, `UNAUTHENTICATED`)|
+| `404` | Project or resource not found (`application/problem+json`)                |
+| `409` | Conflict — asset already exists (`application/problem+json`)              |
+| `422` | Validation failed (`application/problem+json`, `VALIDATION_FAILED`)       |
+| `500` | Unexpected server error (`application/problem+json`, `INTERNAL_ERROR`)    |
+| `502` | Bad Gateway — upstream LLM or vector DB failed (`application/problem+json`)|
 
 **Request bodies** are JSON unless noted. Flags such as `do_reset` are integers: `0` or `1`.
 

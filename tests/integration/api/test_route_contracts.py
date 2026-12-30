@@ -341,7 +341,15 @@ async def test_process_rejects_invalid_chunk_parameters(
         )
 
     assert response.status_code == 400
+    assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json() == {
-        "signal": ResponseSignal.INVALID_CHUNK_PARAMS.value
+        "type": "urn:minirag:error:invalid-chunk-params",
+        "title": "Invalid chunk parameters",
+        "status": 400,
+        "detail": (
+            "Chunk size must be positive and overlap size must be between 0 and chunk size."
+        ),
+        "instance": "/api/v1/data/process/1",
+        "code": "INVALID_CHUNK_PARAMS",
     }
     assert process.commands == []

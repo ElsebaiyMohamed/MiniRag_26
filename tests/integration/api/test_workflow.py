@@ -12,16 +12,12 @@ from minirag.api.deps import (
     get_process_project_use_case,
     get_search_project_use_case,
 )
-from minirag.api.handlers import DOMAIN_ERROR_RESPONSES, install_exception_handlers
-from minirag.application.errors import (
-    AssetAlreadyExists,
-    DomainError,
-    FileStorageError,
-    IngestFileError,
-    ProjectNotFound,
-    UnsupportedUploadType,
-    UploadTooLarge,
+from minirag.api.handlers import (
+    ERROR_CODE_RESPONSES,
+    PROBLEM_MEDIA_TYPE,
+    install_exception_handlers,
 )
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.application.ports import (
     EmbeddingTelemetry,
     GenerationTelemetry,
@@ -204,24 +200,39 @@ async def test_routers_use_dependency_overrides_and_preserve_success_contracts()
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("error", "expected_status", "expected_signal"),
+    ("error", "expected_status", "expected_code"),
     [
         (
-            UnsupportedUploadType(),
+            ApplicationError(ErrorCode.UNSUPPORTED_UPLOAD_TYPE, "unsupported"),
             400,
-            ResponseSignal.FILE_TYPE_NOT_SUPPORTED.value,
+            ErrorCode.UNSUPPORTED_UPLOAD_TYPE.value,
         ),
-        (UploadTooLarge(), 400, ResponseSignal.FILE_SIZE_EXCEEDED.value),
-        (AssetAlreadyExists(), 409, ResponseSignal.ASSET_ALREADY_EXISTS.value),
-        (FileStorageError(), 500, ResponseSignal.FILE_UPLOAD_FAILED.value),
-        (IngestFileError(), 500, ResponseSignal.FILE_UPLOAD_FAILED.value),
-        (ProjectNotFound(12), 404, ResponseSignal.PROJECT_NOT_FOUND.value),
+        (
+            ApplicationError(ErrorCode.UPLOAD_TOO_LARGE, "too large"),
+            400,
+            ErrorCode.UPLOAD_TOO_LARGE.value,
+        ),
+        (
+            ApplicationError(ErrorCode.ASSET_ALREADY_EXISTS, "already exists"),
+            409,
+            ErrorCode.ASSET_ALREADY_EXISTS.value,
+        ),
+        (
+            ApplicationError(ErrorCode.FILE_STORAGE_ERROR, "storage failed"),
+            500,
+            ErrorCode.FILE_STORAGE_ERROR.value,
+        ),
+        (
+            ApplicationError(ErrorCode.PROJECT_NOT_FOUND, "Project 12 was not found."),
+            404,
+            ErrorCode.PROJECT_NOT_FOUND.value,
+        ),
     ],
 )
-async def test_domain_errors_are_mapped_centrally(
+async def test_application_errors_are_mapped_centrally(
     error,
     expected_status,
-    expected_signal,
+    expected_code,
 ):
     app = build_app()
     failing_upload = FakeUseCase(error=error)
@@ -239,10 +250,11 @@ async def test_domain_errors_are_mapped_centrally(
         )
 
     assert response.status_code == expected_status
-    assert response.json()["signal"] == expected_signal
-    if isinstance(error, ProjectNotFound):
-        # Exercise the same central handler through a tiny test endpoint.
-        assert error.project_id == 12
+    assert response.headers["content-type"].startswith(PROBLEM_MEDIA_TYPE)
+    body = response.json()
+    assert body["code"] == expected_code
+    assert body["status"] == expected_status
+    assert body["instance"] == "/api/v1/data/upload/12"
 
 @pytest.mark.asyncio
 async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_formats():
@@ -323,28 +335,19 @@ async def test_formats_endpoint_returns_supported_disabled_and_unimplemented_for
         "not_implemented": [],
     }
 
-def test_domain_error_mapping_covers_every_concrete_domain_error_once():
-    def all_domain_errors(base):
-        children = set(base.__subclasses__())
-        return children.union(
-            descendant
-            for child in children
-            for descendant in all_domain_errors(child)
-        )
-
-    assert set(DOMAIN_ERROR_RESPONSES) == all_domain_errors(DomainError)
-    assert len(DOMAIN_ERROR_RESPONSES) == len(set(DOMAIN_ERROR_RESPONSES))
-    assert all(
-        issubclass(error_type, DomainError)
-        for error_type in DOMAIN_ERROR_RESPONSES
-    )
+def test_error_code_mapping_covers_every_error_code():
+    assert set(ERROR_CODE_RESPONSES) == set(ErrorCode)
 
 
 @pytest.mark.asyncio
 async def test_project_not_found_from_search_use_case_uses_central_handler():
     app = build_app()
     app.dependency_overrides[get_search_project_use_case] = lambda: FakeUseCase(
-        error=ProjectNotFound(55, include_project_id=True)
+        error=ApplicationError(
+            ErrorCode.PROJECT_NOT_FOUND,
+            "Project 55 was not found.",
+            extra={"project_id": 55},
+        )
     )
 
     async with httpx.AsyncClient(
@@ -357,7 +360,13 @@ async def test_project_not_found_from_search_use_case_uses_central_handler():
         )
 
     assert response.status_code == 404
+    assert response.headers["content-type"].startswith(PROBLEM_MEDIA_TYPE)
     assert response.json() == {
-        "signal": ResponseSignal.PROJECT_NOT_FOUND.value,
+        "type": "urn:minirag:error:project-not-found",
+        "title": "Project not found",
+        "status": 404,
+        "detail": "Project 55 was not found.",
+        "instance": "/api/v1/nlp/index/search/55",
+        "code": "PROJECT_NOT_FOUND",
         "project_id": 55,
     }

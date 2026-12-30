@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from minirag.api.auth import require_api_key
@@ -32,6 +32,7 @@ nlp_router = APIRouter(
 @nlp_router.post("/index/push/{project_id}")
 async def index_project(
     project_id: int,
+    request: Request,
     push_request: PushRequest,
     use_case: IndexProject = Depends(get_index_project_use_case),
 ) -> JSONResponse:
@@ -41,12 +42,13 @@ async def index_project(
             do_reset=bool(push_request.do_reset),
         )
     )
-    return index_response(result)
+    return index_response(result, instance=request.url.path)
 
 
 @nlp_router.post("/index/search/{project_id}")
 async def index_search(
     project_id: int,
+    request: Request,
     search_request: SearchRequest,
     use_case: SearchProject = Depends(get_search_project_use_case),
 ) -> JSONResponse:
@@ -57,12 +59,13 @@ async def index_search(
             limit=search_request.limit,
         )
     )
-    return search_response(result)
+    return search_response(result, instance=request.url.path)
 
 
 @nlp_router.post("/index/answer/{project_id}")
 async def index_answer(
     project_id: int,
+    request: Request,
     search_request: SearchRequest,
     use_case: AnswerQuestion = Depends(get_answer_question_use_case),
 ) -> JSONResponse:
@@ -73,4 +76,8 @@ async def index_answer(
             limit=search_request.limit,
         )
     )
-    return answer_response(result, debug=search_request.debug)
+    return answer_response(
+        result,
+        debug=search_request.debug,
+        instance=request.url.path,
+    )
