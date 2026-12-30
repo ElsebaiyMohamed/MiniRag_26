@@ -19,7 +19,12 @@ from minirag.application.use_cases.process_asset import (
     ProcessAsset,
     ProcessAssetCommand,
 )
-from minirag.models.enums import AssetStatus, AssetType
+from minirag.domain.projects import (
+    AssetStatus,
+    AssetType,
+    ProjectAssetSummary,
+    plan_processing,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -86,28 +91,36 @@ class ProcessProject:
             asset_type=AssetType.FILE.value,
         )
         total_files = len(assets)
-        if not assets:
+        plan = plan_processing(
+            [
+                ProjectAssetSummary(
+                    asset_id=asset.asset_id,
+                    asset_status=asset.asset_status,
+                )
+                for asset in assets
+            ],
+            do_reset=command.do_reset,
+        )
+        if plan.outcome == "no_files":
             return self._result("no_files", total_files, 0, 0, 0, [])
 
-        if command.do_reset:
-            for asset in assets:
-                await self.asset_repository.set_status(
-                    asset_id=asset.asset_id,
-                    status=AssetStatus.UPLOADED.value,
-                )
+        for asset_id in plan.reset_asset_ids:
+            await self.asset_repository.set_status(
+                asset_id=asset_id,
+                status=AssetStatus.UPLOADED.value,
+            )
+        if plan.delete_project_chunks:
             await self.chunk_repository.delete_project(command.project_id)
-            selected_assets = assets
-        else:
-            selected_assets = [
-                asset
-                for asset in assets
-                if asset.asset_status == AssetStatus.UPLOADED.value
-            ]
 
-        if not selected_assets:
+        if plan.outcome == "already_processed":
             return self._result(
                 "already_processed", total_files, 0, 0, 0, []
             )
+
+        selected_id_set = set(plan.selected_asset_ids)
+        selected_assets = [
+            asset for asset in assets if asset.asset_id in selected_id_set
+        ]
 
         file_results: list[ProcessedFile] = []
         chunks_added = 0

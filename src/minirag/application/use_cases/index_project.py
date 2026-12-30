@@ -5,7 +5,12 @@ import time
 from dataclasses import dataclass, field
 
 from minirag.application.errors import ApplicationError, ErrorCode
-from minirag.models.enums.asset_type_enums import AssetStatus, AssetType
+from minirag.domain.projects import (
+    AssetStatus,
+    AssetType,
+    ProjectAssetSummary,
+    plan_indexing,
+)
 
 from minirag.application.ports import (
     AssetRepository,
@@ -98,48 +103,37 @@ class IndexProject:
         embedding_tokens = 0
         failed_chunk_ids: list[int] = []
 
-        if not assets:
+        plan = plan_indexing(
+            [
+                ProjectAssetSummary(
+                    asset_id=asset.asset_id,
+                    asset_status=asset.asset_status,
+                )
+                for asset in assets
+            ],
+            do_reset=command.do_reset,
+        )
+        project_status = plan.status_before_run.to_dict()
+
+        if plan.outcome == "no_files":
             return IndexProjectResult(
                 outcome="no_files",
-                project_status_before_run={
-                    "total_files": 0,
-                    "uploaded_files": 0,
-                    "chunked_files": 0,
-                    "indexed_files": 0,
-                },
+                project_status_before_run=project_status,
                 call_status=call_status,
             )
 
-        project_status = {
-            "total_files": len(assets),
-            "uploaded_files": sum(
-                asset.asset_status == AssetStatus.UPLOADED.value
-                for asset in assets
-            ),
-            "chunked_files": sum(
-                asset.asset_status == AssetStatus.CHUNKED.value
-                for asset in assets
-            ),
-            "indexed_files": sum(
-                asset.asset_status == AssetStatus.INDEXED.value
-                for asset in assets
-            ),
-        }
+        for asset_id in plan.reset_asset_ids:
+            await self.asset_repository.set_status(
+                asset_id=asset_id,
+                status=AssetStatus.CHUNKED.value,
+            )
 
-        if command.do_reset:
-            for asset in assets:
-                if asset.asset_status == AssetStatus.INDEXED.value:
-                    await self.asset_repository.set_status(
-                        asset_id=asset.asset_id,
-                        status=AssetStatus.CHUNKED.value,
-                    )
-
+        if plan.should_create_collection:
             collection_created = await self.vector_store.create_collection(
                 project_id=command.project_id,
                 embedding_size=self.embedder.embedding_size,
-                do_reset=True,
+                do_reset=command.do_reset,
             )
-
             if not collection_created:
                 return IndexProjectResult(
                     outcome="collection_error",
@@ -147,57 +141,17 @@ class IndexProject:
                     call_status=call_status,
                 )
 
-            assets_to_index = [
-                asset
-                for asset in assets
-                if asset.asset_status in (
-                    AssetStatus.CHUNKED.value,
-                    AssetStatus.INDEXED.value,
-                )
-            ]
-
-            if not assets_to_index:
-                outcome = (
-                    "needs_chunking"
-                    if project_status["uploaded_files"] > 0
-                    else "nothing_to_index"
-                )
-                return IndexProjectResult(
-                    outcome=outcome,
-                    project_status_before_run=project_status,
-                    call_status=call_status,
-                )
-        else:
-            assets_to_index = [
-                asset
-                for asset in assets
-                if asset.asset_status == AssetStatus.CHUNKED.value
-            ]
-
-            if not assets_to_index:
-                outcome = (
-                    "needs_chunking"
-                    if project_status["uploaded_files"] > 0
-                    else "nothing_to_index"
-                )
-                return IndexProjectResult(
-                    outcome=outcome,
-                    project_status_before_run=project_status,
-                    call_status=call_status,
-                )
-
-            collection_created = await self.vector_store.create_collection(
-                project_id=command.project_id,
-                embedding_size=self.embedder.embedding_size,
-                do_reset=False,
+        if plan.outcome in ("needs_chunking", "nothing_to_index"):
+            return IndexProjectResult(
+                outcome=plan.outcome,
+                project_status_before_run=project_status,
+                call_status=call_status,
             )
 
-            if not collection_created:
-                return IndexProjectResult(
-                    outcome="collection_error",
-                    project_status_before_run=project_status,
-                    call_status=call_status,
-                )
+        selected_id_set = set(plan.selected_asset_ids)
+        assets_to_index = [
+            asset for asset in assets if asset.asset_id in selected_id_set
+        ]
 
         for asset in assets_to_index:
             asset_started = time.perf_counter()
