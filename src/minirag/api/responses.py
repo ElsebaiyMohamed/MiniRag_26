@@ -3,6 +3,8 @@ from dataclasses import asdict
 from fastapi import status
 from fastapi.responses import JSONResponse
 
+from minirag.api.handlers import problem_for_code
+from minirag.application.errors import ErrorCode
 from minirag.application.use_cases.answer_question import AnswerQuestionResult
 from minirag.application.use_cases.index_project import IndexProjectResult
 from minirag.application.use_cases.ingest_file import IngestFileResult
@@ -21,12 +23,13 @@ def upload_response(result: IngestFileResult) -> JSONResponse:
     )
 
 
-def process_response(result: ProcessProjectResult) -> JSONResponse:
+def process_response(
+    result: ProcessProjectResult,
+    *,
+    instance: str = "",
+) -> JSONResponse:
     if result.outcome == "no_files":
-        return JSONResponse(
-            status_code=status.HTTP_404_NOT_FOUND,
-            content={"signal": ResponseSignal.NO_FILES_ERROR.value},
-        )
+        return problem_for_code(ErrorCode.NO_FILES_ERROR, instance)
 
     if result.outcome == "already_processed":
         return JSONResponse(
@@ -57,7 +60,11 @@ def process_response(result: ProcessProjectResult) -> JSONResponse:
     )
 
 
-def index_response(result: IndexProjectResult) -> JSONResponse:
+def index_response(
+    result: IndexProjectResult,
+    *,
+    instance: str = "",
+) -> JSONResponse:
     insertion_status = {
         "project_status_before_run": result.project_status_before_run,
         "call_status": result.call_status,
@@ -66,10 +73,7 @@ def index_response(result: IndexProjectResult) -> JSONResponse:
         insertion_status["failed_chunk_ids"] = result.failed_chunk_ids
 
     if result.outcome == "no_files":
-        return JSONResponse(
-            status_code=status.HTTP_404_NOT_FOUND,
-            content={"signal": ResponseSignal.NO_FILES_ERROR.value},
-        )
+        return problem_for_code(ErrorCode.NO_FILES_ERROR, instance)
 
     if result.outcome == "nothing_to_index":
         return JSONResponse(
@@ -90,12 +94,10 @@ def index_response(result: IndexProjectResult) -> JSONResponse:
         )
 
     if result.outcome in {"collection_error", "failed"}:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "signal": ResponseSignal.INSERT_INTO_VECTORDB_ERROR.value,
-                "insertion_status": insertion_status,
-            },
+        return problem_for_code(
+            ErrorCode.INSERT_INTO_VECTORDB_ERROR,
+            instance,
+            extra={"insertion_status": insertion_status},
         )
 
     return JSONResponse(
@@ -107,17 +109,19 @@ def index_response(result: IndexProjectResult) -> JSONResponse:
     )
 
 
-def search_response(result: SearchProjectResult) -> JSONResponse:
+def search_response(
+    result: SearchProjectResult,
+    *,
+    instance: str = "",
+) -> JSONResponse:
     telemetry = asdict(result.telemetry)
 
     if result.outcome == "embedding_error":
-        return JSONResponse(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            content={
-                "signal": ResponseSignal.EMBEDDING_GENERATION_ERROR.value,
-                "error": result.telemetry.error_message,
-                "telemetry": telemetry,
-            },
+        return problem_for_code(
+            ErrorCode.EMBEDDING_GENERATION_ERROR,
+            instance,
+            detail=result.telemetry.error_message,
+            extra={"telemetry": telemetry},
         )
 
     if result.outcome == "success":
@@ -133,12 +137,10 @@ def search_response(result: SearchProjectResult) -> JSONResponse:
             },
         )
 
-    return JSONResponse(
-        status_code=status.HTTP_502_BAD_GATEWAY,
-        content={
-            "signal": ResponseSignal.VECTORDB_SEARCH_ERROR.value,
-            "telemetry": telemetry,
-        },
+    return problem_for_code(
+        ErrorCode.VECTORDB_SEARCH_ERROR,
+        instance,
+        extra={"telemetry": telemetry},
     )
 
 
@@ -146,17 +148,16 @@ def answer_response(
     result: AnswerQuestionResult,
     *,
     debug: bool = False,
+    instance: str = "",
 ) -> JSONResponse:
     embedding_telemetry = asdict(result.embedding_telemetry)
 
     if result.outcome == "embedding_error":
-        return JSONResponse(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            content={
-                "signal": ResponseSignal.EMBEDDING_GENERATION_ERROR.value,
-                "error": result.error,
-                "telemetry": embedding_telemetry,
-            },
+        return problem_for_code(
+            ErrorCode.EMBEDDING_GENERATION_ERROR,
+            instance,
+            detail=result.error,
+            extra={"telemetry": embedding_telemetry},
         )
 
     if result.outcome == "success":
@@ -188,11 +189,9 @@ def answer_response(
             },
         )
 
-    return JSONResponse(
-        status_code=status.HTTP_502_BAD_GATEWAY,
-        content={
-            "signal": ResponseSignal.RAG_ANSWER_ERROR.value,
-            "error": result.error or "Failed to generate RAG answer",
-            "telemetry": embedding_telemetry,
-        },
+    return problem_for_code(
+        ErrorCode.RAG_ANSWER_ERROR,
+        instance,
+        detail=result.error or "Failed to generate RAG answer.",
+        extra={"telemetry": embedding_telemetry},
     )

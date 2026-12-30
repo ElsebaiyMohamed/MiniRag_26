@@ -10,6 +10,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Add pure stdlib `minirag.domain.language` (`Language`, `Text`, `NormalizationMode`, `contains_arabic_script`, `detect_language`, `normalize_ar`) and `ErrorCode`/`ApplicationError` mapped centrally in `minirag.api.handlers` (`#168`).
 
+### Changed (Breaking)
+
+- Adopt **RFC 9457 Problem Details** (`application/problem+json`) across all `4xx`/`5xx` API error responses (`#208`):
+  - Every error response now returns `type` (`urn:minirag:error:<slug>`), `title`, `status`, `detail`, `instance`, and stable machine-readable `code` (plus `errors: [{"field", "message"}]` on `422 VALIDATION_FAILED`, and existing extension members such as `telemetry`, `insertion_status`, and `project_id` where emitted).
+  - Retired legacy `DomainError` subclasses (`IngestFileError`, `UnsupportedUploadType`, `UploadTooLarge`, `FileStorageError`, `AssetAlreadyExists`, `ProjectNotFound`) in favor of `ApplicationError(ErrorCode.X, detail)`.
+  - `1.x signal -> Problem Details code` mapping: `file type not supported` → `UNSUPPORTED_UPLOAD_TYPE` (`400`), `file size exceeded` → `UPLOAD_TOO_LARGE` (`400`), `invalid chunk params` → `INVALID_CHUNK_PARAMS` (`400`), `failed to insert into vector database` → `INSERT_INTO_VECTORDB_ERROR` (`400`), `project not found` → `PROJECT_NOT_FOUND` (`404`), `project is empty` → `NO_FILES_ERROR` (`404`), `asset already exists` → `ASSET_ALREADY_EXISTS` (`409`), `file upload failed` → `FILE_STORAGE_ERROR` (`500`), `EMBEDDING_GENERATION_ERROR` → `EMBEDDING_GENERATION_ERROR` (`502`), `vectordb search error` → `VECTORDB_SEARCH_ERROR` (`502`), `rag answer error` → `RAG_ANSWER_ERROR` (`502`).
+  - Regenerated `docs/Openapi.json` and updated `docs/Api.md`.
+
 ## [1.7.0] - 2026-12-30
 
 ### Added
