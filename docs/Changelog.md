@@ -6,8 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Add `GET /about` returning canonical `name`, `version`, and `description` from `pyproject.toml` (`#164`).
+
 ### Changed
 
+- Simplify `GET /` to return `{"status": "ok"}` (`#164`).
+- Add `minirag.bootstrap.about.ABOUT` reading name, version, and description solely from `pyproject.toml`, deprecate `APP_NAME`/`APP_DESCRIPTION` alongside `APP_VERSION`, wrap secret fields in `SecretStr` in `minirag.bootstrap.settings`, and add `create_app(settings)` factory in `minirag.main` (`#164`).
 - Migrate packaging from flat `src/` setuptools layout to `hatchling` with root `src/minirag/` package and `snake_case` module filenames (`#163`).
 - Upgrade and pin all Python dependencies in `pyproject.toml` and `uv.lock` to their latest compatible versions (`#163`).
 
