@@ -3,10 +3,13 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from application.ports import EmbeddingResult
-from infrastructure.adapters.embedding_adapter import LLMEmbedder, LLMQueryEmbedder
-from models.enums import DocumentTypeEnum
-from models.schemas import LLMResult
+from minirag.application.ports import EmbeddingResult
+from minirag.infrastructure.adapters.embedding_adapter import (
+    LLMEmbedder,
+    LLMQueryEmbedder,
+)
+from minirag.models.enums import DocumentTypeEnum
+from minirag.models.schemas import LLMResult
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,87 @@
+name: Engineering task / refactor
+description: Track a focused refactor, typing cleanup, test, performance, or maintenance task.
+title: ""
+labels: ["type::refactor"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Adjust `type::*` if this task is `type::test`, `type::perf`, `type::security`, or `type::chore`, and attach `area::*` and `priority::*` labels.
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Current technical gap, debt, or architectural issue this task resolves.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Exact files, modules, or checks in scope (and what is explicitly out of scope).
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Primary area
+      options:
+        - area::domain
+        - area::application
+        - area::api
+        - area::ingestion
+        - area::llm
+        - area::vectordb
+        - area::db
+        - area::multimodal
+        - area::eval
+        - area::config
+        - area::infra
+        - area::observability
+        - area::docs
+        - area::testing
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - priority::critical
+        - priority::high
+        - priority::medium
+        - priority::low
+    validations:
+      required: true
+
+  - type: textarea
+    id: invariants
+    attributes:
+      label: Invariants preserved
+      description: Public APIs, signals, DB schema, or behaviors that must not change.
+      placeholder: e.g., All existing HTTP response shapes and signal strings remain unchanged.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance criteria
+      placeholder: |
+        - [ ] Scope completed with smallest clean change
+        - [ ] Relevant tests and CI checks pass
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies / blockers
+      value: "None"

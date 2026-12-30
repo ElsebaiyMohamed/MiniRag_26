@@ -1,6 +1,6 @@
 """Contract tests for vector database identifiers and operators."""
 
-from models.enums import (
+from minirag.models.enums import (
     DistanceMethodEnums,
     PgVectorDistanceMethodEnums,
     PgVectorIndexEnums,

@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import FastAPI
 
-import main
+from minirag import main
 
 
 @pytest.mark.asyncio
@@ -59,7 +59,7 @@ def test_container_is_available_through_request_state(monkeypatch):
     from fastapi import Depends
     from fastapi.testclient import TestClient
 
-    from api.deps import get_container
+    from minirag.api.deps import get_container
 
     container = type("FakeContainer", (), {"marker": "lifespan-state"})()
     container.close = AsyncMock()
@@ -88,7 +88,7 @@ def test_container_is_available_through_request_state(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_container_close_disposes_database_even_if_vector_disconnect_fails():
-    from bootstrap.container import Container
+    from minirag.bootstrap.container import Container
 
     engine = type("FakeEngine", (), {})()
     engine.dispose = AsyncMock()

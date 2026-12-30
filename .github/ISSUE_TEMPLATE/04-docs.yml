@@ -1,0 +1,60 @@
+name: Documentation
+description: Create, rebuild, or synchronize documentation, AGENTS.md, skills, or templates.
+title: ""
+labels: ["type::docs", "area::docs"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What is missing, outdated, contradictory, or needs reorganization?
+    validations:
+      required: true
+
+  - type: textarea
+    id: target_pages
+    attributes:
+      label: Target pages / files
+      description: Exact markdown, template, or instruction files to create, update, or remove.
+      placeholder: |
+        - docs/...
+        - README.md
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - priority::critical
+        - priority::high
+        - priority::medium
+        - priority::low
+    validations:
+      required: true
+
+  - type: textarea
+    id: source_of_truth
+    attributes:
+      label: Source of truth checked
+      description: Code, schema, CI, or config files verified to ensure documentation accuracy.
+      placeholder: e.g., pyproject.toml, .github/workflows/ci.yml
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance criteria
+      placeholder: |
+        - [ ] All target pages updated cleanly with valid Markdown and working links
+        - [ ] Examples match live code and configuration
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies / blockers
+      value: "None"

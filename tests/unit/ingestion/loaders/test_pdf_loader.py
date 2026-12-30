@@ -7,8 +7,8 @@ pymupdf = pytest.importorskip(
     reason="PDF loader tests require the optional 'pdf' extra",
 )
 
-from ingestion.exceptions import UnsupportedFile
-from ingestion.loaders.pdf import PdfLoader, _normalize_pdf_date
+from minirag.ingestion.exceptions import UnsupportedFile
+from minirag.ingestion.loaders.pdf import PdfLoader, _normalize_pdf_date
 
 PDF_FIXTURE_ROOT = (
     Path(__file__).resolve().parents[3]
@@ -150,7 +150,7 @@ def test_exposes_normalized_creation_and_modification_dates(tmp_path: Path):
 
 
 def test_native_sizes_and_empty_pages_override_fallback(tmp_path):
-    from ingestion.loaders.pagination import PageLayout
+    from minirag.ingestion.loaders.pagination import PageLayout
 
     path = tmp_path / "sizes.pdf"
     with pymupdf.open() as pdf:

@@ -2,14 +2,14 @@ import asyncio
 
 import pytest
 
-from application.errors import DocumentLoadError, ProjectNotFound
-from application.ports import ProjectAsset
-from application.use_cases.process_asset import ProcessAssetResult
-from application.use_cases.process_project import (
+from minirag.application.errors import DocumentLoadError, ProjectNotFound
+from minirag.application.ports import ProjectAsset
+from minirag.application.use_cases.process_asset import ProcessAssetResult
+from minirag.application.use_cases.process_project import (
     ProcessProject,
     ProcessProjectCommand,
 )
-from models.enums import AssetStatus
+from minirag.models.enums import AssetStatus
 
 
 class FakeProjectRepository:

@@ -4,15 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from application.errors import UnsupportedUploadType
-from application.ports import NewChunk
-from application.use_cases.process_asset import (
+from minirag.application.errors import UnsupportedUploadType
+from minirag.application.ports import NewChunk
+from minirag.application.use_cases.process_asset import (
     ProcessAsset,
     ProcessAssetCommand,
     ProcessAssetResult,
 )
-from ingestion.chunkers import Chunk
-from ingestion.loaders import LoadedDocument
+from minirag.ingestion.chunkers import Chunk
+from minirag.ingestion.loaders import LoadedDocument
 
 
 class FakeFileResolver:

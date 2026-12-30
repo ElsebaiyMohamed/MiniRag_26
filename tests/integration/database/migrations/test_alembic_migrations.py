@@ -45,7 +45,7 @@ async def test_hardening_migration_preflight_rejects_invalid_existing_data(
     expected_message,
 ):
     """The hardening migration must fail before applying schema changes."""
-    from models.db_schemas import Asset, Project
+    from minirag.models.db_schemas import Asset, Project
 
     config = pgvector_database["migration_config"]
     project_id = 900001

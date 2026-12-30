@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
-from stores.vectordb.providers.PgVector import PgVector
+from minirag.stores.vectordb.providers.pg_vector import PgVector
 
 
 class FakeSession:

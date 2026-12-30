@@ -3,8 +3,8 @@
 import pytest
 from pydantic import ValidationError
 
-import models.schemas as schema_exports
-from models.schemas import PushRequest, SearchRequest
+import minirag.models.schemas as schema_exports
+from minirag.models.schemas import PushRequest, SearchRequest
 
 
 def test_push_request_default_and_explicit_reset_flag():
@@ -43,9 +43,9 @@ def test_search_request_requires_text():
 
 
 def test_schema_package_exports_all_public_schemas():
-    from models.schemas.data import ProcessRequest, RetrievedDocument
-    from models.schemas.llm import LLMResult
-    from models.schemas.nlp import PushRequest, SearchRequest
+    from minirag.models.schemas.data import ProcessRequest, RetrievedDocument
+    from minirag.models.schemas.llm import LLMResult
+    from minirag.models.schemas.nlp import PushRequest, SearchRequest
 
     assert schema_exports.ProcessRequest is ProcessRequest
     assert schema_exports.RetrievedDocument is RetrievedDocument

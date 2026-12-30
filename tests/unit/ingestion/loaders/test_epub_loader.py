@@ -19,8 +19,8 @@ pytest.importorskip(
 
 from ebooklib import ITEM_DOCUMENT
 
-from application.errors import DocumentLoadError
-from ingestion.loaders.epub import EpubLoader, epub
+from minirag.application.errors import DocumentLoadError
+from minirag.ingestion.loaders.epub import EpubLoader, epub
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures" / "docs" / "epub"
 
@@ -157,7 +157,7 @@ def test_uses_first_heading_when_toc_has_no_chapter_title(
 
 
 def test_reflowable_chapters_paginate_without_losing_extracted_text():
-    from ingestion.loaders.pagination import PageLayout
+    from minirag.ingestion.loaders.pagination import PageLayout
 
     path = FIXTURES / "small" / "alice_public_domain.epub"
     original = EpubLoader().load(path)
@@ -171,7 +171,7 @@ def test_reflowable_chapters_paginate_without_losing_extracted_text():
 def test_fixed_layout_viewport_is_preserved(tmp_path):
     from ebooklib import epub as epub_library
 
-    from ingestion.loaders.pagination import PageLayout
+    from minirag.ingestion.loaders.pagination import PageLayout
 
     path = tmp_path / "fixed.epub"
     book = epub_library.EpubBook()
@@ -195,11 +195,28 @@ def test_fixed_layout_viewport_is_preserved(tmp_path):
 
 
 def test_epub_page_break_survives_html_extraction():
-    from ingestion.loaders.epub import _extract_html
-    from ingestion.loaders.pagination import PageLayout, text_pages
+    from minirag.ingestion.loaders.epub import _extract_html
+    from minirag.ingestion.loaders.pagination import PageLayout, text_pages
 
     text, _ = _extract_html(b'<html><body><p>Before</p><span epub:type="pagebreak"/><p>After</p></body></html>')
     pages = text_pages(text, PageLayout())
     assert len(pages) == 2
     assert "Before" in pages[0].text
     assert "After" in pages[1].text
+
+
+def test_epub_loader_emits_no_xml_parsed_as_html_warning():
+    import warnings
+
+    from bs4 import XMLParsedAsHTMLWarning
+
+    fixtures = (
+        FIXTURES / "small" / "alice_public_domain.epub",
+        FIXTURES / "multilingual" / "arabic_rtl.epub",
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", XMLParsedAsHTMLWarning)
+        for fixture in fixtures:
+            EpubLoader().load(fixture)
+
+    assert not [w for w in caught if issubclass(w.category, XMLParsedAsHTMLWarning)]

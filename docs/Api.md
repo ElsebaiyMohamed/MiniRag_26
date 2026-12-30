@@ -105,7 +105,8 @@ Normal processing handles only `UPLOADED` assets; normal indexing handles only `
 
 | Method | Path                                    | Purpose                                        |
 |--------|-----------------------------------------|------------------------------------------------|
-| `GET`  | `/`                                     | App name, version, description                 |
+| `GET`  | `/`                                     | Simple liveness/welcome response               |
+| `GET`  | `/about`                                | Service name, version, description             |
 | `GET`  | `/version`                              | version                                        |
 | `GET`  | `/metrics`                              | Prometheus metrics (not in the OpenAPI schema) |
 | `GET`  | `/formats` | Available, disabled, and not-yet-implemented document formats |
@@ -125,8 +126,21 @@ curl http://localhost:8000/
 
 ```json
 {
-  "app_name": "MiniRag_26",
-  "version": "1.6.0",
+  "status": "ok"
+}
+```
+---
+
+### GET /about
+
+Returns the canonical service name, version, and description declared in `pyproject.toml`.
+
+**Response: 200 OK**
+
+```json
+{
+  "name": "minirag",
+  "version": "1.7.0",
   "description": "Question Answering System"
 }
 ```
@@ -140,7 +154,7 @@ Returns the canonical application version declared in `pyproject.toml`.
 
 ```json
 {
-  "version": "1.6.0"
+  "version": "1.7.0"
 }
 ```
 

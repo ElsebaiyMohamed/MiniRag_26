@@ -5,11 +5,13 @@ from types import SimpleNamespace
 from alembic import command
 from alembic.config import Config
 
+from minirag import helpers
+
 
 def _migration_config(output_buffer):
     root = Path(__file__).resolve().parents[4]
     config_path = (
-        root / "src/models/db_schemas/minirag26/alembic.ini.example"
+        root / "src/minirag/models/db_schemas/minirag26/alembic.ini.example"
     )
     return Config(str(config_path), output_buffer=output_buffer)
 
@@ -32,7 +34,6 @@ def test_offline_migrations_use_explicit_database_url():
 
 
 def test_offline_migrations_build_database_url_from_settings(monkeypatch):
-    import helpers
 
     settings = SimpleNamespace(
         POSTGRES_USERNAME="test-user",

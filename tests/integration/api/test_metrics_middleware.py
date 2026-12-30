@@ -5,8 +5,8 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from helpers import get_settings
-from utils.metrics import setup_metrics
+from minirag.helpers import get_settings
+from minirag.utils.metrics import setup_metrics
 
 
 @pytest.mark.asyncio
@@ -38,7 +38,7 @@ async def test_metrics_use_route_templates_instead_of_concrete_paths(monkeypatch
 
 @pytest.mark.asyncio
 async def test_metrics_middleware_passes_non_http_scopes_through_unchanged():
-    from utils.metrics import PrometheusMiddleware
+    from minirag.utils.metrics import PrometheusMiddleware
 
     received = {}
 
@@ -63,7 +63,7 @@ async def test_metrics_middleware_passes_non_http_scopes_through_unchanged():
 
 @pytest.mark.asyncio
 async def test_metrics_middleware_records_response_status(monkeypatch):
-    from utils import metrics
+    from minirag.utils import metrics
 
     observations = []
     increments = []
@@ -128,7 +128,7 @@ async def test_metrics_middleware_records_response_status(monkeypatch):
 async def test_metrics_middleware_records_server_error_when_application_raises(
     monkeypatch,
 ):
-    from utils import metrics
+    from minirag.utils import metrics
 
     increments = []
 
@@ -186,7 +186,7 @@ async def test_metrics_middleware_records_server_error_when_application_raises(
 async def test_metrics_endpoint_uses_multiprocess_registry_when_configured(
     monkeypatch, tmp_path
 ):
-    from utils import metrics
+    from minirag.utils import metrics
 
     registry = object()
     collector_registry = Mock(return_value=registry)

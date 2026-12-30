@@ -4,11 +4,11 @@ from typing import ClassVar
 
 import pytest
 
-from application.ports import ChatMessage, RetrievedChunk
-from infrastructure.adapters.generation_adapter import (
+from minirag.application.ports import ChatMessage, RetrievedChunk
+from minirag.infrastructure.adapters.generation_adapter import (
     LLMAnswerGenerator,
 )
-from infrastructure.adapters.rag_prompt_adapter import (
+from minirag.infrastructure.adapters.rag_prompt_adapter import (
     TemplateRAGPromptBuilder,
 )
 

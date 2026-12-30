@@ -4,8 +4,8 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from api.handlers import install_exception_handlers
-from application.errors import (
+from minirag.api.handlers import install_exception_handlers
+from minirag.application.errors import (
     AssetAlreadyExists,
     DomainError,
     FileStorageError,
@@ -14,7 +14,7 @@ from application.errors import (
     UnsupportedUploadType,
     UploadTooLarge,
 )
-from models.enums import ResponseSignal
+from minirag.models.enums import ResponseSignal
 
 
 def build_app(error):

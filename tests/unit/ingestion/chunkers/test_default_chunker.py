@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from ingestion.chunkers import DefaultChunker, create_default_chunker_factory
-from ingestion.loaders import LoadedDocument, create_default_loader_registry
-from ingestion.loaders.pagination import METADATA_DEFAULTS
+from minirag.ingestion.chunkers import DefaultChunker, create_default_chunker_factory
+from minirag.ingestion.loaders import LoadedDocument, create_default_loader_registry
+from minirag.ingestion.loaders.pagination import METADATA_DEFAULTS
 
 
 def document(text, **metadata):
@@ -309,7 +309,7 @@ def test_real_loader_text_and_page_ranges_round_trip(relative):
 
 
 def test_csv_loader_chunks_preserve_exact_rows_and_text(tmp_path):
-    from ingestion.loaders.csv import CsvLoader
+    from minirag.ingestion.loaders.csv import CsvLoader
 
     path = tmp_path / "rows.csv"
     path.write_text("name,value\nAlice,1\n,\nBob,2\nCarol,3\n", encoding="utf-8")
@@ -335,7 +335,7 @@ def test_csv_loader_chunks_preserve_exact_rows_and_text(tmp_path):
 
 def test_xlsx_loader_chunks_preserve_sparse_rows_across_sheets(tmp_path):
     openpyxl = pytest.importorskip("openpyxl")
-    from ingestion.loaders.xlsx import XlsxLoader
+    from minirag.ingestion.loaders.xlsx import XlsxLoader
 
     path = tmp_path / "sheets.xlsx"
     workbook = openpyxl.Workbook()

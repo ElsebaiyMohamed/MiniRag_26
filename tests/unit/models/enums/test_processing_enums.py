@@ -1,6 +1,6 @@
 """Contract tests for supported processing file extensions."""
 
-from models.enums import ProcessingEnum
+from minirag.models.enums import ProcessingEnum
 
 
 def test_processing_extensions_are_stable():

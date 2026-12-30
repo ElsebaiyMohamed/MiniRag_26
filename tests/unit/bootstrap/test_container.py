@@ -3,9 +3,10 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from pydantic import SecretStr
 
-import bootstrap.container as container_module
-from ingestion.loaders import create_default_loader_registry
+import minirag.bootstrap.container as container_module
+from minirag.ingestion.loaders import create_default_loader_registry
 
 
 class FakeLLMClient:
@@ -51,7 +52,7 @@ class FakeVectorDBFactory:
 def make_settings():
     return SimpleNamespace(
         POSTGRES_USERNAME="user",
-        POSTGRES_PASSWORD="password",
+        POSTGRES_PASSWORD=SecretStr("password"),
         POSTGRES_HOST="localhost",
         POSTGRES_PORT=5432,
         POSTGRES_MAIN_DATABASE="minirag",
@@ -100,15 +101,15 @@ def install_provider_fakes(monkeypatch, settings, vector_client):
         generation_client,
         embedding_client,
     )
-    llm_module = ModuleType("stores.llm")
+    llm_module = ModuleType("minirag.stores.llm")
     llm_module.__path__ = []
     llm_module.LLMProviderFactory = lambda config: llm_factory
-    templates_module = ModuleType("stores.llm.templates")
+    templates_module = ModuleType("minirag.stores.llm.templates")
     templates_module.TemplateParser = lambda **kwargs: SimpleNamespace(
         language=kwargs["language"],
         default_language=kwargs["default_language"],
     )
-    vector_module = ModuleType("stores.vectordb")
+    vector_module = ModuleType("minirag.stores.vectordb")
     vector_module.__path__ = []
     vector_module.VectorDBProviderFactory = (
         lambda config, db_client: FakeVectorDBFactory(
@@ -117,9 +118,9 @@ def install_provider_fakes(monkeypatch, settings, vector_client):
             vector_client,
         )
     )
-    monkeypatch.setitem(sys.modules, "stores.llm", llm_module)
-    monkeypatch.setitem(sys.modules, "stores.llm.templates", templates_module)
-    monkeypatch.setitem(sys.modules, "stores.vectordb", vector_module)
+    monkeypatch.setitem(sys.modules, "minirag.stores.llm", llm_module)
+    monkeypatch.setitem(sys.modules, "minirag.stores.llm.templates", templates_module)
+    monkeypatch.setitem(sys.modules, "minirag.stores.vectordb", vector_module)
     return llm_factory, generation_client, embedding_client
 
 
@@ -238,8 +239,14 @@ async def test_embedding_batch_limits(monkeypatch, caplog, backend, requested, e
 
 @pytest.mark.asyncio
 async def test_container_wires_configured_chunker_and_symmetric_normalization(monkeypatch):
-    from infrastructure.adapters.embedding_adapter import LLMEmbedder, LLMQueryEmbedder
-    from ingestion.chunkers import RecursiveChunker, create_default_chunker_factory
+    from minirag.infrastructure.adapters.embedding_adapter import (
+        LLMEmbedder,
+        LLMQueryEmbedder,
+    )
+    from minirag.ingestion.chunkers import (
+        RecursiveChunker,
+        create_default_chunker_factory,
+    )
 
     settings = make_settings()
     settings.CHUNKER = "recursive"
@@ -285,7 +292,7 @@ async def test_build_container_cleans_up_when_vector_connection_fails(
 
 @pytest.mark.asyncio
 async def test_close_client_prefers_aclose_over_close():
-    from bootstrap.container import _close_client
+    from minirag.bootstrap.container import _close_client
 
     client = SimpleNamespace(aclose=AsyncMock(), close=AsyncMock())
 
@@ -297,7 +304,7 @@ async def test_close_client_prefers_aclose_over_close():
 
 @pytest.mark.asyncio
 async def test_close_client_awaits_async_close_method():
-    from bootstrap.container import _close_client
+    from minirag.bootstrap.container import _close_client
 
     client = SimpleNamespace(close=AsyncMock())
 
@@ -308,7 +315,7 @@ async def test_close_client_awaits_async_close_method():
 
 @pytest.mark.asyncio
 async def test_close_client_supports_synchronous_close_method():
-    from bootstrap.container import _close_client
+    from minirag.bootstrap.container import _close_client
 
     client = SimpleNamespace(close=Mock())
 
@@ -319,14 +326,14 @@ async def test_close_client_supports_synchronous_close_method():
 
 @pytest.mark.asyncio
 async def test_close_client_is_noop_when_client_has_no_close_method():
-    from bootstrap.container import _close_client
+    from minirag.bootstrap.container import _close_client
 
     await _close_client(object())
 
 
 @pytest.mark.asyncio
 async def test_container_close_closes_shared_llm_client_only_once():
-    from bootstrap.container import Container
+    from minirag.bootstrap.container import Container
 
     shared_client = FakeLLMClient()
     vector_client = FakeVectorDBClient()
@@ -412,7 +419,7 @@ async def test_build_container_rolls_back_generation_client_when_model_setup_fai
 
 @pytest.mark.asyncio
 async def test_container_close_attempts_all_resources_and_raises_first_error():
-    from bootstrap.container import Container
+    from minirag.bootstrap.container import Container
 
     first_error = RuntimeError("vector disconnect failed")
     second_error = RuntimeError("generation close failed")
@@ -498,7 +505,7 @@ async def test_build_container_rolls_back_when_vector_factory_creation_fails(
         monkeypatch, settings, vector_client
     )
     error = RuntimeError("vector factory creation failed")
-    vector_module = sys.modules["stores.vectordb"]
+    vector_module = sys.modules["minirag.stores.vectordb"]
 
     def fail_vector_factory(config, db_client):
         raise error

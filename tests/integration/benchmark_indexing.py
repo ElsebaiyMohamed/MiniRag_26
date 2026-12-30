@@ -5,9 +5,15 @@ from time import perf_counter
 import pytest
 from sqlalchemy import insert
 
-from application.use_cases.index_project import IndexProject, IndexProjectCommand
-from application.use_cases.search_project import SearchProject, SearchProjectCommand
-from infrastructure.adapters import (
+from minirag.application.use_cases.index_project import (
+    IndexProject,
+    IndexProjectCommand,
+)
+from minirag.application.use_cases.search_project import (
+    SearchProject,
+    SearchProjectCommand,
+)
+from minirag.infrastructure.adapters import (
     LLMEmbedder,
     LLMQueryEmbedder,
     PgVectorStoreAdapter,
@@ -15,10 +21,10 @@ from infrastructure.adapters import (
     SqlAlchemyChunkRepository,
     SqlAlchemyProjectRepository,
 )
-from models.db_schemas import Asset, DataChunk, Project
-from models.enums import AssetStatus
-from stores.llm.providers.OpenAiProvider import OpenAiProvider
-from stores.vectordb.providers.PgVector import PgVector
+from minirag.models.db_schemas import Asset, DataChunk, Project
+from minirag.models.enums import AssetStatus
+from minirag.stores.llm.providers.openai_provider import OpenAiProvider
+from minirag.stores.vectordb.providers.pg_vector import PgVector
 
 SAMPLES = {
     "en": ("Battery voltage drops at startup", "Coolant level low", "Uneven tire wear"),

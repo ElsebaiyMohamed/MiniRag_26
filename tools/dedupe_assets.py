@@ -5,11 +5,7 @@ from pathlib import Path
 
 from sqlalchemy import URL, create_engine, text
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "src" / "models" / "db_schemas" / "minirag26"))
-
-from helpers import get_database_settings  # noqa: E402
+from minirag.helpers import get_database_settings
 
 
 def main() -> int:
@@ -40,7 +36,7 @@ def main() -> int:
     url = URL.create(
         "postgresql+psycopg2",
         username=settings.POSTGRES_USERNAME,
-        password=settings.POSTGRES_PASSWORD,
+        password=settings.POSTGRES_PASSWORD.get_secret_value(),
         host=settings.POSTGRES_HOST,
         port=settings.POSTGRES_PORT,
         database=database,

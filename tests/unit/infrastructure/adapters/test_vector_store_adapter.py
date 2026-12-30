@@ -1,8 +1,8 @@
 
 import pytest
 
-from application.ports import VectorInsertResult
-from infrastructure.adapters.vector_store_adapter import PgVectorStoreAdapter
+from minirag.application.ports import VectorInsertResult
+from minirag.infrastructure.adapters.vector_store_adapter import PgVectorStoreAdapter
 
 
 @pytest.mark.asyncio

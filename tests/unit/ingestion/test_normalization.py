@@ -1,6 +1,6 @@
 import pytest
 
-from ingestion.normalization import normalize_ar
+from minirag.ingestion.normalization import normalize_ar
 
 
 @pytest.mark.parametrize(

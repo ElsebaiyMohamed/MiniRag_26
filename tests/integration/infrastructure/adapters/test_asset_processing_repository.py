@@ -3,12 +3,12 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from application.ports import NewChunk
-from infrastructure.adapters.repositories import (
+from minirag.application.ports import NewChunk
+from minirag.infrastructure.adapters.repositories import (
     SqlAlchemyAssetProcessingRepository,
 )
-from models.db_schemas import Asset, DataChunk, Project
-from models.enums.AssetTypeEnums import AssetStatus
+from minirag.models.db_schemas import Asset, DataChunk, Project
+from minirag.models.enums.asset_type_enums import AssetStatus
 
 
 @pytest.mark.asyncio

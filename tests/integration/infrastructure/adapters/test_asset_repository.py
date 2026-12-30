@@ -4,9 +4,9 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from application.ports import AssetRecord, NewAsset
-from infrastructure.adapters.repositories import SqlAlchemyAssetRepository
-from models.db_schemas import Asset, Project
+from minirag.application.ports import AssetRecord, NewAsset
+from minirag.infrastructure.adapters.repositories import SqlAlchemyAssetRepository
+from minirag.models.db_schemas import Asset, Project
 
 
 @pytest.mark.asyncio
@@ -61,7 +61,7 @@ async def test_create_asset_persists_asset_and_returns_record(
 async def test_create_asset_translates_project_name_conflict(
     pgvector_session_factory,
 ):
-    from application.errors import AssetAlreadyExists
+    from minirag.application.errors import AssetAlreadyExists
 
     async with pgvector_session_factory() as session:
         session.add(Project(project_id=51))

@@ -3,15 +3,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from models import AssetDataModel, ChunkDataModel, ProjectDataModel
-from models.db_schemas import Asset, DataChunk, Project
+from minirag.models import AssetDataModel, ChunkDataModel, ProjectDataModel
+from minirag.models.db_schemas import Asset, DataChunk, Project
 
 
 @pytest.mark.asyncio
 async def test_chunk_data_model_create_batch_and_pagination(
     pgvector_session_factory, monkeypatch
 ):
-    base_data_model = importlib.import_module("models.BaseDataModel")
+    base_data_model = importlib.import_module("minirag.models.base_data_model")
     monkeypatch.setattr(base_data_model, "get_settings", lambda: SimpleNamespace())
     projects = await ProjectDataModel.create_instance(pgvector_session_factory)
     assets = await AssetDataModel.create_instance(pgvector_session_factory)
@@ -58,7 +58,7 @@ async def test_chunk_data_model_create_batch_and_pagination(
 async def test_chunk_data_model_batch_failure_rolls_back_all_chunks(
     pgvector_session_factory, monkeypatch
 ):
-    base_data_model = importlib.import_module("models.BaseDataModel")
+    base_data_model = importlib.import_module("minirag.models.base_data_model")
     monkeypatch.setattr(base_data_model, "get_settings", lambda: SimpleNamespace())
     projects = await ProjectDataModel.create_instance(pgvector_session_factory)
     assets = await AssetDataModel.create_instance(pgvector_session_factory)
@@ -95,7 +95,7 @@ async def test_chunk_data_model_batch_failure_rolls_back_all_chunks(
 async def test_chunk_data_model_delete_by_asset_and_project(
     pgvector_session_factory, monkeypatch
 ):
-    base_data_model = importlib.import_module("models.BaseDataModel")
+    base_data_model = importlib.import_module("minirag.models.base_data_model")
     monkeypatch.setattr(base_data_model, "get_settings", lambda: SimpleNamespace())
     projects = await ProjectDataModel.create_instance(pgvector_session_factory)
     assets = await AssetDataModel.create_instance(pgvector_session_factory)

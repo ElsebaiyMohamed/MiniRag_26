@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ingestion.loaders import (
+from minirag.ingestion.loaders import (
     MarkdownLoader,
     create_default_loader_registry,
 )

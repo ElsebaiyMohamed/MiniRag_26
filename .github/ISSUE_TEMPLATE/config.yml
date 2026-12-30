@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: MiniRag_26 Documentation
+    url: https://github.com/ElsebaiyMohamed/MiniRag_26/tree/main/docs
+    about: Browse architecture, API, configuration, and workflow guides before opening an issue.

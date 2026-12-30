@@ -3,15 +3,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from models import ProjectDataModel
-from models.db_schemas import Project
+from minirag.models import ProjectDataModel
+from minirag.models.db_schemas import Project
 
 
 @pytest.mark.asyncio
 async def test_project_data_model_create_get_and_get_or_create(
     pgvector_session_factory, monkeypatch
 ):
-    base_data_model = importlib.import_module("models.BaseDataModel")
+    base_data_model = importlib.import_module("minirag.models.base_data_model")
     monkeypatch.setattr(base_data_model, "get_settings", lambda: SimpleNamespace())
     projects = await ProjectDataModel.create_instance(pgvector_session_factory)
 
@@ -34,7 +34,7 @@ async def test_project_data_model_create_get_and_get_or_create(
 async def test_project_data_model_pagination_and_delete(
     pgvector_session_factory, monkeypatch
 ):
-    base_data_model = importlib.import_module("models.BaseDataModel")
+    base_data_model = importlib.import_module("minirag.models.base_data_model")
     monkeypatch.setattr(base_data_model, "get_settings", lambda: SimpleNamespace())
     projects = await ProjectDataModel.create_instance(pgvector_session_factory)
 
