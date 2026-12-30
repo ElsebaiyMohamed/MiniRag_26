@@ -1,6 +1,6 @@
 from dataclasses import dataclass, replace
 
-from minirag.application.errors import ProjectNotFound
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.application.ports import (
     EmbeddingTelemetry,
     ProjectRepository,
@@ -42,7 +42,11 @@ class SearchProject:
         command: SearchProjectCommand,
     ) -> SearchProjectResult:
         if not await self.project_repository.exists(command.project_id):
-            raise ProjectNotFound(command.project_id, include_project_id=True)
+            raise ApplicationError(
+                ErrorCode.PROJECT_NOT_FOUND,
+                f"Project {command.project_id} was not found.",
+                extra={"project_id": command.project_id},
+            )
 
         embedding_result = await self.query_embedder.embed_query(
             command.text

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from minirag.application.errors import UnsupportedUploadType
+from minirag.application.errors import ApplicationError, ErrorCode
 from .base import DocumentLoader
 
 
@@ -65,8 +65,9 @@ class LoaderRegistry:
         loader = self._loaders.get(extension)
 
         if loader is None:
-            raise UnsupportedUploadType(
-                f"No loader registered for extension: {extension}"
+            raise ApplicationError(
+                ErrorCode.UNSUPPORTED_UPLOAD_TYPE,
+                f"No loader registered for extension: {extension}",
             )
 
         return loader

@@ -2,7 +2,11 @@ import asyncio
 
 import pytest
 
-from minirag.application.errors import DocumentLoadError, ProjectNotFound
+from minirag.application.errors import (
+    ApplicationError,
+    DocumentLoadError,
+    ErrorCode,
+)
 from minirag.application.ports import ProjectAsset
 from minirag.application.use_cases.process_asset import ProcessAssetResult
 from minirag.application.use_cases.process_project import (
@@ -197,8 +201,9 @@ async def test_process_project_continues_after_an_asset_failure(build_use_case):
 async def test_process_project_rejects_unknown_project(build_use_case):
     use_case, *_ = build_use_case([], {}, project_exists=False)
 
-    with pytest.raises(ProjectNotFound):
+    with pytest.raises(ApplicationError) as exc_info:
         await use_case.execute(ProcessProjectCommand(project_id=7))
+    assert exc_info.value.code is ErrorCode.PROJECT_NOT_FOUND
 
 @pytest.mark.asyncio
 async def test_process_project_exposes_document_load_error(build_use_case):

@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from minirag.api.handlers import PROBLEM_MEDIA_TYPE
 from minirag.api.responses import (
     answer_response,
     index_response,
@@ -95,7 +96,14 @@ def test_upload_response_serializes_file_id_and_success_signal():
         (
             "no_files",
             404,
-            {"signal": ResponseSignal.NO_FILES_ERROR.value},
+            {
+                "type": "urn:minirag:error:no-files-error",
+                "title": "No files found",
+                "status": 404,
+                "detail": "No uploaded files were found for this project.",
+                "instance": "/api/v1/data/process/1",
+                "code": "NO_FILES_ERROR",
+            },
         ),
         (
             "already_processed",
@@ -132,9 +140,14 @@ def test_upload_response_serializes_file_id_and_success_signal():
     ],
 )
 def test_process_response_covers_all_outcomes(outcome, status_code, expected):
-    response = process_response(process_result(outcome))
+    response = process_response(
+        process_result(outcome),
+        instance="/api/v1/data/process/1",
+    )
 
     assert response.status_code == status_code
+    if status_code >= 400:
+        assert response.media_type == PROBLEM_MEDIA_TYPE
     assert body(response) == expected
 
 
@@ -158,13 +171,26 @@ def test_index_response_exposes_failed_ids_even_on_partial_success(outcome):
     ],
 )
 def test_index_response_covers_all_outcomes(outcome, status_code, signal):
-    response = index_response(index_result(outcome))
+    response = index_response(
+        index_result(outcome),
+        instance="/api/v1/nlp/index/push/1",
+    )
 
     assert response.status_code == status_code
     result = body(response)
-    assert result["signal"] == signal.value
+    if status_code >= 400:
+        assert response.media_type == PROBLEM_MEDIA_TYPE
+        assert result["code"] == (
+            "NO_FILES_ERROR"
+            if outcome == "no_files"
+            else "INSERT_INTO_VECTORDB_ERROR"
+        )
+        assert result["status"] == status_code
+        assert result["instance"] == "/api/v1/nlp/index/push/1"
+    else:
+        assert result["signal"] == signal.value
     if outcome == "no_files":
-        assert set(result) == {"signal"}
+        assert set(result) == {"type", "title", "status", "detail", "instance", "code"}
     else:
         assert result["insertion_status"] == {
             "project_status_before_run": {
@@ -200,17 +226,21 @@ def test_search_response_covers_all_outcomes(outcome, status_code, signal):
         telemetry=telemetry,
     )
 
-    response = search_response(result)
+    response = search_response(result, instance="/api/v1/nlp/index/search/1")
 
     assert response.status_code == status_code
     content = body(response)
-    assert content["signal"] == signal.value
     assert content["telemetry"]["provider"] == "test-provider"
     if outcome == "embedding_error":
-        assert content["error"] == "embedding unavailable"
+        assert response.media_type == PROBLEM_MEDIA_TYPE
+        assert content["code"] == "EMBEDDING_GENERATION_ERROR"
+        assert content["detail"] == "embedding unavailable"
     elif outcome == "success":
+        assert content["signal"] == signal.value
         assert content["result"] == [{"text": "retrieved text", "score": 0.9}]
     else:
+        assert response.media_type == PROBLEM_MEDIA_TYPE
+        assert content["code"] == "VECTORDB_SEARCH_ERROR"
         assert "error" not in content
 
 
@@ -245,13 +275,15 @@ def answer_result(
 @pytest.mark.asyncio
 async def test_answer_response_embedding_error_contract():
     response = answer_response(
-        answer_result("embedding_error", error="embedding unavailable")
+        answer_result("embedding_error", error="embedding unavailable"),
+        instance="/api/v1/nlp/index/answer/1",
     )
 
     assert response.status_code == 502
+    assert response.media_type == PROBLEM_MEDIA_TYPE
     content = body(response)
-    assert content["signal"] == ResponseSignal.EMBEDDING_GENERATION_ERROR.value
-    assert content["error"] == "embedding unavailable"
+    assert content["code"] == "EMBEDDING_GENERATION_ERROR"
+    assert content["detail"] == "embedding unavailable"
     assert content["telemetry"]["provider"] == "test-provider"
 
 
@@ -292,27 +324,29 @@ def test_answer_response_no_relevant_context_contract():
 
 
 @pytest.mark.parametrize(
-    ("outcome", "error", "expected_error"),
+    ("outcome", "error", "expected_detail"),
     [
         ("generation_error", "generation unavailable", "generation unavailable"),
-        ("generation_error", None, "Failed to generate RAG answer"),
-        ("no_documents", None, "Failed to generate RAG answer"),
+        ("generation_error", None, "Failed to generate RAG answer."),
+        ("no_documents", None, "Failed to generate RAG answer."),
     ],
 )
 def test_answer_response_non_success_uses_error_fallback(
     outcome,
     error,
-    expected_error,
+    expected_detail,
 ):
     response = answer_response(
         answer_result(
             outcome,
             error=error,
             generation_success=False,
-        )
+        ),
+        instance="/api/v1/nlp/index/answer/1",
     )
 
     assert response.status_code == 502
+    assert response.media_type == PROBLEM_MEDIA_TYPE
     content = body(response)
-    assert content["signal"] == ResponseSignal.RAG_ANSWER_ERROR.value
-    assert content["error"] == expected_error
+    assert content["code"] == "RAG_ANSWER_ERROR"
+    assert content["detail"] == expected_detail

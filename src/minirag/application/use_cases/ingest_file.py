@@ -2,12 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from minirag.application.errors import (
-    AssetAlreadyExists,
-    FileStorageError,
-    UnsupportedUploadType,
-    UploadTooLarge,
-)
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.application.ports import (
     AssetRepository,
     FileStorage,
@@ -66,10 +61,16 @@ class IngestFile:
             mime_type not in loader_mime_types
             or mime_type not in self.allowed_mime_types
         ):
-            raise UnsupportedUploadType
+            raise ApplicationError(
+                ErrorCode.UNSUPPORTED_UPLOAD_TYPE,
+                f"Unsupported file or MIME type: {mime_type or 'unknown'}",
+            )
 
         if file.size > self.max_size_bytes:
-            raise UploadTooLarge
+            raise ApplicationError(
+                ErrorCode.UPLOAD_TOO_LARGE,
+                f"Uploaded file exceeds the maximum size of {self.max_size_bytes} bytes.",
+            )
 
         project_id = await self.project_repository.get_or_create(
             command.project_id
@@ -83,7 +84,10 @@ class IngestFile:
                 chunk_size=self.chunk_size,
             )
         except Exception as exc:
-            raise FileStorageError from exc
+            raise ApplicationError(
+                ErrorCode.FILE_STORAGE_ERROR,
+                "The uploaded file could not be stored.",
+            ) from exc
 
         try:
             asset = await self.asset_repository.create(
@@ -95,7 +99,9 @@ class IngestFile:
                     asset_status=AssetStatus.UPLOADED.value,
                 )
             )
-        except AssetAlreadyExists:
+        except ApplicationError as exc:
+            if exc.code is not ErrorCode.ASSET_ALREADY_EXISTS:
+                raise
             try:
                 await self.file_storage.delete(
                     project_id=project_id,
