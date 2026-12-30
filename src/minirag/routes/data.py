@@ -7,7 +7,6 @@ from minirag.api.auth import require_api_key
 from minirag.api.deps import get_ingest_file_use_case, get_process_project_use_case
 from minirag.api.handlers import PROBLEM_MEDIA_TYPE
 from minirag.api.responses import process_response, upload_response
-from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.application.use_cases.ingest_file import IngestFile, IngestFileCommand
 from minirag.application.use_cases.process_project import (
     ProcessProject,
@@ -86,18 +85,6 @@ async def process_endpoint(
     process_request: ProcessRequest,
     use_case: ProcessProject = Depends(get_process_project_use_case),
 ) -> JSONResponse:
-    if (
-        process_request.chunk_size is None
-        or process_request.overlap_size is None
-        or process_request.chunk_size <= 0
-        or process_request.overlap_size < 0
-        or process_request.overlap_size >= process_request.chunk_size
-    ):
-        raise ApplicationError(
-            ErrorCode.INVALID_CHUNK_PARAMS,
-            "Chunk size must be positive and overlap size must be between 0 and chunk size.",
-        )
-
     result = await use_case.execute(
         ProcessProjectCommand(
             project_id=project_id,

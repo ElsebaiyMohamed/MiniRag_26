@@ -328,7 +328,22 @@ async def test_process_rejects_invalid_chunk_parameters(
     chunk_size,
     overlap_size,
 ):
-    process = FakeUseCase(None)
+    import asyncio
+
+    from minirag.application.use_cases.process_project import ProcessProject
+
+    class Unused:
+        def __getattr__(self, name):
+            raise AssertionError(f"Unexpected dependency access: {name}")
+
+    process = ProcessProject(
+        project_repository=Unused(),
+        asset_repository=Unused(),
+        chunk_repository=Unused(),
+        process_asset=Unused(),
+        loader_registry=Unused(),
+        processing_semaphore=asyncio.Semaphore(1),
+    )
     app = build_app(process=process)
 
     async with httpx.AsyncClient(
@@ -352,4 +367,3 @@ async def test_process_rejects_invalid_chunk_parameters(
         "instance": "/api/v1/data/process/1",
         "code": "INVALID_CHUNK_PARAMS",
     }
-    assert process.commands == []

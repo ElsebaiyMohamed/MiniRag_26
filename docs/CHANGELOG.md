@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add pure stdlib `minirag.domain.ingestion` (`checks`, `errors`, `models`, `pagination`, `chunking`), move chunk-parameter validation out of `routes/data.py` into `ProcessProject`, move upload MIME/size validation into `domain/ingestion/checks.py`, and reuse filename sanitization and safe-asset-name guards in `LocalFileStorage` (`#170`).
 - Add pure stdlib `minirag.domain.projects` (`AssetType`, `AssetStatus`, `ProjectAssetSummary`, `ProjectStatusSnapshot`, `plan_processing`, `plan_indexing`) and migrate `ProcessProject`, `IndexProject`, and `IngestFile` off `models.enums` (`#169`).
 - Add pure stdlib `minirag.domain.language` (`Language`, `Text`, `NormalizationMode`, `contains_arabic_script`, `detect_language`, `normalize_ar`) and `ErrorCode`/`ApplicationError` mapped centrally in `minirag.api.handlers` (`#168`).
 
