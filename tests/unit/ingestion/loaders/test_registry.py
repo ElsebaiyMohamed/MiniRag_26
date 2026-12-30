@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from minirag.application.errors import UnsupportedUploadType
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.ingestion.loaders import (
     LoaderRegistry,
     create_default_loader_registry,
@@ -70,8 +70,9 @@ def test_multi_extension_registration_is_atomic_on_existing_extension():
         registry.register(candidate)
 
     assert registry.supported_extensions() == {".txt"}
-    with pytest.raises(UnsupportedUploadType):
+    with pytest.raises(ApplicationError) as exc_info:
         registry.for_path(Path("document.md"))
+    assert exc_info.value.code is ErrorCode.UNSUPPORTED_UPLOAD_TYPE
 
 
 def test_registration_rejects_duplicate_extensions_within_one_loader():
@@ -97,8 +98,9 @@ def test_registration_rejects_an_extension_marked_disabled():
 def test_unknown_extension_raises_unsupported_file_type():
     registry = LoaderRegistry()
 
-    with pytest.raises(UnsupportedUploadType):
+    with pytest.raises(ApplicationError) as exc_info:
         registry.for_path(Path("document.csv"))
+    assert exc_info.value.code is ErrorCode.UNSUPPORTED_UPLOAD_TYPE
 
 
 def test_default_registry_reports_supported_and_disabled_extensions():
@@ -174,7 +176,7 @@ sys.modules['docx'] = None
 for module in json.loads(sys.argv[2]):
     sys.modules[module] = None
 
-from minirag.application.errors import UnsupportedUploadType
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.ingestion.loaders import create_default_loader_registry
 
 registry = create_default_loader_registry()
@@ -182,8 +184,8 @@ assert {'.txt', '.csv', '.md', '.markdown'} <= registry.supported_extensions()
 assert '.epub' not in registry.supported_extensions()
 try:
     registry.for_path(Path('book.epub'))
-except UnsupportedUploadType:
-    pass
+except ApplicationError as exc:
+    assert exc.code is ErrorCode.UNSUPPORTED_UPLOAD_TYPE
 else:
     raise AssertionError('Disabled EPUB loader must reject lookup')
 print(json.dumps(registry.disabled_extensions()['.epub']))

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from minirag.application.errors import UnsupportedUploadType
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.application.ports import NewChunk
 from minirag.application.use_cases.process_asset import (
     ProcessAsset,
@@ -324,7 +324,10 @@ def test_process_asset_returns_failure_for_unsupported_loader(tmp_path):
 
     class UnsupportedLoaderRegistry:
         def for_path(self, path):
-            raise UnsupportedUploadType
+            raise ApplicationError(
+                ErrorCode.UNSUPPORTED_UPLOAD_TYPE,
+                f"Unsupported path: {path}",
+            )
 
     use_case, _, _, _, _, repository = build_use_case(file_path)
     use_case.loader_registry = UnsupportedLoaderRegistry()

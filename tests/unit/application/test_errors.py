@@ -2,7 +2,11 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from minirag.api.handlers import ERROR_CODE_RESPONSES, install_exception_handlers
+from minirag.api.handlers import (
+    ERROR_CODE_RESPONSES,
+    PROBLEM_MEDIA_TYPE,
+    install_exception_handlers,
+)
 from minirag.application.errors import ApplicationError, ErrorCode
 
 
@@ -18,30 +22,31 @@ def _make_app(error: ApplicationError) -> FastAPI:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("code", "expected"), sorted(ERROR_CODE_RESPONSES.items()))
-async def test_application_error_maps_to_expected_status_and_signal(code, expected):
-    app = _make_app(ApplicationError(code, "boom", extra={"project_id": 7} if code is ErrorCode.PROJECT_NOT_FOUND else None))
+@pytest.mark.parametrize(("code", "spec"), sorted(ERROR_CODE_RESPONSES.items()))
+async def test_application_error_maps_to_rfc9457_problem_details(code, spec):
+    extra = {"project_id": 7} if code is ErrorCode.PROJECT_NOT_FOUND else None
+    app = _make_app(ApplicationError(code, "boom", extra=extra))
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
         base_url="http://test",
     ) as client:
         response = await client.get("/boom")
 
-    assert response.status_code == expected.status_code
-    expected_body = {"signal": expected.signal.value}
+    assert response.status_code == spec.status_code
+    assert response.headers["content-type"].startswith(PROBLEM_MEDIA_TYPE)
+    expected_body = {
+        "type": f"urn:minirag:error:{code.value.lower().replace('_', '-')}",
+        "title": spec.title,
+        "status": spec.status_code,
+        "detail": "boom",
+        "instance": "/boom",
+        "code": code.value,
+    }
     if code is ErrorCode.PROJECT_NOT_FOUND:
         expected_body["project_id"] = 7
     assert response.json() == expected_body
 
 
 @pytest.mark.asyncio
-async def test_unmapped_application_error_returns_500():
-    app = _make_app(ApplicationError(ErrorCode.INTERNAL_ERROR, "unexpected"))
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app),
-        base_url="http://test",
-    ) as client:
-        response = await client.get("/boom")
-
-    assert response.status_code == 500
-    assert response.json() == {"detail": "Internal application error"}
+async def test_every_error_code_has_a_problem_spec():
+    assert set(ERROR_CODE_RESPONSES) == set(ErrorCode)

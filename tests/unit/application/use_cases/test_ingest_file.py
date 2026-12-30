@@ -3,12 +3,7 @@ import asyncio
 
 import pytest
 
-from minirag.application.errors import (
-    AssetAlreadyExists,
-    FileStorageError,
-    UnsupportedUploadType,
-    UploadTooLarge,
-)
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.application.ports import AssetRecord, NewAsset
 from minirag.application.use_cases import IngestFile, IngestFileCommand
 from minirag.ingestion.loaders import create_default_loader_registry
@@ -135,12 +130,13 @@ def test_ingest_file_rejects_unsupported_extension():
     use_case, storage, projects, assets = build_use_case()
     upload = FakeUpload(filename="document.docx")
 
-    with pytest.raises(UnsupportedUploadType):
+    with pytest.raises(ApplicationError) as exc_info:
         asyncio.run(
             use_case.execute(
                 IngestFileCommand(project_id=5, file=upload)
             )
         )
+    assert exc_info.value.code is ErrorCode.UNSUPPORTED_UPLOAD_TYPE
 
     assert projects.calls == []
     assert storage.calls == []
@@ -154,12 +150,13 @@ def test_ingest_file_rejects_mime_type_not_supported_by_loader():
         content_type="application/pdf",
     )
 
-    with pytest.raises(UnsupportedUploadType):
+    with pytest.raises(ApplicationError) as exc_info:
         asyncio.run(
             use_case.execute(
                 IngestFileCommand(project_id=5, file=upload)
             )
         )
+    assert exc_info.value.code is ErrorCode.UNSUPPORTED_UPLOAD_TYPE
 
     assert projects.calls == []
     assert storage.calls == []
@@ -175,12 +172,13 @@ def test_ingest_file_rejects_mime_type_outside_legacy_allowlist():
         content_type="text/plain",
     )
 
-    with pytest.raises(UnsupportedUploadType):
+    with pytest.raises(ApplicationError) as exc_info:
         asyncio.run(
             use_case.execute(
                 IngestFileCommand(project_id=5, file=upload)
             )
         )
+    assert exc_info.value.code is ErrorCode.UNSUPPORTED_UPLOAD_TYPE
 
     assert projects.calls == []
     assert storage.calls == []
@@ -193,12 +191,13 @@ def test_ingest_file_rejects_oversized_file():
     )
     upload = FakeUpload(size=100)
 
-    with pytest.raises(UploadTooLarge):
+    with pytest.raises(ApplicationError) as exc_info:
         asyncio.run(
             use_case.execute(
                 IngestFileCommand(project_id=5, file=upload)
             )
         )
+    assert exc_info.value.code is ErrorCode.UPLOAD_TOO_LARGE
 
     assert projects.calls == []
     assert storage.calls == []
@@ -210,7 +209,7 @@ def test_ingest_file_translates_storage_failure():
         storage_error=OSError("disk unavailable")
     )
 
-    with pytest.raises(FileStorageError):
+    with pytest.raises(ApplicationError) as exc_info:
         asyncio.run(
             use_case.execute(
                 IngestFileCommand(
@@ -219,6 +218,7 @@ def test_ingest_file_translates_storage_failure():
                 )
             )
         )
+    assert exc_info.value.code is ErrorCode.FILE_STORAGE_ERROR
 
     assert projects.calls == [5]
     assert len(storage.calls) == 1
@@ -228,11 +228,11 @@ def test_ingest_file_removes_stored_file_when_asset_already_exists():
     use_case, storage, _projects, assets = build_use_case()
 
     async def duplicate_asset(asset):
-        raise AssetAlreadyExists
+        raise ApplicationError(ErrorCode.ASSET_ALREADY_EXISTS, "duplicate asset")
 
     assets.create = duplicate_asset
 
-    with pytest.raises(AssetAlreadyExists):
+    with pytest.raises(ApplicationError) as exc_info:
         asyncio.run(
             use_case.execute(
                 IngestFileCommand(
@@ -241,6 +241,7 @@ def test_ingest_file_removes_stored_file_when_asset_already_exists():
                 )
             )
         )
+    assert exc_info.value.code is ErrorCode.ASSET_ALREADY_EXISTS
 
     assert storage.deleted_files == [
         (10, "stored_document.txt")
@@ -265,12 +266,13 @@ def test_ingest_file_rejects_docx_when_optional_dependency_is_missing(
         ),
     )
 
-    with pytest.raises(UnsupportedUploadType):
+    with pytest.raises(ApplicationError) as exc_info:
         asyncio.run(
             use_case.execute(
                 IngestFileCommand(project_id=5, file=upload)
             )
         )
+    assert exc_info.value.code is ErrorCode.UNSUPPORTED_UPLOAD_TYPE
 
     assert projects.calls == []
     assert storage.calls == []
@@ -281,7 +283,7 @@ def test_ingest_file_preserves_duplicate_error_when_cleanup_fails(caplog):
     use_case, storage, _projects, assets = build_use_case()
 
     async def duplicate_asset(asset):
-        raise AssetAlreadyExists("duplicate asset")
+        raise ApplicationError(ErrorCode.ASSET_ALREADY_EXISTS, "duplicate asset")
 
     async def fail_delete(project_id, stored_filename):
         raise OSError("disk unavailable")
@@ -289,7 +291,7 @@ def test_ingest_file_preserves_duplicate_error_when_cleanup_fails(caplog):
     assets.create = duplicate_asset
     storage.delete = fail_delete
 
-    with pytest.raises(AssetAlreadyExists, match="duplicate asset"):
+    with pytest.raises(ApplicationError, match="duplicate asset") as exc_info:
         asyncio.run(
             use_case.execute(
                 IngestFileCommand(
@@ -298,6 +300,7 @@ def test_ingest_file_preserves_duplicate_error_when_cleanup_fails(caplog):
                 )
             )
         )
+    assert exc_info.value.code is ErrorCode.ASSET_ALREADY_EXISTS
 
     assert "Failed to remove duplicate upload file" in caplog.text
     assert len(storage.calls) == 1

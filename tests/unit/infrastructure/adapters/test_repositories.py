@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from minirag.application.errors import AssetAlreadyExists
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.application.ports import NewAsset
 from minirag.infrastructure.adapters import repositories
 
@@ -62,9 +62,10 @@ async def test_create_translates_duplicate_asset_constraint(
         db_client=object()
     )
 
-    with pytest.raises(AssetAlreadyExists) as exc_info:
+    with pytest.raises(ApplicationError) as exc_info:
         await repository.create(build_asset())
 
+    assert exc_info.value.code is ErrorCode.ASSET_ALREADY_EXISTS
     assert exc_info.value.__cause__ is integrity_error
 
 
@@ -92,9 +93,10 @@ async def test_create_translates_asyncpg_duplicate_asset_constraint(
         db_client=object()
     )
 
-    with pytest.raises(AssetAlreadyExists) as exc_info:
+    with pytest.raises(ApplicationError) as exc_info:
         await repository.create(build_asset())
 
+    assert exc_info.value.code is ErrorCode.ASSET_ALREADY_EXISTS
     assert exc_info.value.__cause__ is integrity_error
 
 

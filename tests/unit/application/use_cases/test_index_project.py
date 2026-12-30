@@ -562,7 +562,7 @@ def test_index_project_reindexes_existing_assets_when_resetting():
 def test_index_project_rejects_missing_project_before_repository_access():
     import pytest
 
-    from minirag.application.errors import ProjectNotFound
+    from minirag.application.errors import ApplicationError, ErrorCode
 
     class MissingProjectRepository:
         async def exists(self, project_id):
@@ -577,8 +577,9 @@ def test_index_project_rejects_missing_project_before_repository_access():
         vector_store=FakeVectorStore(),
     )
 
-    with pytest.raises(ProjectNotFound):
+    with pytest.raises(ApplicationError) as exc_info:
         asyncio.run(use_case.execute(IndexProjectCommand(project_id=999)))
+    assert exc_info.value.code is ErrorCode.PROJECT_NOT_FOUND
 
     assert asset_repository.calls == []
 
