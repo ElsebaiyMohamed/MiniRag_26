@@ -26,10 +26,15 @@ def get_database_url() -> URL | str:
 
     settings = get_database_settings()
 
+    password = (
+        settings.POSTGRES_PASSWORD.get_secret_value()
+        if hasattr(settings.POSTGRES_PASSWORD, "get_secret_value")
+        else settings.POSTGRES_PASSWORD
+    )
     return URL.create(
         drivername="postgresql+psycopg2",
         username=settings.POSTGRES_USERNAME,
-        password=settings.POSTGRES_PASSWORD,
+        password=password,
         host=settings.POSTGRES_HOST,
         port=settings.POSTGRES_PORT,
         database=settings.POSTGRES_MAIN_DATABASE,

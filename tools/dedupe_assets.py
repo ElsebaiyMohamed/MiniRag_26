@@ -36,7 +36,7 @@ def main() -> int:
     url = URL.create(
         "postgresql+psycopg2",
         username=settings.POSTGRES_USERNAME,
-        password=settings.POSTGRES_PASSWORD,
+        password=settings.POSTGRES_PASSWORD.get_secret_value(),
         host=settings.POSTGRES_HOST,
         port=settings.POSTGRES_PORT,
         database=database,

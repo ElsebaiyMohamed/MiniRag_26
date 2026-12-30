@@ -3,25 +3,31 @@ from fastapi import APIRouter, Depends
 from minirag.api.auth import require_api_key
 from minirag.api.deps import get_available_formats_use_case
 from minirag.application.use_cases.get_available_formats import GetAvailableFormats
-from minirag.__version__ import __version__
-from minirag.helpers import Settings, get_settings
+from minirag.bootstrap.about import ABOUT
 
 base_router = APIRouter(tags=["v1"], dependencies=[Depends(require_api_key)])
 
 
 @base_router.get("/")
-async def read_root(app_settings: Settings = Depends(get_settings)):
+async def read_root():
     return {
-        "app_name": app_settings.APP_NAME,
-        "version": __version__,
-        "description": app_settings.APP_DESCRIPTION,
+        "status": "ok",
+    }
+
+
+@base_router.get("/about")
+async def read_about():
+    return {
+        "name": ABOUT.name,
+        "version": ABOUT.version,
+        "description": ABOUT.description,
     }
 
 
 @base_router.get("/version")
 async def read_version():
     return {
-        "version": __version__,
+        "version": ABOUT.version,
     }
 
 @base_router.get("/formats")

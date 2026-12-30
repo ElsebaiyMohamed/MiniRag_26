@@ -1,10 +1,10 @@
 import logging
 
 import pytest
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
-from minirag.helpers import config
-from minirag.helpers.config import (
+from minirag.bootstrap import settings as config
+from minirag.bootstrap.settings import (
     DatabaseSettings,
     Settings,
     get_database_settings,
@@ -20,8 +20,6 @@ def settings_values():
         "POSTGRES_HOST": "localhost",
         "POSTGRES_PORT": 5432,
         "POSTGRES_MAIN_DATABASE": "test-db",
-        "APP_NAME": "MiniRag test",
-        "APP_DESCRIPTION": "Configuration test",
         "FILE_ALLOWED_EXTENTIONS": ["text/plain", "text/markdown"],
         "FILE_MAX_SIZE_IN_MB": 10,
         "FILE_DEAFAULT_CHUNK_SIZE": 4096,
@@ -40,7 +38,7 @@ def make_settings(settings_values, **overrides):
 def test_settings_load_required_values_and_preserve_declared_defaults(settings_values):
     settings = make_settings(settings_values)
 
-    assert settings.APP_NAME == "MiniRag test"
+    assert settings.POSTGRES_PASSWORD == SecretStr("test-password")
     assert settings.POSTGRES_PORT == 5432
     assert settings.FILE_ALLOWED_EXTENTIONS == ["text/plain", "text/markdown"]
     assert settings.CSV_ROWS_PER_DOC == 20
@@ -83,9 +81,9 @@ def test_settings_load_required_values_and_preserve_declared_defaults(settings_v
 
 
 def test_settings_reject_missing_required_fields(settings_values):
-    settings_values.pop("APP_NAME")
+    settings_values.pop("FILE_MAX_SIZE_IN_MB")
 
-    with pytest.raises(ValidationError, match="APP_NAME"):
+    with pytest.raises(ValidationError, match="FILE_MAX_SIZE_IN_MB"):
         make_settings(settings_values)
 
 
@@ -129,11 +127,11 @@ def test_database_settings_loads_only_database_fields(settings_values):
     database_settings = DatabaseSettings(_env_file=None, **settings_values)
 
     assert database_settings.POSTGRES_USERNAME == "test-user"
-    assert database_settings.POSTGRES_PASSWORD == "test-password"
+    assert database_settings.POSTGRES_PASSWORD == SecretStr("test-password")
     assert database_settings.POSTGRES_HOST == "localhost"
     assert database_settings.POSTGRES_PORT == 5432
     assert database_settings.POSTGRES_MAIN_DATABASE == "test-db"
-    assert not hasattr(database_settings, "APP_NAME")
+    assert not hasattr(database_settings, "FILE_MAX_SIZE_IN_MB")
 
 
 @pytest.mark.parametrize("overrides", [
@@ -153,13 +151,11 @@ def test_settings_load_from_env_file_and_environment_overrides_it(
         'POSTGRES_USERNAME="file-user"\nPOSTGRES_PASSWORD="file-password"\nPOSTGRES_HOST="file-host"\nPOSTGRES_PORT=5433\nPOSTGRES_MAIN_DATABASE="file-db"\nAPP_NAME="File app"\nAPP_DESCRIPTION="File description"\nFILE_ALLOWED_EXTENTIONS=["text/plain"]\nFILE_MAX_SIZE_IN_MB=5\nFILE_DEAFAULT_CHUNK_SIZE=2048\nVECTOR_DB_PGVEC_INDEX_THRESHOLD=1000\nGENERATION_BACKEND="LOCAL"\nEMBEDDING_BACKEND="LOCAL"\nOPENAI_API_KEY=""\nCOHERE_API_KEY=""',
         encoding="utf-8",
     )
-    monkeypatch.setenv("APP_NAME", "Environment app")
+    monkeypatch.setenv("POSTGRES_HOST", "env-host")
 
     settings = Settings(_env_file=env_file)
 
-    assert settings.APP_NAME == "Environment app"
-    assert settings.APP_DESCRIPTION == "File description"
-    assert settings.POSTGRES_HOST == "file-host"
+    assert settings.POSTGRES_HOST == "env-host"
     assert settings.POSTGRES_PORT == 5433
 
 
@@ -250,16 +246,21 @@ def test_provider_backend_accepts_its_api_key(
         **{backend_field: backend, api_key_field: "test-provider-key"},
     )
 
-    assert getattr(settings, api_key_field) == "test-provider-key"
+    assert getattr(settings, api_key_field) == SecretStr("test-provider-key")
 
 
-def test_deprecated_app_version_is_ignored_with_warning(settings_values, caplog):
-    caplog.set_level(logging.WARNING, logger="helpers.config")
+@pytest.mark.parametrize("field,value", [
+    ("APP_NAME", "Legacy Name"),
+    ("APP_DESCRIPTION", "Legacy Description"),
+    ("APP_VERSION", "9.9.9"),
+])
+def test_deprecated_app_metadata_is_ignored_with_warning(settings_values, caplog, field, value):
+    caplog.set_level(logging.WARNING, logger="minirag.bootstrap.settings")
 
-    settings = make_settings(settings_values, APP_VERSION="9.9.9")
+    settings = make_settings(settings_values, **{field: value})
 
-    assert not hasattr(settings, "APP_VERSION")
-    assert "APP_VERSION is deprecated and ignored" in caplog.text
+    assert not hasattr(settings, field)
+    assert f"{field} is deprecated and ignored" in caplog.text
     assert "pyproject.toml" in caplog.text
 
 

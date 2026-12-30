@@ -2,6 +2,7 @@ import sys
 from types import ModuleType, SimpleNamespace
 
 import pytest
+from pydantic import SecretStr
 
 from minirag.models.enums import LLMEnum
 from minirag.stores.llm.llm_provider_factory import LLMProviderFactory
@@ -10,9 +11,9 @@ from minirag.stores.llm.llm_provider_factory import LLMProviderFactory
 @pytest.fixture
 def settings():
     return SimpleNamespace(
-        OPENAI_API_KEY="openai-key",
+        OPENAI_API_KEY=SecretStr("openai-key"),
         OPENAI_API_URL="https://openai.example/v1",
-        COHERE_API_KEY="cohere-key",
+        COHERE_API_KEY=SecretStr("cohere-key"),
         INPUT_DEFAULT_MAX_CHAR=1200,
         DEAFAULT_MAX_OUTPUT_TOKENS=256,
         GENERATION_DEFAULT_TEMPERATURE=0.25,

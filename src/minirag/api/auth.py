@@ -72,10 +72,15 @@ async def authenticate_request(
             logger.info("API authentication succeeded with key#%d", key_index)
             return
 
+        metrics_token = (
+            settings.METRICS_TOKEN.get_secret_value()
+            if settings.METRICS_TOKEN is not None
+            else None
+        )
         if (
             allow_metrics_token
-            and settings.METRICS_TOKEN
-            and hmac.compare_digest(candidate, settings.METRICS_TOKEN)
+            and metrics_token
+            and hmac.compare_digest(candidate, metrics_token)
         ):
             logger.info("Metrics authentication succeeded with METRICS_TOKEN")
             return
