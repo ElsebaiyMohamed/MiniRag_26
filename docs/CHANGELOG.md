@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add `tests/test_about.py` enforcing SemVer formatting, `ABOUT` metadata parity with `pyproject.toml`, version changelog entry presence, and a single `## [Unreleased]` section (`#166`).
 - Add `GET /about` returning canonical `name`, `version`, and `description` from `pyproject.toml` (`#164`).
 
 ### Fixed
@@ -65,8 +66,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Re-process and re-index every project after upgrading because loader page metadata, chunk boundaries, overlap handling, recursive chunking, and embedding models changed. Existing vector collections must be rebuilt when switching to the configured Qwen3 embedding model.
 - Review `CHUNKER`, `AR_NORMALIZE`, page-layout and indexing settings before deployment. The safe defaults remain `default` and `off`.
 - To roll back, redeploy the previous image and restore the database and uploaded-file volume from the pre-upgrade backup. No downgrade is required for this release.
-
-## [Unreleased]
 
 ## [1.5.0] - 2026-12-04
 
