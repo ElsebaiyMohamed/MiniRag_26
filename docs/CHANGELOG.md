@@ -6,14 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-30
+
 ### Added
 
 - Add AST-based 5-layer dependency guard test (`tests/architecture/test_layers.py`) enforcing inward-only imports across `domain`, `application`, `infrastructure`, `api`, and `bootstrap` (`#174`).
 - Add pure stdlib `minirag.domain.rag` (`models`, `rules`, `errors`) centralizing retrieval score filtering, localized EN/AR abstention replies, prompt metadata curation, CDATA terminator escaping, and untrusted-document framing; slim `AnswerQuestion` and `TemplateRAGPromptBuilder` to delegate directly with no compatibility aliases (`#172`).
-
-### Removed
-
-- Remove leftover `v1.8.0` backward-compatibility re-export shims (`models/enums/asset_type_enums.py`, `ingestion/loaders/pagination.py`, `ingestion/chunkers/{base,metadata,default,recursive}.py`, `LoadedDocument` alias in `ingestion/loaders/base.py`, and unused `EMBEDDING_BATCH_LIMITS` import in `bootstrap/container.py`); callers now import directly from `minirag.domain.*` (`#169`, `#170`, `#171`).
 - Add pure stdlib `minirag.domain.indexing` (`models`, `rules`, `errors`) covering provider embedding batch-size clamping, config validation, batch slicing, retry/backoff and `Retry-After` decisions, per-asset rollback accounting, and project outcome resolution; wire `IndexProject` and `bootstrap/container.py` to reuse it (`#171`).
 - Add pure stdlib `minirag.domain.ingestion` (`checks`, `errors`, `models`, `pagination`, `chunking`), move chunk-parameter validation out of `routes/data.py` into `ProcessProject`, move upload MIME/size validation into `domain/ingestion/checks.py`, and reuse filename sanitization and safe-asset-name guards in `LocalFileStorage` (`#170`).
 - Add pure stdlib `minirag.domain.projects` (`AssetType`, `AssetStatus`, `ProjectAssetSummary`, `ProjectStatusSnapshot`, `plan_processing`, `plan_indexing`) and migrate `ProcessProject`, `IndexProject`, and `IngestFile` off `models.enums` (`#169`).
@@ -22,7 +20,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Organize `minirag.application.use_cases` into feature slices (`ingestion/`, `indexing/`, `rag/`, plus `get_available_formats.py`), each with dedicated `ports.py` and frozen `views.py` using immutable `tuple` fields; remove flat `minirag.application.ports` and legacy flat use-case modules with no compatibility shims (`#173`).
-
 - Require positive integer `project_id` (`> 0`) on all five project-scoped data and NLP routes (`upload`, `process`, `push`, `search`, `answer`), returning `422 VALIDATION_FAILED` (`application/problem+json`) for non-integer, zero, or negative IDs, and enforce consistent `404 PROJECT_NOT_FOUND` matrix coverage without creating rows across all non-creating routes (`#91`). Regenerated `docs/Openapi.json` and updated `docs/Api.md`.
 
 ### Changed (Breaking)
@@ -32,6 +29,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Retired legacy `DomainError` subclasses (`IngestFileError`, `UnsupportedUploadType`, `UploadTooLarge`, `FileStorageError`, `AssetAlreadyExists`, `ProjectNotFound`) in favor of `ApplicationError(ErrorCode.X, detail)`.
   - `1.x signal -> Problem Details code` mapping: `file type not supported` → `UNSUPPORTED_UPLOAD_TYPE` (`400`), `file size exceeded` → `UPLOAD_TOO_LARGE` (`400`), `invalid chunk params` → `INVALID_CHUNK_PARAMS` (`400`), `failed to insert into vector database` → `INSERT_INTO_VECTORDB_ERROR` (`400`), `project not found` → `PROJECT_NOT_FOUND` (`404`), `project is empty` → `NO_FILES_ERROR` (`404`), `asset already exists` → `ASSET_ALREADY_EXISTS` (`409`), `file upload failed` → `FILE_STORAGE_ERROR` (`500`), `EMBEDDING_GENERATION_ERROR` → `EMBEDDING_GENERATION_ERROR` (`502`), `vectordb search error` → `VECTORDB_SEARCH_ERROR` (`502`), `rag answer error` → `RAG_ANSWER_ERROR` (`502`).
   - Regenerated `docs/Openapi.json` and updated `docs/Api.md`.
+
+### Removed
+
+- Remove leftover `v1.8.0` backward-compatibility re-export shims (`models/enums/asset_type_enums.py`, `ingestion/loaders/pagination.py`, `ingestion/chunkers/{base,metadata,default,recursive}.py`, `LoadedDocument` alias in `ingestion/loaders/base.py`, and unused `EMBEDDING_BATCH_LIMITS` import in `bootstrap/container.py`); callers now import directly from `minirag.domain.*` (`#169`, `#170`, `#171`).
+
+### Upgrade notes
+
+- This release adds no database migrations; the Alembic head remains unchanged from `v1.7.0`.
+- **Breaking API error format (`#208`):** All `4xx`/`5xx` responses now return RFC 9457 Problem Details (`application/problem+json`) with `code` instead of legacy `signal` error payloads. Success (`200 OK`) payloads remain unchanged.
+- **Project ID validation (`#91`):** Project-scoped routes require `project_id > 0` (`422 VALIDATION_FAILED` otherwise) and return `404 PROJECT_NOT_FOUND` consistently when missing.
+- **Internal Python imports:** Business rules now live under `minirag.domain.{language,projects,ingestion,indexing,rag}`; application ports, views, and use cases live under `minirag.application.use_cases.{ingestion,indexing,rag}`. Legacy flat `application/ports.py`, flat use-case modules, and compatibility re-export shims have been removed.
+- To roll back, redeploy the `v1.7.0` image.
 
 ## [1.7.0] - 2026-12-30
 
