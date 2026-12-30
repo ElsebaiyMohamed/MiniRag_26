@@ -11,7 +11,7 @@ from minirag.application.ports import (
     ProjectRepository,
     UploadSource,
 )
-from minirag.models.enums import AssetType, AssetStatus
+from minirag.domain.projects import AssetStatus, AssetType
 
 
 @dataclass(frozen=True)

@@ -1,11 +1,3 @@
-from enum import Enum
+from minirag.domain.projects.models import AssetStatus, AssetType
 
-class AssetType(Enum):
-    FILE = 'file'
-    URL = 'url'
-
-class AssetStatus(Enum):
-    UPLOADED = 0
-    CHUNKED = 1
-    INDEXED = 2
-
+__all__ = ["AssetStatus", "AssetType"]
