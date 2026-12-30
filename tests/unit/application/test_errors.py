@@ -1,63 +1,47 @@
-"""Direct tests for the application-layer exception contract."""
-
+import httpx
 import pytest
+from fastapi import FastAPI
 
-from minirag.application.errors import (
-    AssetAlreadyExists,
-    DocumentLoadError,
-    DomainError,
-    FileStorageError,
-    IngestFileError,
-    ProjectNotFound,
-    UnsupportedUploadType,
-    UploadTooLarge,
-)
+from minirag.api.handlers import ERROR_CODE_RESPONSES, install_exception_handlers
+from minirag.application.errors import ApplicationError, ErrorCode
 
 
-@pytest.mark.parametrize(
-    ("error_type", "expected_base"),
-    [
-        (UnsupportedUploadType, IngestFileError),
-        (UploadTooLarge, IngestFileError),
-        (FileStorageError, IngestFileError),
-        (AssetAlreadyExists, IngestFileError),
-        (IngestFileError, DomainError),
-        (ProjectNotFound, DomainError),
-    ],
-)
-def test_domain_error_inheritance(error_type, expected_base):
-    assert issubclass(error_type, expected_base)
+def _make_app(error: ApplicationError) -> FastAPI:
+    app = FastAPI()
+    install_exception_handlers(app)
+
+    @app.get("/boom")
+    async def boom() -> None:
+        raise error
+
+    return app
 
 
-def test_document_load_error_is_not_an_http_domain_error():
-    assert issubclass(DocumentLoadError, Exception)
-    assert not issubclass(DocumentLoadError, DomainError)
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("code", "expected"), sorted(ERROR_CODE_RESPONSES.items()))
+async def test_application_error_maps_to_expected_status_and_signal(code, expected):
+    app = _make_app(ApplicationError(code, "boom", extra={"project_id": 7} if code is ErrorCode.PROJECT_NOT_FOUND else None))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/boom")
+
+    assert response.status_code == expected.status_code
+    expected_body = {"signal": expected.signal.value}
+    if code is ErrorCode.PROJECT_NOT_FOUND:
+        expected_body["project_id"] = 7
+    assert response.json() == expected_body
 
 
-@pytest.mark.parametrize(
-    "error_type",
-    [
-        DomainError,
-        DocumentLoadError,
-        IngestFileError,
-        UnsupportedUploadType,
-        UploadTooLarge,
-        FileStorageError,
-        AssetAlreadyExists,
-    ],
-)
-def test_simple_errors_preserve_message(error_type):
-    error = error_type("operation failed")
+@pytest.mark.asyncio
+async def test_unmapped_application_error_returns_500():
+    app = _make_app(ApplicationError(ErrorCode.INTERNAL_ERROR, "unexpected"))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/boom")
 
-    assert str(error) == "operation failed"
-    assert error.args == ("operation failed",)
-
-
-@pytest.mark.parametrize("include_project_id", [False, True])
-def test_project_not_found_preserves_project_context(include_project_id):
-    error = ProjectNotFound(42, include_project_id=include_project_id)
-
-    assert error.project_id == 42
-    assert error.include_project_id is include_project_id
-    assert str(error) == "Project 42 was not found"
-    assert error.args == ("Project 42 was not found",)
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal application error"}
