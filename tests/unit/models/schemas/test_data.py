@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from models.schemas import ProcessRequest, RetrievedDocument
+from minirag.models.schemas import ProcessRequest, RetrievedDocument
 
 
 @pytest.mark.parametrize(

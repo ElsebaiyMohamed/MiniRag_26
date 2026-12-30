@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ingestion.loaders.txt import TxtLoader
+from minirag.ingestion.loaders.txt import TxtLoader
 
 TXT_FIXTURE_ROOT = (
     Path(__file__).resolve().parents[3]

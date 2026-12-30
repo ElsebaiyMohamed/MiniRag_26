@@ -3,13 +3,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from models import AssetDataModel, ChunkDataModel, ProjectDataModel
-from models.db_schemas import Asset, DataChunk, Project
+from minirag.models import AssetDataModel, ChunkDataModel, ProjectDataModel
+from minirag.models.db_schemas import Asset, DataChunk, Project
 
 
 @pytest.mark.asyncio
 async def test_project_asset_and_chunk_models(pgvector_session_factory, monkeypatch):
-    base_data_model = importlib.import_module("models.BaseDataModel")
+    base_data_model = importlib.import_module("minirag.models.base_data_model")
     monkeypatch.setattr(base_data_model, "get_settings", lambda: SimpleNamespace())
     projects = await ProjectDataModel.create_instance(pgvector_session_factory)
     assets = await AssetDataModel.create_instance(pgvector_session_factory)

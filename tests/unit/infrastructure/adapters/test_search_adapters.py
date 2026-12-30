@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from infrastructure.adapters.embedding_adapter import LLMQueryEmbedder
-from infrastructure.adapters.vector_store_adapter import PgVectorStoreAdapter
-from models.enums import DocumentTypeEnum
+from minirag.infrastructure.adapters.embedding_adapter import LLMQueryEmbedder
+from minirag.infrastructure.adapters.vector_store_adapter import PgVectorStoreAdapter
+from minirag.models.enums import DocumentTypeEnum
 
 
 @pytest.mark.asyncio
@@ -128,7 +128,7 @@ async def test_pgvector_search_maps_retrieved_documents():
         limit=7,
     )
 
-    from application.ports import RetrievedChunk
+    from minirag.application.ports import RetrievedChunk
 
     assert result == [
         RetrievedChunk(

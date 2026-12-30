@@ -3,17 +3,16 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from helpers import get_settings
-from main import app as application
-from routes.base import base_router
+from minirag.bootstrap.about import ABOUT
+from minirag.helpers import get_settings
+from minirag.main import app as application
+from minirag.routes.base import base_router
 
 
 def build_version_test_app():
     test_app = FastAPI(version=application.version)
     test_app.include_router(base_router)
     test_app.dependency_overrides[get_settings] = lambda: SimpleNamespace(
-        APP_NAME="MiniRag_26",
-        APP_DESCRIPTION="Question Answering System",
         AUTH_ENABLED=False,
         API_KEYS="",
         AUTH_HEADER="X-API-Key",
@@ -28,21 +27,34 @@ def test_version_endpoint():
         response = client.get("/version")
 
     assert response.status_code == 200
-    assert response.json() == {"version": test_app.version}
+    assert response.json() == {"version": ABOUT.version}
 
 
-def test_root_endpoint_uses_canonical_version():
+def test_root_endpoint_is_simple():
     test_app = build_version_test_app()
     with TestClient(test_app) as client:
         response = client.get("/")
 
     assert response.status_code == 200
-    assert response.json()["version"] == test_app.version
+    assert response.json() == {"status": "ok"}
+
+
+def test_about_endpoint_uses_pyproject_metadata():
+    test_app = build_version_test_app()
+    with TestClient(test_app) as client:
+        response = client.get("/about")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "name": ABOUT.name,
+        "version": ABOUT.version,
+        "description": ABOUT.description,
+    }
 
 
 def test_formats_endpoint_returns_supported_disabled_and_unimplemented_formats():
-    from api.deps import get_available_formats_use_case
-    from application.use_cases.get_available_formats import (
+    from minirag.api.deps import get_available_formats_use_case
+    from minirag.application.use_cases.get_available_formats import (
         AvailableFormatsResult,
         DisabledFormat,
     )

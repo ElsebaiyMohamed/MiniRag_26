@@ -1,4 +1,4 @@
-from ingestion.chunkers import ChunkerFactory, DefaultChunker
+from minirag.ingestion.chunkers import ChunkerFactory, DefaultChunker
 
 
 class StubChunker:

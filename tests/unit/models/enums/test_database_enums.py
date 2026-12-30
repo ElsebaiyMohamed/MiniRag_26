@@ -1,6 +1,6 @@
 """Contract tests for database collection names."""
 
-from models.enums import DataBaseEnum
+from minirag.models.enums import DataBaseEnum
 
 
 def test_database_collection_names_are_stable():

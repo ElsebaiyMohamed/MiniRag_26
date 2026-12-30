@@ -3,8 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from application.ports import NewChunk
-from infrastructure.adapters.repositories import SqlAlchemyAssetProcessingRepository
+from minirag.application.ports import NewChunk
+from minirag.infrastructure.adapters.repositories import (
+    SqlAlchemyAssetProcessingRepository,
+)
 
 
 class FakeSession:

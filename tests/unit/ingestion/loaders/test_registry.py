@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from application.errors import UnsupportedUploadType
-from ingestion.loaders import (
+from minirag.application.errors import UnsupportedUploadType
+from minirag.ingestion.loaders import (
     LoaderRegistry,
     create_default_loader_registry,
 )
@@ -174,8 +174,8 @@ sys.modules['docx'] = None
 for module in json.loads(sys.argv[2]):
     sys.modules[module] = None
 
-from application.errors import UnsupportedUploadType
-from ingestion.loaders import create_default_loader_registry
+from minirag.application.errors import UnsupportedUploadType
+from minirag.ingestion.loaders import create_default_loader_registry
 
 registry = create_default_loader_registry()
 assert {'.txt', '.csv', '.md', '.markdown'} <= registry.supported_extensions()
@@ -240,7 +240,7 @@ def test_supported_mime_types():
 def test_default_registry_disables_docx_when_optional_dependency_is_missing(
     monkeypatch,
 ):
-    from ingestion import loaders
+    from minirag.ingestion import loaders
 
     monkeypatch.setattr(loaders, "DocxLoader", None)
 
@@ -255,7 +255,7 @@ def test_default_registry_disables_docx_when_optional_dependency_is_missing(
 def test_default_registry_disables_xlsx_when_optional_dependency_is_missing(
     monkeypatch,
 ):
-    from ingestion import loaders
+    from minirag.ingestion import loaders
 
     monkeypatch.setattr(loaders, "XlsxLoader", None)
 
@@ -285,7 +285,7 @@ def test_default_registry_applies_xlsx_specific_settings():
 def test_default_registry_disables_epub_when_optional_loader_is_unavailable(
     monkeypatch,
 ):
-    from ingestion import loaders
+    from minirag.ingestion import loaders
 
     monkeypatch.setattr(loaders, "EpubLoader", None)
 
@@ -298,7 +298,7 @@ def test_default_registry_disables_epub_when_optional_loader_is_unavailable(
 
 
 def test_default_registry_applies_epub_character_limit():
-    from ingestion import loaders
+    from minirag.ingestion import loaders
 
     if loaders.EpubLoader is None:
         pytest.skip("EPUB loader optional dependencies are not installed")

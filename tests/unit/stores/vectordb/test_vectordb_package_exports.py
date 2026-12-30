@@ -2,8 +2,8 @@ from importlib import import_module
 
 import pytest
 
-from stores import vectordb
-from stores.vectordb import providers
+from minirag.stores import vectordb
+from minirag.stores.vectordb import providers
 
 
 @pytest.mark.parametrize(
@@ -12,9 +12,9 @@ from stores.vectordb import providers
         (
             vectordb,
             "VectorDBProviderFactory",
-            "stores.vectordb.VectorDBProviderFactory",
+            "minirag.stores.vectordb.vectordb_provider_factory",
         ),
-        (providers, "PgVector", "stores.vectordb.providers.PgVector"),
+        (providers, "PgVector", "minirag.stores.vectordb.providers.pg_vector"),
     ],
 )
 def test_vectordb_packages_reexport_public_classes(

@@ -1,0 +1,51 @@
+name: Release
+description: Track preparation, staging verification, tagging, and publication of a SemVer release.
+title: "Release vX.Y.Z"
+labels: ["type::release", "area::infra", "priority::high"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Semantic version (`MAJOR.MINOR.PATCH`) matching `pyproject.toml`.
+      placeholder: "1.7.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: release_checklist
+    attributes:
+      label: Release checklist
+      description: Follow `docs/workflow.md` (`dev -> test -> main`).
+      value: |
+        ## Pre-release (on `dev`)
+        - [ ] Every other issue in this milestone is closed on `dev`
+        - [ ] Version bumped in `pyproject.toml` only (`uv sync` run)
+        - [ ] `docs/CHANGELOG.md`: move `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and open a fresh empty `## [Unreleased]`
+        - [ ] OpenAPI contract regenerated (when API or version changed)
+        - [ ] Release-prep PR merged into `dev` with green CI
+
+        ## Staging verification (on `test`)
+        - [ ] Promotion PR `dev -> test` merged with a **merge commit** (never squash)
+        - [ ] Fresh-install check run in a disposable environment (copy `.env.example.*` and `alembic.ini.example`)
+        - [ ] Upgrade and rollback check run in a disposable environment (when migrations or breaking changes ship)
+        - [ ] `/health` and relevant endpoints verified
+
+        ## Production release (on `main`)
+        - [ ] Release PR `test -> main` merged with a **merge commit** (never squash)
+        - [ ] Annotated tag pushed on `main`: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`
+        - [ ] GitHub Release published from the `docs/CHANGELOG.md` section
+        - [ ] Milestone closed
+        - [ ] Long-lived branches back-synced (`main -> test -> dev`)
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Blocking milestone issues
+      description: List every issue that must close before releasing.
+      placeholder: |
+        - [ ] #...
+    validations:
+      required: true

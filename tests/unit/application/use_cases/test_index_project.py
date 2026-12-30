@@ -4,17 +4,17 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from application.ports import (
+from minirag.application.ports import (
     EmbeddingResult,
     IndexableChunk,
     ProjectAsset,
     VectorInsertResult,
 )
-from application.use_cases.index_project import (
+from minirag.application.use_cases.index_project import (
     IndexProject,
     IndexProjectCommand,
 )
-from models.enums.AssetTypeEnums import AssetStatus
+from minirag.models.enums.asset_type_enums import AssetStatus
 
 
 class FakeProjectRepository:
@@ -562,7 +562,7 @@ def test_index_project_reindexes_existing_assets_when_resetting():
 def test_index_project_rejects_missing_project_before_repository_access():
     import pytest
 
-    from application.errors import ProjectNotFound
+    from minirag.application.errors import ProjectNotFound
 
     class MissingProjectRepository:
         async def exists(self, project_id):

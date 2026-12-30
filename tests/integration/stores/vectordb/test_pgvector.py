@@ -2,8 +2,8 @@ from uuid import uuid4
 
 import pytest
 
-from models.db_schemas import Asset, DataChunk, Project
-from stores.vectordb.providers.PgVector import PgVector
+from minirag.models.db_schemas import Asset, DataChunk, Project
+from minirag.stores.vectordb.providers.pg_vector import PgVector
 
 
 @pytest.mark.asyncio

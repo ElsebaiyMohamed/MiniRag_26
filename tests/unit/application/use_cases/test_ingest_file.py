@@ -3,15 +3,15 @@ import asyncio
 
 import pytest
 
-from application.errors import (
+from minirag.application.errors import (
     AssetAlreadyExists,
     FileStorageError,
     UnsupportedUploadType,
     UploadTooLarge,
 )
-from application.ports import AssetRecord, NewAsset
-from application.use_cases import IngestFile, IngestFileCommand
-from ingestion.loaders import create_default_loader_registry
+from minirag.application.ports import AssetRecord, NewAsset
+from minirag.application.use_cases import IngestFile, IngestFileCommand
+from minirag.ingestion.loaders import create_default_loader_registry
 
 
 class FakeUpload:
@@ -250,7 +250,7 @@ def test_ingest_file_removes_stored_file_when_asset_already_exists():
 def test_ingest_file_rejects_docx_when_optional_dependency_is_missing(
     monkeypatch,
 ):
-    from ingestion import loaders
+    from minirag.ingestion import loaders
 
     monkeypatch.setattr(loaders, "DocxLoader", None)
     use_case, storage, projects, assets = build_use_case(

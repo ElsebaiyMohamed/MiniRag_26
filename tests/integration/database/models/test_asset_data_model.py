@@ -4,15 +4,15 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from models import AssetDataModel, ProjectDataModel
-from models.db_schemas import Asset, Project
+from minirag.models import AssetDataModel, ProjectDataModel
+from minirag.models.db_schemas import Asset, Project
 
 
 @pytest.mark.asyncio
 async def test_asset_data_model_crud_filters_and_status(
     pgvector_session_factory, monkeypatch
 ):
-    base_data_model = importlib.import_module("models.BaseDataModel")
+    base_data_model = importlib.import_module("minirag.models.base_data_model")
     monkeypatch.setattr(base_data_model, "get_settings", lambda: SimpleNamespace())
     projects = await ProjectDataModel.create_instance(pgvector_session_factory)
     assets = await AssetDataModel.create_instance(pgvector_session_factory)
@@ -59,7 +59,7 @@ async def test_asset_data_model_crud_filters_and_status(
 async def test_asset_data_model_enforces_project_name_uniqueness(
     pgvector_session_factory, monkeypatch
 ):
-    base_data_model = importlib.import_module("models.BaseDataModel")
+    base_data_model = importlib.import_module("minirag.models.base_data_model")
     monkeypatch.setattr(base_data_model, "get_settings", lambda: SimpleNamespace())
     projects = await ProjectDataModel.create_instance(pgvector_session_factory)
     assets = await AssetDataModel.create_instance(pgvector_session_factory)

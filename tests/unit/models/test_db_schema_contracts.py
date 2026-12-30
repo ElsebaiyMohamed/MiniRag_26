@@ -1,7 +1,7 @@
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, UniqueConstraint
 
-from models.db_schemas import Asset, DataChunk, Project
-from models.db_schemas.minirag26.schemas import SQLAlchemyBase
+from minirag.models.db_schemas import Asset, DataChunk, Project
+from minirag.models.db_schemas.minirag26.schemas import SQLAlchemyBase
 
 
 def test_all_application_models_are_registered_with_expected_tables():

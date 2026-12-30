@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-import __version__ as app_version
+import minirag.__version__ as app_version
 
 
 def test_version_matches_pyproject():

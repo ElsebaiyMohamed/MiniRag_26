@@ -6,15 +6,15 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from api.deps import (
+from minirag.api.deps import (
     get_answer_question_use_case,
     get_index_project_use_case,
     get_ingest_file_use_case,
     get_process_project_use_case,
     get_search_project_use_case,
 )
-from api.handlers import install_exception_handlers
-from application.ports import (
+from minirag.api.handlers import install_exception_handlers
+from minirag.application.ports import (
     AssetRecord,
     EmbeddingResult,
     EmbeddingTelemetry,
@@ -29,19 +29,22 @@ from application.ports import (
     RetrievedChunk,
     VectorInsertResult,
 )
-from application.use_cases.answer_question import AnswerQuestion
-from application.use_cases.index_project import IndexProject, IndexProjectCommand
-from application.use_cases.ingest_file import IngestFile
-from application.use_cases.process_asset import ProcessAsset
-from application.use_cases.process_project import ProcessProject
-from application.use_cases.search_project import SearchProject
-from helpers import get_settings
-from infrastructure.adapters import LocalAssetFileResolver, LocalFileStorage
-from ingestion.chunkers import create_default_chunker_factory
-from ingestion.loaders import create_default_loader_registry
-from models.enums import AssetStatus, ResponseSignal
-from routes.data import data_router
-from routes.nlp import nlp_router
+from minirag.application.use_cases.answer_question import AnswerQuestion
+from minirag.application.use_cases.index_project import (
+    IndexProject,
+    IndexProjectCommand,
+)
+from minirag.application.use_cases.ingest_file import IngestFile
+from minirag.application.use_cases.process_asset import ProcessAsset
+from minirag.application.use_cases.process_project import ProcessProject
+from minirag.application.use_cases.search_project import SearchProject
+from minirag.helpers import get_settings
+from minirag.infrastructure.adapters import LocalAssetFileResolver, LocalFileStorage
+from minirag.ingestion.chunkers import create_default_chunker_factory
+from minirag.ingestion.loaders import create_default_loader_registry
+from minirag.models.enums import AssetStatus, ResponseSignal
+from minirag.routes.data import data_router
+from minirag.routes.nlp import nlp_router
 
 
 class InMemoryProjectRepository:
@@ -618,7 +621,7 @@ async def test_docx_upload_returns_unsupported_signal_without_extra(
     monkeypatch,
     tmp_path,
 ):
-    from ingestion import loaders
+    from minirag.ingestion import loaders
 
     monkeypatch.setattr(loaders, "DocxLoader", None)
     projects = InMemoryProjectRepository()

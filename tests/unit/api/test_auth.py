@@ -5,12 +5,13 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from fastapi import FastAPI
+from pydantic import SecretStr
 
-from api import auth
-from helpers import get_settings
-from helpers.config import Settings
-from main import app as application
-from routes.base import base_router
+from minirag.api import auth
+from minirag.helpers import get_settings
+from minirag.helpers.config import Settings
+from minirag.main import app as application
+from minirag.routes.base import base_router
 
 
 def make_settings(
@@ -26,7 +27,7 @@ def make_settings(
         API_KEYS=api_keys,
         AUTH_HEADER=header_name,
         AUTH_PROTECT_DOCS=protect_docs,
-        METRICS_TOKEN=metrics_token,
+        METRICS_TOKEN=SecretStr(metrics_token) if metrics_token is not None else None,
     )
 
 
@@ -107,7 +108,7 @@ async def test_auth_logs_only_matching_key_index(caplog):
     second_digest = hashlib.sha256(b"another-key").hexdigest()
 
     app = make_test_app(make_settings(api_keys=f"{second_digest},{digest}"))
-    caplog.set_level(logging.INFO, logger="api.auth")
+    caplog.set_level(logging.INFO, logger="minirag.api.auth")
 
 
     async with httpx.AsyncClient(
@@ -152,7 +153,7 @@ async def test_metrics_accepts_api_key_or_dedicated_metrics_token(monkeypatch):
     digest = hashlib.sha256(api_key.encode()).hexdigest()
     settings = make_settings(api_keys=digest, metrics_token="prometheus-secret")
     application.dependency_overrides[get_settings] = lambda: settings
-    monkeypatch.setattr("main.get_settings", lambda: settings)
+    monkeypatch.setattr("minirag.main.get_settings", lambda: settings)
 
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=application),
@@ -176,7 +177,7 @@ async def test_metrics_accepts_api_key_or_dedicated_metrics_token(monkeypatch):
 async def test_health_is_public_and_docs_follow_auth_protection_setting(monkeypatch):
     settings = make_settings(api_keys=hashlib.sha256(b"client-secret").hexdigest())
     application.dependency_overrides[get_settings] = lambda: settings
-    monkeypatch.setattr("main.get_settings", lambda: settings)
+    monkeypatch.setattr("minirag.main.get_settings", lambda: settings)
 
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=application),

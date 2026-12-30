@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "MiniRag_26",
+    "title": "minirag",
     "description": "Question Answering System",
-    "version": "1.6.0"
+    "version": "1.7.0"
   },
   "paths": {
     "/": {
@@ -13,6 +13,30 @@
         ],
         "summary": "Read Root",
         "operationId": "read_root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ]
+      }
+    },
+    "/about": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Read About",
+        "operationId": "read_about_about_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -414,6 +438,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }

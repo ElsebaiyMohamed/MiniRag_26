@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from application.errors import DocumentLoadError
-from ingestion.loaders.csv import CsvLoader
+from minirag.application.errors import DocumentLoadError
+from minirag.ingestion.loaders.csv import CsvLoader
 
 
 def write_csv(path: Path, content: str, encoding: str = "utf-8") -> Path:

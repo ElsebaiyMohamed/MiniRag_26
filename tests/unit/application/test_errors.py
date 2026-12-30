@@ -2,7 +2,7 @@
 
 import pytest
 
-from application.errors import (
+from minirag.application.errors import (
     AssetAlreadyExists,
     DocumentLoadError,
     DomainError,

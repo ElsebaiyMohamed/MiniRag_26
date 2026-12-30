@@ -6,7 +6,7 @@ from typing import get_type_hints
 
 import pytest
 
-from application import ports
+from minirag.application import ports
 
 
 @pytest.fixture

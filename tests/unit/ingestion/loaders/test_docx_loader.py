@@ -7,8 +7,8 @@ pytest.importorskip(
     reason="DOCX loader tests require the optional 'docx' extra",
 )
 
-from application.errors import DocumentLoadError
-from ingestion.loaders.docx import DocxLoader
+from minirag.application.errors import DocumentLoadError
+from minirag.ingestion.loaders.docx import DocxLoader
 
 DOCX_FIXTURE_ROOT = (
     Path(__file__).resolve().parents[3]
@@ -110,7 +110,7 @@ def test_native_dimensions_explicit_breaks_and_section_spans(tmp_path):
     from docx.enum.text import WD_BREAK
     from docx.shared import Mm
 
-    from ingestion.loaders.pagination import PageLayout
+    from minirag.ingestion.loaders.pagination import PageLayout
 
     path = tmp_path / "pages.docx"
     document = Document()

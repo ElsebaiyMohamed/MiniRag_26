@@ -8,13 +8,8 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
-
-from ingestion.chunkers import DefaultChunker
-from ingestion.loaders import create_default_loader_registry
+from minirag.ingestion.chunkers import DefaultChunker
+from minirag.ingestion.loaders import create_default_loader_registry
 
 LOADER_REGISTRY = create_default_loader_registry()
 SUPPORTED_EXTENSIONS = LOADER_REGISTRY.supported_extensions()

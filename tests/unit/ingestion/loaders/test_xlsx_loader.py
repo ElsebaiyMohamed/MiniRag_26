@@ -12,8 +12,8 @@ pytest.importorskip(
 
 from openpyxl import Workbook
 
-from application.errors import DocumentLoadError
-from ingestion.loaders.xlsx import XlsxLoader
+from minirag.application.errors import DocumentLoadError
+from minirag.ingestion.loaders.xlsx import XlsxLoader
 
 
 @pytest.fixture
@@ -246,7 +246,7 @@ def test_groups_rows_into_documents_at_configured_batch_size(tmp_path: Path):
 def test_preserves_print_size_breaks_and_exact_row_spans(tmp_path):
     from openpyxl.worksheet.pagebreak import Break
 
-    from ingestion.loaders.pagination import PageLayout
+    from minirag.ingestion.loaders.pagination import PageLayout
 
     path = tmp_path / "printed.xlsx"
     workbook = Workbook()

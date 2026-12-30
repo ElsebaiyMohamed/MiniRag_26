@@ -5,20 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from ingestion.chunkers import create_default_chunker_factory
+from minirag.ingestion.chunkers import create_default_chunker_factory
 
 ROOT = Path(__file__).resolve().parents[3]
-SRC = ROOT / "src"
 DOCS_DIR = ROOT / "tests" / "fixtures" / "docs"
 GOLDEN_DIR = ROOT / "tests" / "fixtures" / "golden"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
-
-from controllers.ProcessController import ProcessController
 from scripts.generate_chunker_goldens import (
     SUPPORTED_EXTENSIONS,
     discover_fixtures,
@@ -114,12 +109,11 @@ def test_legacy_chunker_matches_golden(golden_path: Path):
 
     assert "load_error" not in golden
 
-    processor = object.__new__(ProcessController)
-    processor.chunker_factory = create_default_chunker_factory()
-    chunks = processor.process_file_content(
+    chunker = create_default_chunker_factory().get_chunker(None)
+    chunks = chunker.chunk(
         documents=documents,
         chunk_size=golden["parameters"]["chunk_size"],
-        overlap_size=golden["parameters"]["overlap_size"],
+        chunk_overlap=golden["parameters"]["overlap_size"],
     )
 
     actual_chunks = [

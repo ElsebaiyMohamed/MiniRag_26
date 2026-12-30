@@ -2,8 +2,8 @@
 import pytest
 from sqlalchemy import func, select
 
-from infrastructure.adapters.repositories import SqlAlchemyProjectRepository
-from models.db_schemas import Project
+from minirag.infrastructure.adapters.repositories import SqlAlchemyProjectRepository
+from minirag.models.db_schemas import Project
 
 
 @pytest.mark.asyncio

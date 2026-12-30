@@ -2,13 +2,13 @@ from itertools import pairwise
 
 import pytest
 
-from ingestion.chunkers import (
+from minirag.ingestion.chunkers import (
     DefaultChunker,
     RecursiveChunker,
     create_default_chunker_factory,
 )
-from ingestion.chunkers.recursive import sentence_ends
-from ingestion.loaders import LoadedDocument
+from minirag.ingestion.chunkers.recursive import sentence_ends
+from minirag.ingestion.loaders import LoadedDocument
 
 
 @pytest.mark.parametrize(
