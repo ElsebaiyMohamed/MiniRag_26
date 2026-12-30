@@ -203,3 +203,20 @@ def test_epub_page_break_survives_html_extraction():
     assert len(pages) == 2
     assert "Before" in pages[0].text
     assert "After" in pages[1].text
+
+
+def test_epub_loader_emits_no_xml_parsed_as_html_warning():
+    import warnings
+
+    from bs4 import XMLParsedAsHTMLWarning
+
+    fixtures = (
+        FIXTURES / "small" / "alice_public_domain.epub",
+        FIXTURES / "multilingual" / "arabic_rtl.epub",
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", XMLParsedAsHTMLWarning)
+        for fixture in fixtures:
+            EpubLoader().load(fixture)
+
+    assert not [w for w in caught if issubclass(w.category, XMLParsedAsHTMLWarning)]
