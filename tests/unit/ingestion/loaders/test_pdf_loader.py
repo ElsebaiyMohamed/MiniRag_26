@@ -150,7 +150,7 @@ def test_exposes_normalized_creation_and_modification_dates(tmp_path: Path):
 
 
 def test_native_sizes_and_empty_pages_override_fallback(tmp_path):
-    from minirag.ingestion.loaders.pagination import PageLayout
+    from minirag.domain.ingestion.pagination import PageLayout
 
     path = tmp_path / "sizes.pdf"
     with pymupdf.open() as pdf:

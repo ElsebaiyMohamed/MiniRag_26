@@ -12,7 +12,7 @@ from minirag.application.use_cases.indexing.ports import (
 )
 from minirag.application.use_cases.indexing.views import IndexProjectCommand
 from minirag.application.use_cases.ingestion.ports import ProjectAsset
-from minirag.models.enums.asset_type_enums import AssetStatus
+from minirag.domain.projects.models import AssetStatus
 
 
 class FakeProjectRepository:

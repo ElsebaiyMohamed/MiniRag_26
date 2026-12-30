@@ -12,4 +12,4 @@ class DocumentLoader(Protocol):
         ...
 
 
-__all__ = ["DocumentLoader", "LoadedDocument"]
+__all__ = ["DocumentLoader"]
