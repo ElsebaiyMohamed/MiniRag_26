@@ -8,13 +8,8 @@ factory_module = import_module("stores.vectordb.VectorDBProviderFactory")
 VectorDBProviderFactory = factory_module.VectorDBProviderFactory
 
 
-@pytest.fixture
-def factory_dependencies(monkeypatch):
-    monkeypatch.setattr(factory_module, "BaseController", Mock(return_value=object()))
-
-
 @pytest.mark.unit
-def test_factory_creates_pgvector_with_configured_dependencies(monkeypatch, factory_dependencies):
+def test_factory_creates_pgvector_with_configured_dependencies(monkeypatch):
     db_client = Mock(name="db_client")
     config = SimpleNamespace(
         VECTOR_DB_DISTANCE_METRIC="cosine",
@@ -37,7 +32,7 @@ def test_factory_creates_pgvector_with_configured_dependencies(monkeypatch, fact
 
 
 @pytest.mark.unit
-def test_factory_rejects_unsupported_provider(factory_dependencies):
+def test_factory_rejects_unsupported_provider():
     config = SimpleNamespace(
         VECTOR_DB_DISTANCE_METRIC="cosine",
         EMBEDDING_MODEL_SIZE=3,

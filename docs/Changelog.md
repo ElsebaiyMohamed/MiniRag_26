@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Removed
+
+- Remove legacy `src/controllers/` package and obsolete controller test suites after decoupling `VectorDBProviderFactory`, `tests/conftest.py`, and chunker golden tests (`#162`).
+- Remove legacy `v1.6.0` evaluation suite (`src/eval/`, `eval/`, `tests/unit/evaluation/`) and `.github/workflows/retrieval-eval.yml`; historical artifacts remain at tag `v1.6.0` (`#161`).
+
 ## [1.6.0] - 2026-12-27
 
 ### Added

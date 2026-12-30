@@ -1,22 +1,10 @@
 import os
 import sys
-from types import SimpleNamespace
-
-import pytest
 
 # Keep imports stable when pytest is invoked directly from a source checkout.
 SRC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../src"))
 if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
-
-
-@pytest.fixture
-def settings_stub(monkeypatch):
-    """Provide an empty settings object for legacy controller tests."""
-    from importlib import import_module
-
-    base_controller = import_module("controllers.BaseController")
-    monkeypatch.setattr(base_controller, "get_settings", lambda: SimpleNamespace())
 
 
 def pytest_collection_modifyitems(items):
