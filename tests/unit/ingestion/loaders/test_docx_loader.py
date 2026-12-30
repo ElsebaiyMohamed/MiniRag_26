@@ -110,7 +110,7 @@ def test_native_dimensions_explicit_breaks_and_section_spans(tmp_path):
     from docx.enum.text import WD_BREAK
     from docx.shared import Mm
 
-    from minirag.ingestion.loaders.pagination import PageLayout
+    from minirag.domain.ingestion.pagination import PageLayout
 
     path = tmp_path / "pages.docx"
     document = Document()

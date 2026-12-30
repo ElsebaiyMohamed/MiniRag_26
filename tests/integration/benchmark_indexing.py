@@ -9,6 +9,7 @@ from minirag.application.use_cases.indexing.index_project import IndexProject
 from minirag.application.use_cases.indexing.views import IndexProjectCommand
 from minirag.application.use_cases.rag.search_project import SearchProject
 from minirag.application.use_cases.rag.views import SearchProjectCommand
+from minirag.domain.projects.models import AssetStatus
 from minirag.infrastructure.adapters import (
     LLMEmbedder,
     LLMQueryEmbedder,
@@ -18,7 +19,6 @@ from minirag.infrastructure.adapters import (
     SqlAlchemyProjectRepository,
 )
 from minirag.models.db_schemas import Asset, DataChunk, Project
-from minirag.models.enums import AssetStatus
 from minirag.stores.llm.providers.openai_provider import OpenAiProvider
 from minirag.stores.vectordb.providers.pg_vector import PgVector
 

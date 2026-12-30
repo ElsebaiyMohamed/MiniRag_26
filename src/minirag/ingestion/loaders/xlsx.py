@@ -8,8 +8,11 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 from minirag.application.errors import DocumentLoadError
 
-from .base import LoadedDocument
-from .pagination import PageLayout, finalize_pages
+from minirag.domain.ingestion.models import LoadedDocument
+from minirag.domain.ingestion.pagination import (
+    PageLayout,
+    finalize_pages,
+)
 
 
 def _print_metadata(workbook, worksheet, fallback, remaining_cells):

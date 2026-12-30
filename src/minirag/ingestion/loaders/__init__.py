@@ -1,9 +1,10 @@
 import logging
 
-from .base import DocumentLoader, LoadedDocument
+from minirag.domain.ingestion.models import LoadedDocument
+from minirag.ingestion.loaders.base import DocumentLoader
 from .csv import CsvLoader
 from .markdown import MarkdownLoader
-from .pagination import PageLayout
+from minirag.domain.ingestion.pagination import PageLayout
 from .registry import LoaderRegistry
 from .txt import TxtLoader
 

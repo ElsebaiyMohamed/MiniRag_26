@@ -2,12 +2,12 @@ from itertools import pairwise
 
 import pytest
 
+from minirag.domain.ingestion.chunking.recursive import sentence_ends
 from minirag.ingestion.chunkers import (
     DefaultChunker,
     RecursiveChunker,
     create_default_chunker_factory,
 )
-from minirag.ingestion.chunkers.recursive import sentence_ends
 from minirag.ingestion.loaders import LoadedDocument
 
 

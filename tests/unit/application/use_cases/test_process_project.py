@@ -13,7 +13,7 @@ from minirag.application.use_cases.ingestion.views import (
     ProcessAssetResult,
     ProcessProjectCommand,
 )
-from minirag.models.enums import AssetStatus
+from minirag.domain.projects.models import AssetStatus
 
 
 class FakeProjectRepository:

@@ -3,8 +3,12 @@ from pathlib import Path
 
 from charset_normalizer import from_bytes
 
-from .base import LoadedDocument
-from .pagination import PageLayout, finalize_pages, paginate_spans
+from minirag.domain.ingestion.models import LoadedDocument
+from minirag.domain.ingestion.pagination import (
+    PageLayout,
+    finalize_pages,
+    paginate_spans,
+)
 
 
 class MarkdownLoader:

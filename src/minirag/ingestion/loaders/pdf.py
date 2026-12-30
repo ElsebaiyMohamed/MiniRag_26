@@ -4,8 +4,11 @@ from pathlib import Path
 import pymupdf
 
 from ..exceptions import UnsupportedFile
-from .base import LoadedDocument
-from .pagination import PageLayout, finalize_pages
+from minirag.domain.ingestion.models import LoadedDocument
+from minirag.domain.ingestion.pagination import (
+    PageLayout,
+    finalize_pages,
+)
 
 
 def _normalize_pdf_date(value: str) -> str:
