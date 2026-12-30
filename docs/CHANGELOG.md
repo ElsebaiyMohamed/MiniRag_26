@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Add pure stdlib `minirag.domain.language` (`Language`, `Text`, `NormalizationMode`, `contains_arabic_script`, `detect_language`, `normalize_ar`) and `ErrorCode`/`ApplicationError` mapped centrally in `minirag.api.handlers` (`#168`).
 
+### Changed
+
+- Require positive integer `project_id` (`> 0`) on all five project-scoped data and NLP routes (`upload`, `process`, `push`, `search`, `answer`), returning `422 VALIDATION_FAILED` (`application/problem+json`) for non-integer, zero, or negative IDs, and enforce consistent `404 PROJECT_NOT_FOUND` matrix coverage without creating rows across all non-creating routes (`#91`). Regenerated `docs/Openapi.json` and updated `docs/Api.md`.
+
 ### Changed (Breaking)
 
 - Adopt **RFC 9457 Problem Details** (`application/problem+json`) across all `4xx`/`5xx` API error responses (`#208`):
