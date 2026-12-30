@@ -1,38 +1,18 @@
-from dataclasses import dataclass
-
-from minirag.application.ports import (
+from minirag.application.use_cases.rag.ports import (
     AnswerGenerator,
     ChatMessage,
-    EmbeddingTelemetry,
-    GenerationTelemetry,
     RAGPromptBuilder,
 )
-from minirag.application.use_cases.search_project import (
-    SearchProject,
+from minirag.application.use_cases.rag.search_project import SearchProject
+from minirag.application.use_cases.rag.views import (
+    AnswerQuestionCommand,
+    AnswerQuestionResult,
     SearchProjectCommand,
 )
 from minirag.domain.rag import (
     filter_by_min_score,
     no_relevant_context_message,
 )
-
-
-@dataclass(frozen=True)
-class AnswerQuestionCommand:
-    project_id: int
-    text: str
-    limit: int = 10
-
-
-@dataclass(frozen=True)
-class AnswerQuestionResult:
-    outcome: str
-    answer: str | None
-    embedding_telemetry: EmbeddingTelemetry
-    generation_telemetry: GenerationTelemetry | None = None
-    full_prompt: str | None = None
-    chat_history: list[ChatMessage] | None = None
-    error: str | None = None
 
 
 class AnswerQuestion:
@@ -117,7 +97,7 @@ class AnswerQuestion:
                 embedding_telemetry=search_result.telemetry,
                 generation_telemetry=generation_result.telemetry,
                 full_prompt=prompt_bundle.user_prompt,
-                chat_history=chat_history,
+                chat_history=tuple(chat_history),
                 error=generation_result.telemetry.error_message,
             )
 
@@ -127,5 +107,5 @@ class AnswerQuestion:
             embedding_telemetry=search_result.telemetry,
             generation_telemetry=generation_result.telemetry,
             full_prompt=prompt_bundle.user_prompt,
-            chat_history=chat_history,
+            chat_history=tuple(chat_history),
         )

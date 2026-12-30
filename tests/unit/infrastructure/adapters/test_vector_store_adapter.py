@@ -1,7 +1,7 @@
 
 import pytest
 
-from minirag.application.ports import VectorInsertResult
+from minirag.application.use_cases.indexing.ports import VectorInsertResult
 from minirag.infrastructure.adapters.vector_store_adapter import PgVectorStoreAdapter
 
 

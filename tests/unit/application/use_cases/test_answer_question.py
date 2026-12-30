@@ -1,17 +1,15 @@
 import pytest
 
-from minirag.application.ports import (
+from minirag.application.use_cases.rag.answer_question import AnswerQuestion
+from minirag.application.use_cases.rag.ports import (
     ChatMessage,
     EmbeddingTelemetry,
     GenerationResult,
     GenerationTelemetry,
     RetrievedChunk,
 )
-from minirag.application.use_cases.answer_question import (
-    AnswerQuestion,
+from minirag.application.use_cases.rag.views import (
     AnswerQuestionCommand,
-)
-from minirag.application.use_cases.search_project import (
     SearchProjectCommand,
     SearchProjectResult,
 )
@@ -32,7 +30,7 @@ class FakePromptBuilder:
         self.calls = []
 
     def build(self, query, documents):
-        from minirag.application.ports import PromptBundle
+        from minirag.application.use_cases.rag.ports import PromptBundle
 
         self.calls.append({
             "query": query,
@@ -161,12 +159,12 @@ async def test_answer_question_success():
     assert result.full_prompt == "Grounded prompt"
     assert result.embedding_telemetry == search_result.telemetry
     assert result.generation_telemetry == generation_result.telemetry
-    assert result.chat_history == [
+    assert result.chat_history == (
         ChatMessage(
             role="system",
             content="System instructions",
-        )
-    ]
+        ),
+    )
 
     assert search_project.calls == [
         SearchProjectCommand(
@@ -183,7 +181,7 @@ async def test_answer_question_success():
 
     assert answer_generator.calls == [{
         "prompt": "Grounded prompt",
-        "chat_history": result.chat_history,
+        "chat_history": list(result.chat_history),
     }]
 
 

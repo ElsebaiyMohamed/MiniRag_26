@@ -128,7 +128,7 @@ async def test_pgvector_search_maps_retrieved_documents():
         limit=7,
     )
 
-    from minirag.application.ports import RetrievedChunk
+    from minirag.application.use_cases.rag.ports import RetrievedChunk
 
     assert result == [
         RetrievedChunk(

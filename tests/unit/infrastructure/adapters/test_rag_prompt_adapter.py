@@ -1,7 +1,7 @@
 from string import Template
 from typing import ClassVar
 
-from minirag.application.ports import RetrievedChunk
+from minirag.application.use_cases.rag.ports import RetrievedChunk
 from minirag.infrastructure.adapters.rag_prompt_adapter import TemplateRAGPromptBuilder
 
 

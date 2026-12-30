@@ -5,11 +5,11 @@ from fastapi.responses import JSONResponse
 
 from minirag.api.handlers import problem_for_code
 from minirag.application.errors import ErrorCode
-from minirag.application.use_cases.answer_question import AnswerQuestionResult
-from minirag.application.use_cases.index_project import IndexProjectResult
-from minirag.application.use_cases.ingest_file import IngestFileResult
-from minirag.application.use_cases.process_project import ProcessProjectResult
-from minirag.application.use_cases.search_project import SearchProjectResult
+from minirag.application.use_cases.rag.views import AnswerQuestionResult
+from minirag.application.use_cases.indexing.views import IndexProjectResult
+from minirag.application.use_cases.ingestion.views import IngestFileResult
+from minirag.application.use_cases.ingestion.views import ProcessProjectResult
+from minirag.application.use_cases.rag.views import SearchProjectResult
 from minirag.models.enums import ResponseSignal
 
 

@@ -5,14 +5,10 @@ from time import perf_counter
 import pytest
 from sqlalchemy import insert
 
-from minirag.application.use_cases.index_project import (
-    IndexProject,
-    IndexProjectCommand,
-)
-from minirag.application.use_cases.search_project import (
-    SearchProject,
-    SearchProjectCommand,
-)
+from minirag.application.use_cases.indexing.index_project import IndexProject
+from minirag.application.use_cases.indexing.views import IndexProjectCommand
+from minirag.application.use_cases.rag.search_project import SearchProject
+from minirag.application.use_cases.rag.views import SearchProjectCommand
 from minirag.infrastructure.adapters import (
     LLMEmbedder,
     LLMQueryEmbedder,

@@ -2,9 +2,23 @@ import asyncio
 import logging
 import random
 import time
-from dataclasses import dataclass, field
 
 from minirag.application.errors import ApplicationError, ErrorCode
+from minirag.application.use_cases.indexing.ports import (
+    ChunkRepository,
+    Embedder,
+    EmbeddingResult,
+    IndexingMetrics,
+    VectorStore,
+)
+from minirag.application.use_cases.indexing.views import (
+    IndexProjectCommand,
+    IndexProjectResult,
+)
+from minirag.application.use_cases.ingestion.ports import (
+    AssetRepository,
+    ProjectRepository,
+)
 from minirag.domain.indexing import (
     JITTER_RATIO,
     MAX_RETRY_DELAY_SECONDS,
@@ -22,33 +36,7 @@ from minirag.domain.projects import (
     plan_indexing,
 )
 
-from minirag.application.ports import (
-    AssetRepository,
-    ProjectRepository,
-    ChunkRepository,
-    Embedder,
-    EmbeddingResult,
-    IndexingMetrics,
-    VectorStore,
-)
-
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class IndexProjectCommand:
-    project_id: int
-    do_reset: bool = False
-    page_size: int | None = None
-
-
-@dataclass(frozen=True)
-class IndexProjectResult:
-    outcome: str
-    project_status_before_run: dict[str, int]
-    call_status: dict[str, int]
-    embedding_tokens: int = 0
-    failed_chunk_ids: list[int] = field(default_factory=list)
 
 
 class IndexProject:
@@ -222,7 +210,10 @@ class IndexProject:
                 processed += len(chunks)
                 logger.info(
                     "Indexing asset=%s page=%s done=%s total=%s rate=%.2f chunks/s",
-                    asset.asset_id, page_no, processed, total_chunks,
+                    asset.asset_id,
+                    page_no,
+                    processed,
+                    total_chunks,
                     processed / max(time.perf_counter() - asset_started, 0.001),
                 )
                 page_no += 1
@@ -258,7 +249,7 @@ class IndexProject:
             project_status_before_run=project_status,
             call_status=call_status,
             embedding_tokens=embedding_tokens,
-            failed_chunk_ids=failed_chunk_ids,
+            failed_chunk_ids=tuple(failed_chunk_ids),
         )
 
     async def _embed_with_retries(self, texts: list[str]) -> EmbeddingResult:
@@ -274,7 +265,8 @@ class IndexProject:
                 if self.metrics:
                     valid = result.success and len(result.vectors) == len(texts)
                     self.metrics.embedding(
-                        "success" if valid else "failure", time.perf_counter() - started
+                        "success" if valid else "failure",
+                        time.perf_counter() - started,
                     )
 
             if result.success or not is_retryable_status(result.status_code):

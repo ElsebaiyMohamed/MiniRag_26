@@ -2,12 +2,14 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
 from minirag.application.errors import ApplicationError, ErrorCode
-from minirag.application.ports import (
+from minirag.application.use_cases.indexing.ports import (
+    ChunkRepository,
+    IndexableChunk,
+)
+from minirag.application.use_cases.ingestion.ports import (
     AssetRecord,
     AssetProcessingRepository,
     AssetRepository,
-    ChunkRepository,
-    IndexableChunk,
     NewAsset,
     NewChunk,
     ProjectAsset,

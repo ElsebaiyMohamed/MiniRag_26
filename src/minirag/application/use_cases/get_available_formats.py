@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from minirag.application.ports import LoaderResolver
+from minirag.application.use_cases.ingestion.ports import LoaderResolver
 
 
 @dataclass(frozen=True)
@@ -11,9 +11,9 @@ class DisabledFormat:
 
 @dataclass(frozen=True)
 class AvailableFormatsResult:
-    supported: list[str]
-    disabled: list[DisabledFormat]
-    not_implemented: list[str]
+    supported: tuple[str, ...]
+    disabled: tuple[DisabledFormat, ...]
+    not_implemented: tuple[str, ...]
 
 
 class GetAvailableFormats:
@@ -28,14 +28,10 @@ class GetAvailableFormats:
         disabled_extensions = self.loader_resolver.disabled_extensions()
 
         return AvailableFormatsResult(
-            supported=sorted(self.loader_resolver.supported_extensions()),
-            disabled=[
+            supported=tuple(sorted(self.loader_resolver.supported_extensions())),
+            disabled=tuple(
                 DisabledFormat(extension=extension, reason=reason)
-                for extension, reason in sorted(
-                    disabled_extensions.items()
-                )
-            ],
-            not_implemented=sorted(
-                self.NOT_IMPLEMENTED_FORMATS
+                for extension, reason in sorted(disabled_extensions.items())
             ),
+            not_implemented=tuple(sorted(self.NOT_IMPLEMENTED_FORMATS)),
         )

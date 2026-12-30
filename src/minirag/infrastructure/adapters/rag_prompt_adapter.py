@@ -1,4 +1,7 @@
-from minirag.application.ports import PromptBundle, RAGPromptBuilder
+from minirag.application.use_cases.rag.ports import (
+    PromptBundle,
+    RAGPromptBuilder,
+)
 from minirag.domain.rag import (
     UNTRUSTED_CONTENT_POLICY,
     format_untrusted_metadata,
