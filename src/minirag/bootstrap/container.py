@@ -14,6 +14,10 @@ from minirag.application.use_cases.ingest_file import IngestFile
 from minirag.application.use_cases.process_asset import ProcessAsset
 from minirag.application.use_cases.process_project import ProcessProject
 from minirag.application.use_cases.search_project import SearchProject
+from minirag.domain.indexing import (
+    EMBEDDING_BATCH_LIMITS,
+    resolve_embedding_batch_size,
+)
 from minirag.helpers import Settings, get_settings
 from minirag.infrastructure.adapters import (
     LLMAnswerGenerator,
@@ -34,9 +38,6 @@ from minirag.ingestion.loaders import create_default_loader_registry
 from minirag.ingestion.loaders.pagination import PageLayout
 
 logger = logging.getLogger(__name__)
-
-# (default, maximum) input counts per document embedding request.
-EMBEDDING_BATCH_LIMITS = {"COHERE": (96, 96), "OPENAI": (100, 2048)}
 
 
 @dataclass(slots=True)
@@ -235,15 +236,16 @@ async def build_container(settings: Settings | None = None) -> Container:
             loader_registry=loader_registry,
             processing_semaphore=processing_semaphore,
         )
-        backend = settings.EMBEDDING_BACKEND.upper()
-        default_batch_size, embedding_batch_limit = EMBEDDING_BATCH_LIMITS[backend]
-        requested_batch_size = settings.EMBEDDING_BATCH_SIZE or default_batch_size
-        if requested_batch_size > embedding_batch_limit:
+        batch_resolution = resolve_embedding_batch_size(
+            backend=settings.EMBEDDING_BACKEND,
+            requested_batch_size=settings.EMBEDDING_BATCH_SIZE,
+        )
+        if batch_resolution.clamped:
             logger.warning(
                 "Clamping EMBEDDING_BATCH_SIZE from %s to %s limit %s",
-                requested_batch_size,
-                backend,
-                embedding_batch_limit,
+                batch_resolution.requested,
+                batch_resolution.backend,
+                batch_resolution.limit,
             )
         index_project = IndexProject(
             project_repository=project_repository,
@@ -252,7 +254,7 @@ async def build_container(settings: Settings | None = None) -> Container:
             embedder=embedder,
             vector_store=vector_store,
             page_size=settings.INDEX_PAGE_SIZE,
-            embedding_batch_size=min(requested_batch_size, embedding_batch_limit),
+            embedding_batch_size=batch_resolution.effective,
             max_concurrency=settings.EMBEDDING_MAX_CONCURRENCY,
             max_retries=settings.EMBEDDING_MAX_RETRIES,
             retry_base_delay=settings.EMBEDDING_RETRY_BASE_DELAY_SEC,
