@@ -140,7 +140,7 @@ Returns the canonical service name, version, and description declared in `pyproj
 ```json
 {
   "name": "minirag",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Question Answering System"
 }
 ```
@@ -154,7 +154,7 @@ Returns the canonical application version declared in `pyproject.toml`.
 
 ```json
 {
-  "version": "1.6.0"
+  "version": "1.7.0"
 }
 ```
 
