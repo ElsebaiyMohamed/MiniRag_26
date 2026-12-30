@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from minirag.api.auth import authenticate_request
-from minirag.api.handlers import install_exception_handlers
+from minirag.api.handlers import http_exception_problem, install_exception_handlers
 from minirag.bootstrap.about import ABOUT
 from minirag.bootstrap.container import build_container
 from minirag.bootstrap.settings import Settings, get_settings
@@ -57,11 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             try:
                 await authenticate_request(request, active_settings)
             except HTTPException as error:
-                return JSONResponse(
-                    status_code=error.status_code,
-                    content={"detail": error.detail},
-                    headers=error.headers,
-                )
+                return http_exception_problem(error, request.url.path)
         return await call_next(request)
 
     @application.get("/health", include_in_schema=False)

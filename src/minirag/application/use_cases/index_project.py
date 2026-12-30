@@ -4,7 +4,7 @@ import random
 import time
 from dataclasses import dataclass, field
 
-from minirag.application.errors import ProjectNotFound
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.models.enums.asset_type_enums import AssetStatus, AssetType
 
 from minirag.application.ports import (
@@ -79,7 +79,10 @@ class IndexProject:
         command: IndexProjectCommand,
     ) -> IndexProjectResult:
         if not await self.project_repository.exists(command.project_id):
-            raise ProjectNotFound(command.project_id)
+            raise ApplicationError(
+                ErrorCode.PROJECT_NOT_FOUND,
+                f"Project {command.project_id} was not found.",
+            )
 
         assets = await self.asset_repository.get_project_assets(
             project_id=command.project_id,

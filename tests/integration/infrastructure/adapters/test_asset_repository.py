@@ -61,7 +61,7 @@ async def test_create_asset_persists_asset_and_returns_record(
 async def test_create_asset_translates_project_name_conflict(
     pgvector_session_factory,
 ):
-    from minirag.application.errors import AssetAlreadyExists
+    from minirag.application.errors import ApplicationError, ErrorCode
 
     async with pgvector_session_factory() as session:
         session.add(Project(project_id=51))
@@ -78,8 +78,9 @@ async def test_create_asset_translates_project_name_conflict(
 
     await repository.create(asset)
 
-    with pytest.raises(AssetAlreadyExists):
+    with pytest.raises(ApplicationError) as exc_info:
         await repository.create(asset)
+    assert exc_info.value.code is ErrorCode.ASSET_ALREADY_EXISTS
 
 
 @pytest.mark.asyncio

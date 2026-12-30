@@ -1,7 +1,7 @@
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
-from minirag.application.errors import AssetAlreadyExists
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.application.ports import (
     AssetRecord,
     AssetProcessingRepository,
@@ -69,7 +69,10 @@ class SqlAlchemyAssetRepository(AssetRepository):
                 error = error.__cause__ or error.__context__
 
             if constraint_name == "uq_assets_project_asset_name":
-                raise AssetAlreadyExists from exc
+                raise ApplicationError(
+                    ErrorCode.ASSET_ALREADY_EXISTS,
+                    f"Asset {asset.asset_name!r} already exists in project {asset.project_id}.",
+                ) from exc
             raise
 
         return AssetRecord(asset_name=created_asset.asset_name)

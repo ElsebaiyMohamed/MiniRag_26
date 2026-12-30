@@ -4,7 +4,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from minirag.application.errors import DocumentLoadError, ProjectNotFound
+from minirag.application.errors import (
+    ApplicationError,
+    DocumentLoadError,
+    ErrorCode,
+)
 from minirag.application.ports import (
     AssetRepository,
     ChunkRepository,
@@ -72,7 +76,10 @@ class ProcessProject:
         command: ProcessProjectCommand,
     ) -> ProcessProjectResult:
         if not await self.project_repository.exists(command.project_id):
-            raise ProjectNotFound(command.project_id)
+            raise ApplicationError(
+                ErrorCode.PROJECT_NOT_FOUND,
+                f"Project {command.project_id} was not found.",
+            )
 
         assets = await self.asset_repository.get_project_assets(
             project_id=command.project_id,
