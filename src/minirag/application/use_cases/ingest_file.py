@@ -11,6 +11,12 @@ from minirag.application.ports import (
     ProjectRepository,
     UploadSource,
 )
+from minirag.domain.ingestion import (
+    UnsupportedUploadTypeError,
+    UploadTooLargeError,
+    validate_upload_size,
+    validate_upload_type,
+)
 from minirag.domain.projects import AssetStatus, AssetType
 
 
@@ -52,25 +58,25 @@ class IngestFile:
 
         loader = self.loader_registry.for_path(Path(filename))
 
-        mime_type = (file.content_type or "").split(";")[0].strip().lower()
-        loader_mime_types = {
-            value.lower() for value in loader.mime_types
-        }
-
-        if (
-            mime_type not in loader_mime_types
-            or mime_type not in self.allowed_mime_types
-        ):
+        try:
+            validate_upload_type(
+                file.content_type,
+                set(loader.mime_types),
+                self.allowed_mime_types,
+            )
+        except UnsupportedUploadTypeError as exc:
             raise ApplicationError(
                 ErrorCode.UNSUPPORTED_UPLOAD_TYPE,
-                f"Unsupported file or MIME type: {mime_type or 'unknown'}",
-            )
+                str(exc),
+            ) from exc
 
-        if file.size > self.max_size_bytes:
+        try:
+            validate_upload_size(file.size, self.max_size_bytes)
+        except UploadTooLargeError as exc:
             raise ApplicationError(
                 ErrorCode.UPLOAD_TOO_LARGE,
-                f"Uploaded file exceeds the maximum size of {self.max_size_bytes} bytes.",
-            )
+                str(exc),
+            ) from exc
 
         project_id = await self.project_repository.get_or_create(
             command.project_id

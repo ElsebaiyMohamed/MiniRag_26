@@ -1,5 +1,3 @@
-
-import re
 from pathlib import Path
 from random import choices
 from string import ascii_lowercase, digits
@@ -7,6 +5,7 @@ from string import ascii_lowercase, digits
 import aiofiles
 
 from minirag.application.ports import UploadSource
+from minirag.domain.ingestion import ensure_safe_asset_name, sanitize_filename
 
 
 class LocalFileStorage:
@@ -41,12 +40,13 @@ class LocalFileStorage:
         project_id: int,
         stored_filename: str,
     ) -> None:
+        safe_name = ensure_safe_asset_name(stored_filename)
         file_path = (
             self.base_dir
             / "assets"
             / "files"
             / str(project_id)
-            / stored_filename
+            / safe_name
         )
         file_path.unlink(missing_ok=True)
 
@@ -55,11 +55,7 @@ class LocalFileStorage:
         original_filename: str,
         project_dir: Path,
     ) -> str:
-        clean_filename = re.sub(
-            r"[^\w.]",
-            "",
-            original_filename.strip(),
-        ).replace(" ", "_")
+        clean_filename = sanitize_filename(original_filename)
 
         length = 1
 
