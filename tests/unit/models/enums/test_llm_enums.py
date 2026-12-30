@@ -1,6 +1,6 @@
 """Contract tests for LLM provider and message-role enums."""
 
-from models.enums import CohereEnum, DocumentTypeEnum, LLMEnum, OpenAIEnum
+from minirag.models.enums import CohereEnum, DocumentTypeEnum, LLMEnum, OpenAIEnum
 
 
 def test_llm_provider_values_are_stable():

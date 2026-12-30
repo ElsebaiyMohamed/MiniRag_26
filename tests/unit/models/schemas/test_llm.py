@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from models.schemas import LLMResult
+from minirag.models.schemas import LLMResult
 
 
 @pytest.fixture

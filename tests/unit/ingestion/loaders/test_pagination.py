@@ -3,17 +3,17 @@ from pathlib import Path
 
 import pytest
 
-from ingestion.loaders import create_default_loader_registry
-from ingestion.loaders.csv import CsvLoader
-from ingestion.loaders.markdown import MarkdownLoader
-from ingestion.loaders.pagination import (
+from minirag.ingestion.loaders import create_default_loader_registry
+from minirag.ingestion.loaders.csv import CsvLoader
+from minirag.ingestion.loaders.markdown import MarkdownLoader
+from minirag.ingestion.loaders.pagination import (
     METADATA_DEFAULTS,
     PageLayout,
     finalize_pages,
     paginate_spans,
     text_pages,
 )
-from ingestion.loaders.txt import TxtLoader
+from minirag.ingestion.loaders.txt import TxtLoader
 
 
 @pytest.mark.parametrize(

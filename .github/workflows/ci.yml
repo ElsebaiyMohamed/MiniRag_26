@@ -85,7 +85,7 @@ jobs:
           cp docker/envv/.env.example.postgres docker/envv/.env.postgres
           cp docker/envv/.env.example.postgresexporter docker/envv/.env.postgresexporter
           cp docker/envv/.env.example.grafana docker/envv/.env.grafana
-          cp src/models/db_schemas/minirag26/alembic.ini.example src/models/db_schemas/minirag26/alembic.ini
+          cp src/minirag/models/db_schemas/minirag26/alembic.ini.example src/minirag/models/db_schemas/minirag26/alembic.ini
 
       - name: Validate Docker Compose configuration
         run: docker compose -f docker/docker-compose.yml config --quiet
@@ -107,7 +107,7 @@ jobs:
 
       - name: Prepare Docker environment
         run: |
-          cp src/models/db_schemas/minirag26/alembic.ini.example src/models/db_schemas/minirag26/alembic.ini
+          cp src/minirag/models/db_schemas/minirag26/alembic.ini.example src/minirag/models/db_schemas/minirag26/alembic.ini
 
       - name: Build Docker image
         run: |

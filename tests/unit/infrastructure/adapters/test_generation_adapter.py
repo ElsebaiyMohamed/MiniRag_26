@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from application.ports import ChatMessage
-from infrastructure.adapters.generation_adapter import LLMAnswerGenerator
+from minirag.application.ports import ChatMessage
+from minirag.infrastructure.adapters.generation_adapter import LLMAnswerGenerator
 
 
 @pytest.mark.asyncio

@@ -1,5 +1,5 @@
-import ingestion.chunkers as chunkers_package
-from ingestion.chunkers import (
+import minirag.ingestion.chunkers as chunkers_package
+from minirag.ingestion.chunkers import (
     Chunk,
     Chunker,
     ChunkerFactory,
@@ -17,7 +17,7 @@ def test_default_factory_registers_a_usable_default_chunker() -> None:
 
 def test_public_exports_support_star_import() -> None:
     namespace = {}
-    exec("from ingestion.chunkers import *", namespace)  # noqa: S102
+    exec("from minirag.ingestion.chunkers import *", namespace)  # noqa: S102
 
     assert set(chunkers_package.__all__).issubset(namespace)
     assert all(isinstance(name, str) for name in chunkers_package.__all__)

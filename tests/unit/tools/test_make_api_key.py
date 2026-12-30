@@ -8,7 +8,7 @@ def test_cli_prints_generated_key_and_sha256_digest(monkeypatch, capsys):
     api_key = "test-generated-api-key_123"
     monkeypatch.setattr(secrets, "token_urlsafe", lambda length: api_key)
 
-    runpy.run_module("tools.make_api_key", run_name="__main__")
+    runpy.run_module("minirag.tools.make_api_key", run_name="__main__")
 
     output = capsys.readouterr().out.splitlines()
     expected_digest = hashlib.sha256(api_key.encode("utf-8")).hexdigest()
@@ -29,7 +29,7 @@ def test_cli_requests_32_bytes_of_url_safe_randomness(monkeypatch, capsys):
 
     monkeypatch.setattr(secrets, "token_urlsafe", fake_token_urlsafe)
 
-    runpy.run_module("tools.make_api_key", run_name="__main__")
+    runpy.run_module("minirag.tools.make_api_key", run_name="__main__")
 
     assert calls == [32]
     assert "fixed-key" in capsys.readouterr().out

@@ -4,37 +4,40 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from api.deps import (
+from minirag.api.deps import (
     get_answer_question_use_case,
     get_index_project_use_case,
     get_ingest_file_use_case,
     get_process_project_use_case,
     get_search_project_use_case,
 )
-from api.handlers import install_exception_handlers
-from application.ports import (
+from minirag.api.handlers import install_exception_handlers
+from minirag.application.ports import (
     EmbeddingTelemetry,
     GenerationTelemetry,
     RetrievedChunk,
 )
-from application.use_cases.answer_question import AnswerQuestionResult
-from application.use_cases.index_project import (
+from minirag.application.use_cases.answer_question import AnswerQuestionResult
+from minirag.application.use_cases.index_project import (
     IndexProjectCommand,
     IndexProjectResult,
 )
-from application.use_cases.ingest_file import IngestFileCommand, IngestFileResult
-from application.use_cases.process_project import (
+from minirag.application.use_cases.ingest_file import (
+    IngestFileCommand,
+    IngestFileResult,
+)
+from minirag.application.use_cases.process_project import (
     ProcessedFile,
     ProcessProjectCommand,
     ProcessProjectResult,
 )
-from application.use_cases.search_project import (
+from minirag.application.use_cases.search_project import (
     SearchProjectCommand,
     SearchProjectResult,
 )
-from helpers import get_settings
-from models.enums import ResponseSignal
-from routes import data, nlp
+from minirag.helpers import get_settings
+from minirag.models.enums import ResponseSignal
+from minirag.routes import data, nlp
 
 
 class FakeUseCase:

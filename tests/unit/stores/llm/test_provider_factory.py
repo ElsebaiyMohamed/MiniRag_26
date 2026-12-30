@@ -3,8 +3,8 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from models.enums import LLMEnum
-from stores.llm.LLMProviderFactory import LLMProviderFactory
+from minirag.models.enums import LLMEnum
+from minirag.stores.llm.llm_provider_factory import LLMProviderFactory
 
 
 @pytest.fixture
@@ -25,7 +25,7 @@ def settings():
     [
         (
             LLMEnum.OPENAI.value,
-            "stores.llm.providers.OpenAiProvider",
+            "minirag.stores.llm.providers.openai_provider",
             "OpenAiProvider",
             {
                 "api_key": "openai-key",
@@ -38,7 +38,7 @@ def settings():
         ),
         (
             LLMEnum.COHERE.value,
-            "stores.llm.providers.CohereProvider",
+            "minirag.stores.llm.providers.cohere_provider",
             "CohereProvider",
             {
                 "api_key": "cohere-key",

@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-factory_module = import_module("stores.vectordb.VectorDBProviderFactory")
+factory_module = import_module("minirag.stores.vectordb.vectordb_provider_factory")
 VectorDBProviderFactory = factory_module.VectorDBProviderFactory
 
 

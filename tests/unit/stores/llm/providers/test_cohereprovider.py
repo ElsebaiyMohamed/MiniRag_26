@@ -5,9 +5,9 @@ import pytest
 
 pytest.importorskip("cohere", reason="Cohere provider tests require the Cohere SDK")
 
-from helpers import get_settings
-from models.schemas import LLMResult
-from stores.llm.providers.CohereProvider import CohereProvider
+from minirag.helpers import get_settings
+from minirag.models.schemas import LLMResult
+from minirag.stores.llm.providers.cohere_provider import CohereProvider
 
 
 @pytest.fixture

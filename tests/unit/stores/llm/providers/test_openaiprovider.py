@@ -5,9 +5,9 @@ import pytest
 
 pytest.importorskip("openai", reason="OpenAI provider tests require the OpenAI SDK")
 
-from helpers import get_settings
-from models.schemas import LLMResult
-from stores.llm.providers.OpenAiProvider import OpenAiProvider
+from minirag.helpers import get_settings
+from minirag.models.schemas import LLMResult
+from minirag.stores.llm.providers.openai_provider import OpenAiProvider
 
 
 @pytest.fixture
@@ -55,7 +55,7 @@ async def test_generate_text_returns_provider_result(provider):
 
 @pytest.mark.asyncio
 async def test_document_rate_limit_reaches_indexing_without_sdk_retries(provider):
-    from infrastructure.adapters import LLMEmbedder
+    from minirag.infrastructure.adapters import LLMEmbedder
 
     provider.set_embedding_model("test", 2)
     error = RuntimeError("sensitive provider message")

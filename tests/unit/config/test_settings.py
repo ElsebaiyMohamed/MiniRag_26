@@ -3,8 +3,8 @@ import logging
 import pytest
 from pydantic import ValidationError
 
-from helpers import config
-from helpers.config import (
+from minirag.helpers import config
+from minirag.helpers.config import (
     DatabaseSettings,
     Settings,
     get_database_settings,

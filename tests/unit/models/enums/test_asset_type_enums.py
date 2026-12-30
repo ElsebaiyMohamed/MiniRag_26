@@ -1,6 +1,6 @@
 """Contract tests for asset type and lifecycle enums."""
 
-from models.enums import AssetStatus, AssetType
+from minirag.models.enums import AssetStatus, AssetType
 
 
 def test_asset_type_values_are_stable():

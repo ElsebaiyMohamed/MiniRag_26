@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import deps
+from minirag.api import deps
 
 
 def test_get_container_returns_request_state_container():

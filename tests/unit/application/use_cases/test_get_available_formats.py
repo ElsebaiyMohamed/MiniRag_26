@@ -1,4 +1,4 @@
-from application.use_cases.get_available_formats import (
+from minirag.application.use_cases.get_available_formats import (
     AvailableFormatsResult,
     DisabledFormat,
     GetAvailableFormats,

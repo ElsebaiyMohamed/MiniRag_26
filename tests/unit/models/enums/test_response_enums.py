@@ -1,6 +1,6 @@
 """Contract tests for public response signals."""
 
-from models.enums import ResponseSignal
+from minirag.models.enums import ResponseSignal
 
 
 def test_response_signal_values_are_stable():

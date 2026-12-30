@@ -5,11 +5,7 @@ from pathlib import Path
 
 from sqlalchemy import URL, create_engine, text
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "src" / "models" / "db_schemas" / "minirag26"))
-
-from helpers import get_database_settings  # noqa: E402
+from minirag.helpers import get_database_settings
 
 
 def main() -> int:
