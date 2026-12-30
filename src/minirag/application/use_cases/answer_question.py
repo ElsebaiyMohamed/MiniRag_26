@@ -11,6 +11,7 @@ from minirag.application.use_cases.search_project import (
     SearchProject,
     SearchProjectCommand,
 )
+from minirag.domain.language import contains_arabic_script as _contains_arabic_script
 
 
 @dataclass(frozen=True)
@@ -133,14 +134,3 @@ class AnswerQuestion:
             full_prompt=prompt_bundle.user_prompt,
             chat_history=chat_history,
         )
-
-
-def _contains_arabic_script(text: str) -> bool:
-    return any(
-        "\u0600" <= character <= "\u06ff"
-        or "\u0750" <= character <= "\u077f"
-        or "\u08a0" <= character <= "\u08ff"
-        or "\ufb50" <= character <= "\ufdff"
-        or "\ufe70" <= character <= "\ufeff"
-        for character in text
-    )
