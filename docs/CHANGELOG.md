@@ -6,9 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-30
+
 ### Added
 
-- Add `tests/test_about.py` enforcing SemVer formatting, `ABOUT` metadata parity with `pyproject.toml`, version changelog entry presence, and a single `## [Unreleased]` section (`#166`).
+- Add structured GitHub Issue Forms (`.github/ISSUE_TEMPLATE/`), upgraded PR checklist template, `docs/workflow.md`, and `test` branch CI triggers (`#160`).
+- Add `tests/test_about.py` enforcing SemVer formatting, `ABOUT` metadata parity with `pyproject.toml`, version changelog entry presence, and a single `## [Unreleased]` heading (`#166`).
 - Add `GET /about` returning canonical `name`, `version`, and `description` from `pyproject.toml` (`#164`).
 
 ### Fixed
@@ -26,6 +29,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Remove legacy `src/controllers/` package and obsolete controller test suites after decoupling `VectorDBProviderFactory`, `tests/conftest.py`, and chunker golden tests (`#162`).
 - Remove legacy `v1.6.0` evaluation suite (`src/eval/`, `eval/`, `tests/unit/evaluation/`) and `.github/workflows/retrieval-eval.yml`; historical artifacts remain at tag `v1.6.0` (`#161`).
+
+### Upgrade notes
+
+- This release adds no database migrations; the Alembic head remains unchanged from `v1.6.0`.
+- Internal Python imports moved under `minirag.*` and Docker `CMD` is now `uvicorn minirag.main:app`.
+- `GET /` now returns `{"status": "ok"}`; use `GET /about` for service name, version, and description from `pyproject.toml`.
+- Existing `.env.app` files containing `APP_NAME`, `APP_DESCRIPTION`, or `APP_VERSION` continue to start with deprecation warnings.
+- Rebuild Docker images to pick up `hatchling` packaging and pinned upgraded dependencies.
+- To roll back, redeploy the `v1.6.0` image.
 
 ## [1.6.0] - 2026-12-27
 
