@@ -1,7 +1,4 @@
-APP_NAME="MiniRag_26"
-APP_DESCRIPTION="Question Answering System"
-
-
+# App name, version, and description are read from pyproject.toml only.
 FILE_ALLOWED_EXTENTIONS=["application/pdf","text/plain","text/markdown","text/x-markdown", "text/csv", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/epub+zip"]
 FILE_MAX_SIZE_IN_MB=10
 # Deterministic fallback page layout (A4; 80 columns x 50 lines).

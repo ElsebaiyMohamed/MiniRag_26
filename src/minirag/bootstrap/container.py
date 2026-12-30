@@ -121,9 +121,10 @@ async def build_container(settings: Settings | None = None) -> Container:
     from minirag.stores.vectordb import VectorDBProviderFactory
 
     settings = settings or get_settings()
+    postgres_password = settings.POSTGRES_PASSWORD.get_secret_value()
     postgres_url = (
         "postgresql+asyncpg://"
-        f"{settings.POSTGRES_USERNAME}:{settings.POSTGRES_PASSWORD}@"
+        f"{settings.POSTGRES_USERNAME}:{postgres_password}@"
         f"{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/"
         f"{settings.POSTGRES_MAIN_DATABASE}"
     )

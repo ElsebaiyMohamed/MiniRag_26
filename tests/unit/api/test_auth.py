@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from fastapi import FastAPI
+from pydantic import SecretStr
 
 from minirag.api import auth
 from minirag.helpers import get_settings
@@ -26,7 +27,7 @@ def make_settings(
         API_KEYS=api_keys,
         AUTH_HEADER=header_name,
         AUTH_PROTECT_DOCS=protect_docs,
-        METRICS_TOKEN=metrics_token,
+        METRICS_TOKEN=SecretStr(metrics_token) if metrics_token is not None else None,
     )
 
 

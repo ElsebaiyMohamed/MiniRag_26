@@ -3,6 +3,7 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from pydantic import SecretStr
 
 import minirag.bootstrap.container as container_module
 from minirag.ingestion.loaders import create_default_loader_registry
@@ -51,7 +52,7 @@ class FakeVectorDBFactory:
 def make_settings():
     return SimpleNamespace(
         POSTGRES_USERNAME="user",
-        POSTGRES_PASSWORD="password",
+        POSTGRES_PASSWORD=SecretStr("password"),
         POSTGRES_HOST="localhost",
         POSTGRES_PORT=5432,
         POSTGRES_MAIN_DATABASE="minirag",
