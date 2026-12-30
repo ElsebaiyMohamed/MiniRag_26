@@ -19,7 +19,7 @@ from minirag.models.asset_data_model import AssetDataModel
 from minirag.models.chunk_data_model import ChunkDataModel
 from minirag.models.project_data_model import ProjectDataModel
 from minirag.models.db_schemas import Asset, DataChunk
-from minirag.models.enums.asset_type_enums import AssetStatus
+from minirag.domain.projects.models import AssetStatus
 
 
 class SqlAlchemyProjectRepository(ProjectRepository):

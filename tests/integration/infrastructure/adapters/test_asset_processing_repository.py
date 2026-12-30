@@ -4,11 +4,11 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from minirag.application.use_cases.ingestion.ports import NewChunk
+from minirag.domain.projects.models import AssetStatus
 from minirag.infrastructure.adapters.repositories import (
     SqlAlchemyAssetProcessingRepository,
 )
 from minirag.models.db_schemas import Asset, DataChunk, Project
-from minirag.models.enums.asset_type_enums import AssetStatus
 
 
 @pytest.mark.asyncio

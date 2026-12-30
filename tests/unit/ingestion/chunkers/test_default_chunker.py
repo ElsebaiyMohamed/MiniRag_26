@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from minirag.domain.ingestion.pagination import METADATA_DEFAULTS
 from minirag.ingestion.chunkers import DefaultChunker, create_default_chunker_factory
 from minirag.ingestion.loaders import LoadedDocument, create_default_loader_registry
-from minirag.ingestion.loaders.pagination import METADATA_DEFAULTS
 
 
 def document(text, **metadata):

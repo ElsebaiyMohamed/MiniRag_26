@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Add AST-based 5-layer dependency guard test (`tests/architecture/test_layers.py`) enforcing inward-only imports across `domain`, `application`, `infrastructure`, `api`, and `bootstrap` (`#174`).
 - Add pure stdlib `minirag.domain.rag` (`models`, `rules`, `errors`) centralizing retrieval score filtering, localized EN/AR abstention replies, prompt metadata curation, CDATA terminator escaping, and untrusted-document framing; slim `AnswerQuestion` and `TemplateRAGPromptBuilder` to delegate directly with no compatibility aliases (`#172`).
+
+### Removed
+
+- Remove leftover `v1.8.0` backward-compatibility re-export shims (`models/enums/asset_type_enums.py`, `ingestion/loaders/pagination.py`, `ingestion/chunkers/{base,metadata,default,recursive}.py`, `LoadedDocument` alias in `ingestion/loaders/base.py`, and unused `EMBEDDING_BATCH_LIMITS` import in `bootstrap/container.py`); callers now import directly from `minirag.domain.*` (`#169`, `#170`, `#171`).
 - Add pure stdlib `minirag.domain.indexing` (`models`, `rules`, `errors`) covering provider embedding batch-size clamping, config validation, batch slicing, retry/backoff and `Retry-After` decisions, per-asset rollback accounting, and project outcome resolution; wire `IndexProject` and `bootstrap/container.py` to reuse it (`#171`).
 - Add pure stdlib `minirag.domain.ingestion` (`checks`, `errors`, `models`, `pagination`, `chunking`), move chunk-parameter validation out of `routes/data.py` into `ProcessProject`, move upload MIME/size validation into `domain/ingestion/checks.py`, and reuse filename sanitization and safe-asset-name guards in `LocalFileStorage` (`#170`).
 - Add pure stdlib `minirag.domain.projects` (`AssetType`, `AssetStatus`, `ProjectAssetSummary`, `ProjectStatusSnapshot`, `plan_processing`, `plan_indexing`) and migrate `ProcessProject`, `IndexProject`, and `IngestFile` off `models.enums` (`#169`).

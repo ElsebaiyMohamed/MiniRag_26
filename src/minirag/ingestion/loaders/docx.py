@@ -11,8 +11,12 @@ from docx.text.paragraph import Paragraph
 
 from minirag.application.errors import DocumentLoadError
 
-from .base import LoadedDocument
-from .pagination import PageLayout, finalize_pages, paginate_spans
+from minirag.domain.ingestion.models import LoadedDocument
+from minirag.domain.ingestion.pagination import (
+    PageLayout,
+    finalize_pages,
+    paginate_spans,
+)
 
 _OLE_COMPOUND_FILE_SIGNATURE = bytes.fromhex("D0CF11E0A1B11AE1")
 _HEADING_STYLE = re.compile(r"^Heading\s*([1-6])$", re.IGNORECASE)

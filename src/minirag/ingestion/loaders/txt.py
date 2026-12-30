@@ -1,7 +1,11 @@
 from pathlib import Path
 
-from .base import LoadedDocument
-from .pagination import PageLayout, finalize_pages, text_pages
+from minirag.domain.ingestion.models import LoadedDocument
+from minirag.domain.ingestion.pagination import (
+    PageLayout,
+    finalize_pages,
+    text_pages,
+)
 
 
 class TxtLoader:

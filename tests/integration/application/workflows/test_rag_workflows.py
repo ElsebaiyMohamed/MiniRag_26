@@ -40,11 +40,12 @@ from minirag.application.use_cases.rag.ports import (
     RetrievedChunk,
 )
 from minirag.application.use_cases.rag.search_project import SearchProject
+from minirag.domain.projects.models import AssetStatus
 from minirag.helpers import get_settings
 from minirag.infrastructure.adapters import LocalAssetFileResolver, LocalFileStorage
 from minirag.ingestion.chunkers import create_default_chunker_factory
 from minirag.ingestion.loaders import create_default_loader_registry
-from minirag.models.enums import AssetStatus, ResponseSignal
+from minirag.models.enums import ResponseSignal
 from minirag.routes.data import data_router
 from minirag.routes.nlp import nlp_router
 

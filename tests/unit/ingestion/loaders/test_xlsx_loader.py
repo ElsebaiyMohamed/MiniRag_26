@@ -246,7 +246,7 @@ def test_groups_rows_into_documents_at_configured_batch_size(tmp_path: Path):
 def test_preserves_print_size_breaks_and_exact_row_spans(tmp_path):
     from openpyxl.worksheet.pagebreak import Break
 
-    from minirag.ingestion.loaders.pagination import PageLayout
+    from minirag.domain.ingestion.pagination import PageLayout
 
     path = tmp_path / "printed.xlsx"
     workbook = Workbook()

@@ -1,5 +1,5 @@
-from .base import Chunker
-from .default import DefaultChunker
+from minirag.domain.ingestion.models import Chunker
+from minirag.domain.ingestion.chunking.default import DefaultChunker
 
 
 class ChunkerFactory:
