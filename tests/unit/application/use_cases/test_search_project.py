@@ -216,7 +216,7 @@ def test_search_project_missing_collection_returns_search_error():
 def test_search_project_rejects_missing_project_before_embedding():
     import pytest
 
-    from minirag.application.errors import ProjectNotFound
+    from minirag.application.errors import ApplicationError, ErrorCode
 
     class MissingProjectRepository:
         async def exists(self, project_id):
@@ -234,12 +234,13 @@ def test_search_project_rejects_missing_project_before_embedding():
         vector_store=vector_store,
     )
 
-    with pytest.raises(ProjectNotFound):
+    with pytest.raises(ApplicationError) as exc_info:
         asyncio.run(
             use_case.execute(
                 SearchProjectCommand(project_id=999, text="query")
             )
         )
+    assert exc_info.value.code is ErrorCode.PROJECT_NOT_FOUND
 
     assert embedder.calls == []
     assert vector_store.calls == []

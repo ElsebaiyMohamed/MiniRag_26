@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-from minirag.application.errors import UnsupportedUploadType
+from minirag.application.errors import ApplicationError, ErrorCode
 from minirag.application.ports import (
     AssetFileResolver,
     AssetProcessingRepository,
@@ -100,8 +100,10 @@ class ProcessAsset:
 
         try:
             loader = self.loader_registry.for_path(file_path)
-        except UnsupportedUploadType:
-            return None
+        except ApplicationError as exc:
+            if exc.code is ErrorCode.UNSUPPORTED_UPLOAD_TYPE:
+                return None
+            raise
 
         documents: list[LoadedDocumentInfo] = list(loader.load(file_path))
 
