@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Migrate packaging from flat `src/` setuptools layout to `hatchling` with root `src/minirag/` package and `snake_case` module filenames (`#163`).
+- Upgrade and pin all Python dependencies in `pyproject.toml` and `uv.lock` to their latest compatible versions (`#163`).
+
 ### Removed
 
 - Remove legacy `src/controllers/` package and obsolete controller test suites after decoupling `VectorDBProviderFactory`, `tests/conftest.py`, and chunker golden tests (`#162`).
