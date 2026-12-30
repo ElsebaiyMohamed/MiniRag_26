@@ -1,2 +1,0 @@
-from .VectorDBProviderFactory import VectorDBProviderFactory
-
