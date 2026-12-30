@@ -1,6 +1,8 @@
-from minirag.application.ports import (
+from minirag.application.use_cases.indexing.ports import (
     Embedder,
     EmbeddingResult,
+)
+from minirag.application.use_cases.rag.ports import (
     EmbeddingTelemetry,
     QueryEmbedder,
     QueryEmbeddingResult,

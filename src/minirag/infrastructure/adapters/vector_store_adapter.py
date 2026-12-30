@@ -1,8 +1,8 @@
-from minirag.application.ports import (
-    RetrievedChunk,
+from minirag.application.use_cases.indexing.ports import (
     VectorInsertResult,
     VectorStore,
 )
+from minirag.application.use_cases.rag.ports import RetrievedChunk
 
 class PgVectorStoreAdapter(VectorStore):
     """Adapter exposing the pgvector provider through the VectorStore port."""

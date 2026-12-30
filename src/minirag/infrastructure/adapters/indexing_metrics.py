@@ -1,6 +1,6 @@
 from prometheus_client import Counter, Histogram
 
-from minirag.application.ports import IndexingMetrics
+from minirag.application.use_cases.indexing.ports import IndexingMetrics
 
 EMBEDDING_REQUESTS = Counter(
     "embedding_requests_total", "Embedding requests made during indexing", ["outcome"]

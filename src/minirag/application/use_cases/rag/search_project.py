@@ -1,27 +1,15 @@
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 from minirag.application.errors import ApplicationError, ErrorCode
-from minirag.application.ports import (
-    EmbeddingTelemetry,
-    ProjectRepository,
+from minirag.application.use_cases.ingestion.ports import ProjectRepository
+from minirag.application.use_cases.rag.ports import (
     ProjectSearchVectorStore,
     QueryEmbedder,
-    RetrievedChunk,
 )
-
-
-@dataclass(frozen=True)
-class SearchProjectCommand:
-    project_id: int
-    text: str
-    limit: int = 10
-
-
-@dataclass(frozen=True)
-class SearchProjectResult:
-    outcome: str
-    documents: list[RetrievedChunk]
-    telemetry: EmbeddingTelemetry
+from minirag.application.use_cases.rag.views import (
+    SearchProjectCommand,
+    SearchProjectResult,
+)
 
 
 class SearchProject:
@@ -48,16 +36,13 @@ class SearchProject:
                 extra={"project_id": command.project_id},
             )
 
-        embedding_result = await self.query_embedder.embed_query(
-            command.text
-        )
-
+        embedding_result = await self.query_embedder.embed_query(command.text)
         telemetry = embedding_result.telemetry
 
         if not telemetry.success or embedding_result.vector is None:
             return SearchProjectResult(
                 outcome="embedding_error",
-                documents=[],
+                documents=(),
                 telemetry=telemetry,
             )
 
@@ -73,12 +58,12 @@ class SearchProject:
         if documents is None:
             return SearchProjectResult(
                 outcome="search_error",
-                documents=[],
+                documents=(),
                 telemetry=safe_telemetry,
             )
 
         return SearchProjectResult(
             outcome="success",
-            documents=documents,
+            documents=tuple(documents),
             telemetry=safe_telemetry,
         )

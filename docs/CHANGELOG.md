@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Organize `minirag.application.use_cases` into feature slices (`ingestion/`, `indexing/`, `rag/`, plus `get_available_formats.py`), each with dedicated `ports.py` and frozen `views.py` using immutable `tuple` fields; remove flat `minirag.application.ports` and legacy flat use-case modules with no compatibility shims (`#173`).
+
 - Require positive integer `project_id` (`> 0`) on all five project-scoped data and NLP routes (`upload`, `process`, `push`, `search`, `answer`), returning `422 VALIDATION_FAILED` (`application/problem+json`) for non-integer, zero, or negative IDs, and enforce consistent `404 PROJECT_NOT_FOUND` matrix coverage without creating rows across all non-creating routes (`#91`). Regenerated `docs/Openapi.json` and updated `docs/Api.md`.
 
 ### Changed (Breaking)

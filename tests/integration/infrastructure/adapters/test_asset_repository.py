@@ -4,7 +4,10 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from minirag.application.ports import AssetRecord, NewAsset
+from minirag.application.use_cases.ingestion.ports import (
+    AssetRecord,
+    NewAsset,
+)
 from minirag.infrastructure.adapters.repositories import SqlAlchemyAssetRepository
 from minirag.models.db_schemas import Asset, Project
 

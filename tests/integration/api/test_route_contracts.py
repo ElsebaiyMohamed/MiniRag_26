@@ -12,26 +12,24 @@ from minirag.api.deps import (
     get_search_project_use_case,
 )
 from minirag.api.handlers import install_exception_handlers
-from minirag.application.ports import (
-    EmbeddingTelemetry,
-    GenerationTelemetry,
-    RetrievedChunk,
-)
-from minirag.application.use_cases.answer_question import AnswerQuestionResult
-from minirag.application.use_cases.index_project import (
+from minirag.application.use_cases.indexing.views import (
     IndexProjectCommand,
     IndexProjectResult,
 )
-from minirag.application.use_cases.ingest_file import (
+from minirag.application.use_cases.ingestion.views import (
     IngestFileCommand,
     IngestFileResult,
-)
-from minirag.application.use_cases.process_project import (
     ProcessedFile,
     ProcessProjectCommand,
     ProcessProjectResult,
 )
-from minirag.application.use_cases.search_project import (
+from minirag.application.use_cases.rag.ports import (
+    EmbeddingTelemetry,
+    GenerationTelemetry,
+    RetrievedChunk,
+)
+from minirag.application.use_cases.rag.views import (
+    AnswerQuestionResult,
     SearchProjectCommand,
     SearchProjectResult,
 )
@@ -330,7 +328,7 @@ async def test_process_rejects_invalid_chunk_parameters(
 ):
     import asyncio
 
-    from minirag.application.use_cases.process_project import ProcessProject
+    from minirag.application.use_cases.ingestion.process_project import ProcessProject
 
     class Unused:
         def __getattr__(self, name):

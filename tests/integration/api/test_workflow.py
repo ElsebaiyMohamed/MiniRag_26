@@ -18,23 +18,25 @@ from minirag.api.handlers import (
     install_exception_handlers,
 )
 from minirag.application.errors import ApplicationError, ErrorCode
-from minirag.application.ports import (
-    EmbeddingTelemetry,
-    GenerationTelemetry,
-    RetrievedChunk,
-)
-from minirag.application.use_cases.answer_question import AnswerQuestionResult
 from minirag.application.use_cases.get_available_formats import (
     AvailableFormatsResult,
     DisabledFormat,
 )
-from minirag.application.use_cases.index_project import IndexProjectResult
-from minirag.application.use_cases.ingest_file import IngestFileResult
-from minirag.application.use_cases.process_project import (
+from minirag.application.use_cases.indexing.views import IndexProjectResult
+from minirag.application.use_cases.ingestion.views import (
+    IngestFileResult,
     ProcessedFile,
     ProcessProjectResult,
 )
-from minirag.application.use_cases.search_project import SearchProjectResult
+from minirag.application.use_cases.rag.ports import (
+    EmbeddingTelemetry,
+    GenerationTelemetry,
+    RetrievedChunk,
+)
+from minirag.application.use_cases.rag.views import (
+    AnswerQuestionResult,
+    SearchProjectResult,
+)
 from minirag.helpers import get_settings
 from minirag.models.enums import ResponseSignal
 from minirag.routes import base
