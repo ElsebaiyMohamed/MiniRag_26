@@ -10,20 +10,22 @@ from minirag.api.responses import (
     search_response,
     upload_response,
 )
-from minirag.application.ports import (
+from minirag.application.use_cases.indexing.views import IndexProjectResult
+from minirag.application.use_cases.ingestion.views import (
+    IngestFileResult,
+    ProcessedFile,
+    ProcessProjectResult,
+)
+from minirag.application.use_cases.rag.ports import (
     ChatMessage,
     EmbeddingTelemetry,
     GenerationTelemetry,
     RetrievedChunk,
 )
-from minirag.application.use_cases.answer_question import AnswerQuestionResult
-from minirag.application.use_cases.index_project import IndexProjectResult
-from minirag.application.use_cases.ingest_file import IngestFileResult
-from minirag.application.use_cases.process_project import (
-    ProcessedFile,
-    ProcessProjectResult,
+from minirag.application.use_cases.rag.views import (
+    AnswerQuestionResult,
+    SearchProjectResult,
 )
-from minirag.application.use_cases.search_project import SearchProjectResult
 from minirag.models.enums import ResponseSignal
 
 

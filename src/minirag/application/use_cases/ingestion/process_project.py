@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import time
-from dataclasses import dataclass
 from pathlib import Path
 
 from minirag.application.errors import (
@@ -9,15 +8,18 @@ from minirag.application.errors import (
     DocumentLoadError,
     ErrorCode,
 )
-from minirag.application.ports import (
+from minirag.application.use_cases.indexing.ports import ChunkRepository
+from minirag.application.use_cases.ingestion.ports import (
     AssetRepository,
-    ChunkRepository,
     LoaderResolver,
     ProjectRepository,
 )
-from minirag.application.use_cases.process_asset import (
-    ProcessAsset,
+from minirag.application.use_cases.ingestion.process_asset import ProcessAsset
+from minirag.application.use_cases.ingestion.views import (
     ProcessAssetCommand,
+    ProcessedFile,
+    ProcessProjectCommand,
+    ProcessProjectResult,
 )
 from minirag.domain.ingestion import InvalidChunkParamsError, validate_chunk_params
 from minirag.domain.projects import (
@@ -28,34 +30,6 @@ from minirag.domain.projects import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class ProcessProjectCommand:
-    project_id: int
-    chunker: str | None = None
-    chunk_size: int | None = 1000
-    overlap_size: int | None = 20
-    do_reset: bool = False
-
-
-@dataclass(frozen=True)
-class ProcessedFile:
-    file_name: str
-    file_type: str
-    outcome: str
-    duration_seconds: float
-    error: str | None = None
-
-
-@dataclass(frozen=True)
-class ProcessProjectResult:
-    outcome: str
-    total_no_files: int
-    no_files_proceeds: int
-    no_files_success: int
-    no_records_added: int
-    file_results: list[ProcessedFile]
 
 
 class ProcessProject:
@@ -114,7 +88,7 @@ class ProcessProject:
             do_reset=command.do_reset,
         )
         if plan.outcome == "no_files":
-            return self._result("no_files", total_files, 0, 0, 0, [])
+            return self._result("no_files", total_files, 0, 0, 0, ())
 
         for asset_id in plan.reset_asset_ids:
             await self.asset_repository.set_status(
@@ -126,7 +100,7 @@ class ProcessProject:
 
         if plan.outcome == "already_processed":
             return self._result(
-                "already_processed", total_files, 0, 0, 0, []
+                "already_processed", total_files, 0, 0, 0, ()
             )
 
         selected_id_set = set(plan.selected_asset_ids)
@@ -173,36 +147,20 @@ class ProcessProject:
                         asset.asset_id,
                         command.project_id,
                     )
-
-
             except DocumentLoadError as exc:
-
                 error = str(exc)
-
                 logger.warning(
-
                     "Could not load asset %s in project %s: %s",
-
                     asset.asset_id,
-
                     command.project_id,
-
                     error,
-
                 )
-
             except Exception:
-
                 error = "File processing failed."
-
                 logger.exception(
-
                     "Failed to process asset %s in project %s",
-
                     asset.asset_id,
-
                     command.project_id,
-
                 )
             finally:
                 file_results.append(
@@ -221,7 +179,7 @@ class ProcessProject:
             len(selected_assets),
             successful_files,
             chunks_added,
-            file_results,
+            tuple(file_results),
         )
 
     @staticmethod
@@ -231,7 +189,7 @@ class ProcessProject:
         files_processed: int,
         files_success: int,
         chunks_added: int,
-        file_results: list[ProcessedFile],
+        file_results: tuple[ProcessedFile, ...],
     ) -> ProcessProjectResult:
         return ProcessProjectResult(
             outcome=outcome,

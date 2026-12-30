@@ -3,7 +3,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from minirag.application.ports import NewChunk
+from minirag.application.use_cases.ingestion.ports import NewChunk
 from minirag.infrastructure.adapters.repositories import (
     SqlAlchemyAssetProcessingRepository,
 )

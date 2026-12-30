@@ -4,12 +4,12 @@ from types import SimpleNamespace
 import pytest
 from prometheus_client import REGISTRY
 
-from minirag.application.ports import (
+from minirag.application.use_cases.indexing.ports import (
     EmbeddingResult,
     IndexableChunk,
-    ProjectAsset,
     VectorInsertResult,
 )
+from minirag.application.use_cases.ingestion.ports import ProjectAsset
 from minirag.infrastructure.adapters.embedding_adapter import LLMEmbedder
 from minirag.infrastructure.adapters.indexing_metrics import PrometheusIndexingMetrics
 from minirag.infrastructure.adapters.repositories import (

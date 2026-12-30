@@ -4,7 +4,10 @@ from typing import ClassVar
 
 import pytest
 
-from minirag.application.ports import ChatMessage, RetrievedChunk
+from minirag.application.use_cases.rag.ports import (
+    ChatMessage,
+    RetrievedChunk,
+)
 from minirag.infrastructure.adapters.generation_adapter import (
     LLMAnswerGenerator,
 )

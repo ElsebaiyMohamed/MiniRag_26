@@ -7,11 +7,10 @@ from minirag.api.auth import require_api_key
 from minirag.api.deps import get_ingest_file_use_case, get_process_project_use_case
 from minirag.api.handlers import PROBLEM_MEDIA_TYPE
 from minirag.api.responses import process_response, upload_response
-from minirag.application.use_cases.ingest_file import IngestFile, IngestFileCommand
-from minirag.application.use_cases.process_project import (
-    ProcessProject,
-    ProcessProjectCommand,
-)
+from minirag.application.use_cases.ingestion.ingest_file import IngestFile
+from minirag.application.use_cases.ingestion.views import IngestFileCommand
+from minirag.application.use_cases.ingestion.process_project import ProcessProject
+from minirag.application.use_cases.ingestion.views import ProcessProjectCommand
 from minirag.models.schemas import ProcessRequest
 from minirag.utils.metrics import DOCUMENT_PROCESSING_DURATION
 

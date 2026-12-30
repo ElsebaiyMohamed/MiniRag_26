@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from minirag.application.ports import EmbeddingResult
+from minirag.application.use_cases.indexing.ports import EmbeddingResult
 from minirag.infrastructure.adapters.embedding_adapter import (
     LLMEmbedder,
     LLMQueryEmbedder,

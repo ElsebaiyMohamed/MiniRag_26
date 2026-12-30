@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 
 from minirag.application.errors import ApplicationError, ErrorCode
-from minirag.application.ports import NewChunk
-from minirag.application.use_cases.process_asset import (
-    ProcessAsset,
+from minirag.application.use_cases.ingestion.ports import NewChunk
+from minirag.application.use_cases.ingestion.process_asset import ProcessAsset
+from minirag.application.use_cases.ingestion.views import (
     ProcessAssetCommand,
     ProcessAssetResult,
 )

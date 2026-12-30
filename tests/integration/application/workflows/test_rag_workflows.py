@@ -14,30 +14,32 @@ from minirag.api.deps import (
     get_search_project_use_case,
 )
 from minirag.api.handlers import install_exception_handlers
-from minirag.application.ports import (
-    AssetRecord,
+from minirag.application.use_cases.indexing.index_project import IndexProject
+from minirag.application.use_cases.indexing.ports import (
     EmbeddingResult,
-    EmbeddingTelemetry,
-    GenerationResult,
-    GenerationTelemetry,
     IndexableChunk,
+    VectorInsertResult,
+)
+from minirag.application.use_cases.indexing.views import IndexProjectCommand
+from minirag.application.use_cases.ingestion.ingest_file import IngestFile
+from minirag.application.use_cases.ingestion.ports import (
+    AssetRecord,
     NewAsset,
     NewChunk,
     ProjectAsset,
+)
+from minirag.application.use_cases.ingestion.process_asset import ProcessAsset
+from minirag.application.use_cases.ingestion.process_project import ProcessProject
+from minirag.application.use_cases.rag.answer_question import AnswerQuestion
+from minirag.application.use_cases.rag.ports import (
+    EmbeddingTelemetry,
+    GenerationResult,
+    GenerationTelemetry,
     PromptBundle,
     QueryEmbeddingResult,
     RetrievedChunk,
-    VectorInsertResult,
 )
-from minirag.application.use_cases.answer_question import AnswerQuestion
-from minirag.application.use_cases.index_project import (
-    IndexProject,
-    IndexProjectCommand,
-)
-from minirag.application.use_cases.ingest_file import IngestFile
-from minirag.application.use_cases.process_asset import ProcessAsset
-from minirag.application.use_cases.process_project import ProcessProject
-from minirag.application.use_cases.search_project import SearchProject
+from minirag.application.use_cases.rag.search_project import SearchProject
 from minirag.helpers import get_settings
 from minirag.infrastructure.adapters import LocalAssetFileResolver, LocalFileStorage
 from minirag.ingestion.chunkers import create_default_chunker_factory
@@ -226,7 +228,7 @@ async def test_index_project_survives_two_rate_limits():
     index = IndexProject(projects, assets, chunks, embedder, vectors, sleep=sleep)
     result = await index.execute(IndexProjectCommand(1))
     assert result.outcome == "success"
-    assert result.failed_chunk_ids == []
+    assert result.failed_chunk_ids == ()
     assert embedder.calls == 3 and delays == [3, 3]
     assert assets.assets[1].asset_status == AssetStatus.INDEXED.value
     assert [item["document"].text for item in vectors.documents] == ["Battery"]
